@@ -9,6 +9,8 @@ abstract class KnowledgeController extends Controller
 {
     public const KEY = 'regex:/^[a-z][a-z0-9_]{0,63}$/D';
 
+    private const LOCK_NAME = 'vinci:entity-model';
+
     public function callAction($method, $parameters)
     {
         foreach (['entity', 'relation'] as $parameter) {
@@ -19,10 +21,10 @@ abstract class KnowledgeController extends Controller
         return DB::transaction(function () use ($method, $parameters) {
             if (in_array($method, ['index', 'show', 'query'], true)) {
                 // Read metadata and its physical columns under the same schema version.
-                DB::statement("SELECT pg_advisory_xact_lock_shared(hashtext('vinci-db:knowledge'))");
+                DB::statement('SELECT pg_advisory_xact_lock_shared(hashtext(?))', [self::LOCK_NAME]);
             } else {
                 // Schema edits, field patches and direct links share cross-table invariants.
-                DB::statement("SELECT pg_advisory_xact_lock(hashtext('vinci-db:knowledge'))");
+                DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [self::LOCK_NAME]);
             }
 
             return parent::callAction($method, $parameters);

@@ -1,59 +1,63 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
-        DB::unprepared(<<<'SQL'
-            CREATE SCHEMA IF NOT EXISTS entity;
+        // Laravel's schema builder manages tables within a PostgreSQL namespace.
+        DB::statement('CREATE SCHEMA IF NOT EXISTS entity');
 
-            CREATE TABLE entity_types (
-                key varchar(64) PRIMARY KEY,
-                label text NOT NULL,
-                plural_label text NOT NULL,
-                icon text
-            );
+        Schema::create('entity_types', function (Blueprint $table) {
+            $table->string('key', 64)->primary();
+            $table->text('label');
+            $table->text('plural_label');
+            $table->text('icon')->nullable();
+        });
 
-            CREATE TABLE entity_fields (
-                type varchar(64) NOT NULL REFERENCES entity_types (key),
-                key varchar(64) NOT NULL,
-                kind varchar(16) NOT NULL,
-                label text NOT NULL,
-                required boolean NOT NULL DEFAULT false,
-                settings jsonb NOT NULL DEFAULT '{}',
-                position integer NOT NULL DEFAULT 0,
-                PRIMARY KEY (type, key)
-            );
+        Schema::create('entity_fields', function (Blueprint $table) {
+            $table->string('type', 64);
+            $table->string('key', 64);
+            $table->string('kind', 16);
+            $table->text('label');
+            $table->boolean('required')->default(false);
+            $table->jsonb('settings')->default('{}');
+            $table->integer('position')->default(0);
+            $table->primary(['type', 'key']);
+            $table->foreign('type')->references('key')->on('entity_types');
+        });
 
-            CREATE TABLE entities (
-                id bigserial PRIMARY KEY,
-                type varchar(64) NOT NULL REFERENCES entity_types (key),
-                name text NOT NULL,
-                properties jsonb NOT NULL,
-                deleted_at timestamptz,
-                UNIQUE (id, type)
-            );
-            CREATE INDEX entities_type_index ON entities (type);
+        Schema::create('entities', function (Blueprint $table) {
+            $table->id();
+            $table->string('type', 64)->index();
+            $table->text('name');
+            $table->jsonb('properties');
+            $table->softDeletesTz();
+            $table->unique(['id', 'type']);
+            $table->foreign('type')->references('key')->on('entity_types');
+        });
 
-            CREATE TABLE relations (
-                id bigserial PRIMARY KEY,
-                from_entity_id bigint NOT NULL REFERENCES entities (id),
-                label varchar(64) NOT NULL,
-                to_entity_id bigint NOT NULL REFERENCES entities (id),
-                properties jsonb NOT NULL DEFAULT '{}',
-                UNIQUE (from_entity_id, label, to_entity_id)
-            );
-            CREATE INDEX relations_incoming ON relations (to_entity_id, label, from_entity_id);
-            SQL);
+        Schema::create('relations', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('from_entity_id')->constrained('entities');
+            $table->string('label', 64);
+            $table->foreignId('to_entity_id')->constrained('entities');
+            $table->jsonb('properties')->default('{}');
+            $table->unique(['from_entity_id', 'label', 'to_entity_id']);
+            $table->index(['to_entity_id', 'label', 'from_entity_id'], 'relations_incoming');
+        });
     }
 
     public function down(): void
     {
-        DB::unprepared(<<<'SQL'
-            DROP SCHEMA entity CASCADE;
-            DROP TABLE relations, entities, entity_fields, entity_types;
-            SQL);
+        DB::statement('DROP SCHEMA entity CASCADE');
+        Schema::drop('relations');
+        Schema::drop('entities');
+        Schema::drop('entity_fields');
+        Schema::drop('entity_types');
     }
 };
