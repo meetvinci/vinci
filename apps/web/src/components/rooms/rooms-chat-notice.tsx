@@ -1,4 +1,4 @@
-import { roomsMessageText } from '@repo/client/client';
+import { callClock, roomsMessageText } from '@repo/client/client';
 import { useRpc } from '@repo/client/react';
 import { m } from '@repo/i18n/client';
 import { Event, EventBody, EventContent, EventLabel, EventLine, EventList, EventName, EventTrigger } from '@repo/ui/ai/event';
@@ -7,6 +7,7 @@ import { BotMention } from '@repo/ui/bots/bot-mention';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { match, P } from 'ts-pattern';
 import IconLucideAlarmClock from '~icons/lucide/alarm-clock';
+import IconLucidePhone from '~icons/lucide/phone';
 import IconLucideWorkflow from '~icons/lucide/workflow';
 import type { ChatMessage, ChatPart } from '@repo/client/client';
 import type { EventStatus } from '@repo/ui/ai/event';
@@ -49,6 +50,10 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
       name: <EventName icon={<IconLucideAlarmClock />}>{data.name}</EventName>,
     }))
     .with({ type: 'data-routineRun' }, () => ({ label: m.rooms_notice_routine_run_unnamed() }))
+    .with({ type: 'data-callSummary' }, ({ data }) => ({
+      label: m.rooms_call_entry(),
+      name: <EventName icon={<IconLucidePhone />}>{callClock(data.durationSeconds)}</EventName>,
+    }))
     .with({ type: 'data-botStart' }, () => ({ label: m.rooms_event_bot_start() }))
     .with({ type: 'data-compaction' }, () => ({ label: m.rooms_notice_compacted() }))
     .with({ type: 'data-reset' }, () => ({ label: m.rooms_notice_reset() }))

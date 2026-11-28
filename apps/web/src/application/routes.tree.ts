@@ -51,6 +51,7 @@ import { Route as adminAdminDotusersDotuserIdDotstatusRouteImport } from "./../r
 import { Route as artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRouteImport } from "./../routes/artifacts/artifacts.$botId.$conversationId.$artifactId";
 import { Route as botsBotsDotbotIdDotskillsDotlocalRouteImport } from "./../routes/bots/bots.$botId.skills.local";
 import { Route as roomsRoomsDotdirectDothandleDotactivityRouteImport } from "./../routes/rooms/rooms.direct.$handle.activity";
+import { Route as roomsRoomsDotdirectDothandleDotcallRouteImport } from "./../routes/rooms/rooms.direct.$handle.call";
 import { Route as roomsRoomsDotdirectDothandleDotmediaRouteImport } from "./../routes/rooms/rooms.direct.$handle.media";
 import { Route as roomsRoomsDotdirectDothandleDotresetRouteImport } from "./../routes/rooms/rooms.direct.$handle.reset";
 import { Route as roomsRoomsDotdirectDothandleDotroutinesRouteImport } from "./../routes/rooms/rooms.direct.$handle.routines";
@@ -314,6 +315,12 @@ const roomsRoomsDotdirectDothandleDotactivityRoute =
     path: "/activity",
     getParentRoute: () => roomsRoomsDotdirectDothandleRoute,
   } as any);
+const roomsRoomsDotdirectDothandleDotcallRoute =
+  roomsRoomsDotdirectDothandleDotcallRouteImport.update({
+    id: "/call",
+    path: "/call",
+    getParentRoute: () => roomsRoomsDotdirectDothandleRoute,
+  } as any);
 const roomsRoomsDotdirectDothandleDotmediaRoute =
   roomsRoomsDotdirectDothandleDotmediaRouteImport.update({
     id: "/media",
@@ -543,6 +550,7 @@ export interface FileRoutesByFullPath {
   "/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
+  "/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
   "/rooms/direct/$handle/reset": typeof roomsRoomsDotdirectDothandleDotresetRoute;
   "/rooms/direct/$handle/routines": typeof roomsRoomsDotdirectDothandleDotroutinesRoute;
@@ -608,6 +616,7 @@ export interface FileRoutesByTo {
   "/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
+  "/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
   "/rooms/direct/$handle/reset": typeof roomsRoomsDotdirectDothandleDotresetRoute;
   "/rooms/direct/$handle/routines": typeof roomsRoomsDotdirectDothandleDotroutinesRoute;
@@ -682,6 +691,7 @@ export interface FileRoutesById {
   "/_chat/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/_chat/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/_chat/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
+  "/_chat/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/_chat/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
   "/_chat/rooms/direct/$handle/reset": typeof roomsRoomsDotdirectDothandleDotresetRoute;
   "/_chat/rooms/direct/$handle/routines": typeof roomsRoomsDotdirectDothandleDotroutinesRoute;
@@ -757,6 +767,7 @@ export interface FileRouteTypes {
     | "/artifacts/$botId/$conversationId/$artifactId"
     | "/bots/$botId/skills/local"
     | "/rooms/direct/$handle/activity"
+    | "/rooms/direct/$handle/call"
     | "/rooms/direct/$handle/media"
     | "/rooms/direct/$handle/reset"
     | "/rooms/direct/$handle/routines"
@@ -822,6 +833,7 @@ export interface FileRouteTypes {
     | "/artifacts/$botId/$conversationId/$artifactId"
     | "/bots/$botId/skills/local"
     | "/rooms/direct/$handle/activity"
+    | "/rooms/direct/$handle/call"
     | "/rooms/direct/$handle/media"
     | "/rooms/direct/$handle/reset"
     | "/rooms/direct/$handle/routines"
@@ -895,6 +907,7 @@ export interface FileRouteTypes {
     | "/_chat/artifacts/$botId/$conversationId/$artifactId"
     | "/_chat/bots/$botId/skills/local"
     | "/_chat/rooms/direct/$handle/activity"
+    | "/_chat/rooms/direct/$handle/call"
     | "/_chat/rooms/direct/$handle/media"
     | "/_chat/rooms/direct/$handle/reset"
     | "/_chat/rooms/direct/$handle/routines"
@@ -1231,6 +1244,13 @@ declare module "@tanstack/react-router" {
       path: "/activity";
       fullPath: "/rooms/direct/$handle/activity";
       preLoaderRoute: typeof roomsRoomsDotdirectDothandleDotactivityRouteImport;
+      parentRoute: typeof roomsRoomsDotdirectDothandleRoute;
+    };
+    "/_chat/rooms/direct/$handle/call": {
+      id: "/_chat/rooms/direct/$handle/call";
+      path: "/call";
+      fullPath: "/rooms/direct/$handle/call";
+      preLoaderRoute: typeof roomsRoomsDotdirectDothandleDotcallRouteImport;
       parentRoute: typeof roomsRoomsDotdirectDothandleRoute;
     };
     "/_chat/rooms/direct/$handle/media": {
@@ -1580,6 +1600,7 @@ const roomsRoomsDotdirectDothandleDottodosRouteWithChildren =
 
 interface roomsRoomsDotdirectDothandleRouteChildren {
   roomsRoomsDotdirectDothandleDotactivityRoute: typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
+  roomsRoomsDotdirectDothandleDotcallRoute: typeof roomsRoomsDotdirectDothandleDotcallRoute;
   roomsRoomsDotdirectDothandleDotmediaRoute: typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
   roomsRoomsDotdirectDothandleDotresetRoute: typeof roomsRoomsDotdirectDothandleDotresetRoute;
   roomsRoomsDotdirectDothandleDotroutinesRoute: typeof roomsRoomsDotdirectDothandleDotroutinesRoute;
@@ -1591,6 +1612,8 @@ const roomsRoomsDotdirectDothandleRouteChildren: roomsRoomsDotdirectDothandleRou
   {
     roomsRoomsDotdirectDothandleDotactivityRoute:
       roomsRoomsDotdirectDothandleDotactivityRouteWithChildren,
+    roomsRoomsDotdirectDothandleDotcallRoute:
+      roomsRoomsDotdirectDothandleDotcallRoute,
     roomsRoomsDotdirectDothandleDotmediaRoute:
       roomsRoomsDotdirectDothandleDotmediaRouteWithChildren,
     roomsRoomsDotdirectDothandleDotresetRoute:

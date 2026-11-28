@@ -11,6 +11,7 @@ export interface SpeechChatParams {
   botId: string;
   messages: ChatMessage[];
   isBusy: boolean;
+  isPaused: boolean;
   onProblem: (message: string) => void;
 }
 

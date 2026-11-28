@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { chatActivity, chatActivityCompaction } from '../services/chat/chat-activity.utils';
 import { chatQueries } from '../services/chat/chat.client';
-import { chatActivity, chatCompaction, chatEntryIds, chatFailure, chatLive, chatMessages, chatOutgoingMessages, chatQueued } from '../services/chat/chat.utils';
+import { chatEntryIds, chatFailure, chatLive, chatMessages, chatOutgoingMessages, chatQueued } from '../services/chat/chat.utils';
 import { useBotOpen } from './use-bot-open';
 import { useChatReactions } from './use-chat-reactions';
 import { useRpc } from './use-rpc';
@@ -44,7 +45,7 @@ export function useChatRoom({ bot, bots, view, outgoing, isMain = false }: ChatR
     }),
     queued,
     activity: chatActivity(view),
-    compaction: chatCompaction(view),
+    compaction: chatActivityCompaction(view),
     failure: chatFailure(view),
     isBusy: view.live.run !== undefined || queued.length > 0,
     reactions: useChatReactions({

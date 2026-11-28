@@ -1,3 +1,5 @@
+export * from './hooks/use-bot-call.web';
+export * from './hooks/use-bot-call-available.web';
 export * from './hooks/use-chat-attachment-url.web';
 export * from './hooks/use-chat-attachments.web';
 export * from './hooks/use-chat-dictation.web';
@@ -19,6 +21,7 @@ export * from './hooks/use-sidebar-swipe.web';
 export * from './hooks/use-theme.web';
 export * from './services/layout/layout.constants';
 export * from './services/theme/theme.constants';
+export type * from './types/call.types';
 export type * from './types/sidebar.types';
 export type * from './types/speech.types';
 export type * from './types/theme.types';

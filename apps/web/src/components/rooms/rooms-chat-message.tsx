@@ -23,6 +23,7 @@ import { RoomsChatEvents } from '@/components/rooms/rooms-chat-events';
 import { RoomsChatGif } from '@/components/rooms/rooms-chat-gif';
 import { RoomsChatMention } from '@/components/rooms/rooms-chat-mention';
 import { RoomsChatSubagent } from '@/components/rooms/rooms-chat-subagent';
+import IconPhone from '~icons/lucide/phone';
 import type { ChatMessage, ToolBot } from '@repo/client/client';
 import type * as ReactTypes from 'react';
 
@@ -213,6 +214,12 @@ export function RoomsChatMessage({
                 const textContent = (
                   <>
                     {block === firstText && reply ? <span className="line-clamp-2 border-l-2 border-current/40 pl-2 text-xs opacity-80">{m.rooms_chat_reply_quote({ name: reply.authorName, text: reply.text })}</span> : null}
+                    {block === firstText && message.metadata?.isFromCall ? (
+                      <span className="flex items-center gap-1 text-xs opacity-80">
+                        <IconPhone aria-hidden className="size-3" />
+                        {m.rooms_call_asked()}
+                      </span>
+                    ) : null}
                     {text.parts.map((part, index) => (
                       <Response
                         allowedTags={MENTION_ALLOWED_TAGS}
