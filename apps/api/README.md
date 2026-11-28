@@ -18,11 +18,9 @@ On an installed stack, check the route with:
 docker compose exec -T api php -r 'echo file_get_contents("http://127.0.0.1:8080/");'
 ```
 
-Set `VINCI_DB_API_TOKEN` in the stack environment to enable authenticated entity requests. The API runs pending migrations before serving HTTP.
-
 ## HTTP API
 
-Use the `/api` prefix, `Authorization: Bearer <token>`, and JSON bodies. The health endpoint is `/`. Type keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
+Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie. Type keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
 
 ### Define the schema
 
