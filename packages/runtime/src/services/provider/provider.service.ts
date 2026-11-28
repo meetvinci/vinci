@@ -4,6 +4,7 @@ import { providerActionCancel } from './provider-action.cancel';
 import { providerActionCancelDevice } from './provider-action.cancel-device';
 import { providerActionClassify } from './provider-action.classify';
 import { providerActionComplete } from './provider-action.complete';
+import { providerActionGenerate } from './provider-action.generate';
 import { providerActionImport } from './provider-action.import';
 import { providerActionLogin } from './provider-action.login';
 import { providerActionLogout } from './provider-action.logout';
@@ -28,6 +29,7 @@ export async function makeProviderService(): Promise<ProviderTypes.ProviderServi
       cancelDevice: (params) => providerActionCancelDevice(deps, params),
       import: (params) => providerActionImport(deps, params),
       classify: (params) => providerActionClassify(deps, params),
+      generate: (params) => providerActionGenerate(deps, params),
     },
     queries: {
       list: (params) => providerQueryList(deps, params),

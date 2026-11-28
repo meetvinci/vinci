@@ -12,6 +12,9 @@ export const ENTRY = {
   ownerNote: 'bots.owner-note',
   routineRun: 'bots.routine-run',
   botStart: 'bots.bot-start',
+  callRequest: 'bots.call-request',
+  callSummary: 'bots.call-summary',
+  callNote: 'bots.call-note',
 } as const;
 
 export const entryPeerMessage = z.object({
@@ -50,8 +53,22 @@ export const entryRoutineRun = z.object({
   name: z.string(),
 });
 
+export const entryCallRequest = z.object({
+  callId: z.string(),
+  text: z.string(),
+});
+
+export const entryCallSummary = z.object({
+  callId: z.string(),
+  startedAt: z.number().int(),
+  durationSeconds: z.number().int().nonnegative(),
+  text: z.string().nullable(),
+});
+
 export type EntryPeerMessage = z.infer<typeof entryPeerMessage>;
 export type EntryPeerReply = z.infer<typeof entryPeerReply>;
 export type EntrySubagentReport = z.infer<typeof entrySubagentReport>;
 export type EntryOwnerNote = z.infer<typeof entryOwnerNote>;
 export type EntryRoutineRun = z.infer<typeof entryRoutineRun>;
+export type EntryCallRequest = z.infer<typeof entryCallRequest>;
+export type EntryCallSummary = z.infer<typeof entryCallSummary>;

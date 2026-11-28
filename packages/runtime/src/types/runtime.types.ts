@@ -248,6 +248,19 @@ export type RuntimeSubmitParams =
     entry?: PiDurableTypes.InputEntry;
   });
 
+export interface RuntimeAskParams extends RuntimeConversationParams {
+  requestId: string;
+  content: string;
+  entry: PiDurableTypes.InputEntry;
+}
+
+export interface RuntimeWriteParams extends RuntimeConversationParams {
+  requestId: string;
+  entry: PiDurableTypes.EntryDraft;
+}
+
+export type RuntimeAskResult = { status: 'answered'; text: string } | { status: 'unanswered'; reason: string };
+
 export type RuntimeInterruptDraft = Pick<Extract<RuntimeSubmitParams, { whenBusy: 'interrupt' }>, 'requestId' | 'content'> & { entry?: PiDurableTypes.InputEntry };
 
 export interface RuntimeHistoryParams extends RuntimeConversationParams {

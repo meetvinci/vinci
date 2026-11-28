@@ -63,6 +63,15 @@ export interface ProviderClassifyParams {
   signal?: AbortSignal;
 }
 
+export interface ProviderGenerateParams {
+  provider: string;
+  modelId: string;
+  thinkingLevel: UniversalTypes.ModelSelection['thinkingLevel'];
+  systemPrompt: string;
+  prompt: string;
+  signal?: AbortSignal;
+}
+
 export const providerClassifyAnswers = z.record(z.string(), z.number().min(0).max(1));
 
 export type ProviderClassifyAnswers = z.infer<typeof providerClassifyAnswers>;
@@ -79,6 +88,7 @@ export interface ProviderService {
     cancelDevice(params: ProviderCancelDeviceParams): void;
     import(params: UniversalTypes.ProviderKeys): Promise<void>;
     classify(params: ProviderClassifyParams): Promise<ProviderClassifyAnswers | null>;
+    generate(params: ProviderGenerateParams): Promise<string | null>;
   };
   queries: {
     list(params: ProviderListParams): UniversalTypes.ProviderList;

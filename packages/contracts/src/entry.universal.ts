@@ -6,6 +6,7 @@ export * from './types/attachment.types';
 export * from './types/auth.types';
 export * from './types/avatar.types';
 export * from './types/bot.types';
+export * from './types/call.types';
 export * from './types/chat.types';
 export * from './types/command.types';
 export * from './types/connection.types';

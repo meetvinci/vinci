@@ -167,7 +167,7 @@ function activityTrigger(info: ActivityTypes.ActivityTraceInfo): ContractTypes.A
     .with({ task: RUNTIME_REACTION_TASK }, { kind: REACTION.entryKind }, () => 'reaction' as const)
     .with({ kind: ENTRY.subagentReport }, () => 'subagent' as const)
     .with({ kind: P.union(ENTRY.peerMessage, ENTRY.peerReply, ENTRY.ownerNote) }, () => 'peer' as const)
-    .with({ kind: P.union(ENTRY.user, ATTACHMENT.entryKind, REPLY.entryKind) }, () => 'message' as const)
+    .with({ kind: P.union(ENTRY.user, ATTACHMENT.entryKind, REPLY.entryKind, ENTRY.callRequest) }, () => 'message' as const)
     .otherwise(() => 'other' as const);
 }
 
