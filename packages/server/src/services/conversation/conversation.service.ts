@@ -32,7 +32,15 @@ import type * as ConversationTypes from '../../types/conversation.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 
 export function makeConversationService(deps: ConversationTypes.ConversationServiceDeps) {
+  const answers = new Set<ConversationTypes.ConversationAnswerListener>();
+
   return {
+    onAnswer: (listener: ConversationTypes.ConversationAnswerListener) => {
+      answers.add(listener);
+      return () => {
+        answers.delete(listener);
+      };
+    },
     watchContexts: (params: ConversationTypes.ConversationWatchParams) => conversationQueryWatchContexts(deps, params),
     actions: {
       answerQuestion: (params: ConversationTypes.ConversationAnswerQuestionParams) => conversationActionAnswerQuestion(deps, params),
@@ -46,7 +54,7 @@ export function makeConversationService(deps: ConversationTypes.ConversationServ
       markRead: (params: UniversalTypes.ConversationMarkReadInput) => conversationActionMarkRead(deps, params),
       setPinned: (params: UniversalTypes.ConversationSetPinnedInput) => conversationActionSetPinned(deps, params),
       executeCommand: (params: UniversalTypes.CommandExecuteInput) => conversationActionExecuteCommand(deps, params),
-      approve: (params: ConversationTypes.ConversationApproveParams) => conversationActionApprove(deps, params),
+      approve: (params: ConversationTypes.ConversationApproveParams) => conversationActionApprove({ ...deps, answers }, params),
       submit: (params: UniversalTypes.ConversationSubmitInput) => conversationActionSubmit(deps, params),
       updateSubmission: (params: UniversalTypes.ConversationUpdateSubmissionInput) => conversationActionUpdateSubmission(deps, params),
       stop: (params: UniversalTypes.ConversationTarget) => conversationActionStop(deps, params),

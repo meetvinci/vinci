@@ -5,6 +5,7 @@ import { makeAttachmentService } from '../services/attachment/attachment.service
 import { makeAuthService } from '../services/auth/auth.service';
 import { makeAvatarService } from '../services/avatar/avatar.service';
 import { makeBotService } from '../services/bot/bot.service';
+import { makeCallService } from '../services/call/call.service';
 import { makeCollaborationService } from '../services/collaboration/collaboration.service';
 import { makeConversationService } from '../services/conversation/conversation.service';
 import { makeGifService } from '../services/gif/gif.service';
@@ -109,6 +110,22 @@ export async function makeServices({
       settings,
     });
 
+    const speech = makeSpeechService({ transcription });
+
+    const conversation = makeConversationService({
+      notifications,
+      runtime,
+      auth,
+      bots,
+      secrets,
+      sidebarSections,
+      settings,
+      skill,
+      attachments,
+      tools,
+      gifs,
+    });
+
     await bots.actions.restore();
     runtime.resume();
 
@@ -141,26 +158,23 @@ export async function makeServices({
       runtime,
       tools,
       transcription,
-      speech: makeSpeechService({ transcription }),
+      speech,
+      call: makeCallService({
+        settings,
+        transcription,
+        speech,
+        bots,
+        runtime,
+        conversation,
+        providers,
+      }),
       gif: gifs,
       skills: skill,
       instructions: instruction,
       plugins: plugin,
       mcp,
       sidebarSections,
-      conversation: makeConversationService({
-        notifications,
-        runtime,
-        auth,
-        bots,
-        secrets,
-        sidebarSections,
-        settings,
-        skill,
-        attachments,
-        tools,
-        gifs,
-      }),
+      conversation,
     };
   } catch (error) {
     await runtime.close();

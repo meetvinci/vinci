@@ -3,11 +3,20 @@ import { transcriptionActionTranscribe } from './transcription-action.transcribe
 import { transcriptionQueryExport } from './transcription-query.export';
 import { transcriptionQuerySettings } from './transcription-query.settings';
 import { TRANSCRIPTION_SERVICE } from './transcription.constants';
-import type { TranscriptionOwnsKeyParams, TranscriptionServiceDeps } from '../../types/transcription.types';
+import type { TranscriptionKeyListener, TranscriptionOwnsKeyParams, TranscriptionServiceParams } from '../../types/transcription.types';
 import type { TranscriptionConfigureInput, TranscriptionTranscribeInput } from '@repo/contracts/universal';
 
-export function makeTranscriptionService(deps: TranscriptionServiceDeps) {
+export function makeTranscriptionService(serviceParams: TranscriptionServiceParams) {
+  const keyListeners = new Set<TranscriptionKeyListener>();
+  const deps = { ...serviceParams, keyListeners };
+
   return {
+    onKeyChange: (listener: TranscriptionKeyListener) => {
+      keyListeners.add(listener);
+      return () => {
+        keyListeners.delete(listener);
+      };
+    },
     actions: {
       configure: (params: TranscriptionConfigureInput) => transcriptionActionConfigure(deps, params),
       transcribe: (params: TranscriptionTranscribeInput) => transcriptionActionTranscribe(deps, params),

@@ -39,6 +39,7 @@ import {
   botSwapModelsResult,
   botUpdate,
 } from '../types/bot.types';
+import { callConfigure, callEndResult, callEvent, callNotice, callNoticeResult, callSettings, callStart, callStarted, callTarget } from '../types/call.types';
 import { commandCatalog, commandExecute, commandExecuteResult, commandList } from '../types/command.types';
 import { conversationContextUsage } from '../types/conversation-context-usage.types';
 import { conversationUsage } from '../types/conversation-usage.types';
@@ -152,21 +153,16 @@ const ocWrite = ocValidate.errors({ CONFLICT: errorSchemas.CONFLICT });
 const ocAdmin = ocWrite.errors({ FORBIDDEN: errorSchemas.FORBIDDEN });
 const ocTeam = { TEAM_MANAGED: errorSchemas.TEAM_MANAGED };
 
+const ocCall = ocValidate.errors({ CALL_NOT_AVAILABLE: errorSchemas.CALL_NOT_AVAILABLE, CALL_BUSY: errorSchemas.CALL_BUSY })
+  .errors({ CALL_LIMIT_REACHED: errorSchemas.CALL_LIMIT_REACHED, CALL_FAILED: errorSchemas.CALL_FAILED });
+
 export const contract = {
   providers: {
     list: ocAuth.output(providerList),
     login: ocAdmin.input(providerLogin).output(providerSession),
     complete: ocAdmin.input(providerComplete).output(providerSession),
     session: ocFind.input(providerSessionId).output(providerSession),
-    cancel: oc
-      .errors({
-        UNAUTHORIZED: errorSchemas.UNAUTHORIZED,
-        FORBIDDEN: errorSchemas.FORBIDDEN,
-        NOT_FOUND: errorSchemas.NOT_FOUND,
-        CONFLICT: errorSchemas.CONFLICT,
-      })
-      .input(providerSessionId)
-      .output(providerCancelResult),
+    cancel: ocBusy.errors({ FORBIDDEN: errorSchemas.FORBIDDEN }).input(providerSessionId).output(providerCancelResult),
     logout: ocFind.input(providerLogout).output(providerLogoutResult),
 
     export: ocAdmin.output(providerKeys),
@@ -354,10 +350,16 @@ export const contract = {
 
     export: ocAdmin.output(transcriptionExport),
 
-    transcribe: ocValidate
-      .errors({ TRANSCRIPTION_FAILED: errorSchemas.TRANSCRIPTION_FAILED })
-      .input(transcriptionTranscribe)
-      .output(transcriptionResult),
+    transcribe: ocValidate.errors({ TRANSCRIPTION_FAILED: errorSchemas.TRANSCRIPTION_FAILED }).input(transcriptionTranscribe).output(transcriptionResult),
+  },
+
+  calls: {
+    settings: ocAuth.output(callSettings),
+    configure: ocAuth.errors(ocTeam).input(callConfigure).output(callSettings),
+    start: ocCall.input(callStart).output(callStarted),
+    end: ocFind.input(callTarget).output(callEndResult),
+    notice: ocFind.input(callNotice).output(callNoticeResult),
+    watch: ocFind.input(callTarget).output(asyncIteratorObject(callEvent)),
   },
 
   speech: {
@@ -399,12 +401,7 @@ export const contract = {
   pairing: {
     create: ocAuth.output(authPairResult),
 
-    bootstrap: oc
-      .errors({
-        UNAUTHORIZED: errorSchemas.UNAUTHORIZED,
-        CONFLICT: errorSchemas.CONFLICT,
-      })
-      .output(authPairResult),
+    bootstrap: oc.errors({ UNAUTHORIZED: errorSchemas.UNAUTHORIZED, CONFLICT: errorSchemas.CONFLICT }).output(authPairResult),
 
     redeem: ocAuth.input(authRedeem).output(authRedeemResult),
   },

@@ -6,6 +6,7 @@ import type { AttachmentService } from '../services/attachment/attachment.servic
 import type { AuthService } from '../services/auth/auth.service';
 import type { AvatarService } from '../services/avatar/avatar.service';
 import type { BotService } from '../services/bot/bot.service';
+import type { CallService } from '../services/call/call.service';
 import type { ConversationService } from '../services/conversation/conversation.service';
 import type { CredentialsService } from '../services/credentials/credentials.service';
 import type { InstructionService } from '../services/instruction/instruction.service';
@@ -51,6 +52,7 @@ export interface RpcContext extends RequestHeadersPluginContext, ResponseHeaders
   tools: ToolService;
   transcription: TranscriptionService;
   speech: SpeechService;
+  call: CallService;
   skills: SkillService;
   plugins: PluginService;
   instructions: InstructionService;
