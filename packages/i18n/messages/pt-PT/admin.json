@@ -251,5 +251,8 @@
   "admin_user_advanced_hint": "Mostra a esta pessoa as definições avançadas na sua aplicação: os passos dos bots (ferramentas usadas e raciocínio), preferências de conversa, fornecedores de modelos, a chave do Jev e fontes. As permissões, as regras de aprovação e a forma como os bots usam segredos ficam consigo.",
   "admin_user_advanced_turned_on": "Definições avançadas visíveis",
   "admin_user_advanced_turned_off": "Definições avançadas ocultas",
-  "admin_user_advanced_failed": "Não foi possível alterar a definição avançada. Tente novamente."
+  "admin_user_advanced_failed": "Não foi possível alterar a definição avançada. Tente novamente.",
+  "admin_preview_setting_call_allowed": "Permitir chamadas",
+  "admin_preview_setting_call_max_minutes": "Chamada mais longa",
+  "admin_preview_setting_call_daily_minutes": "Minutos de chamada por pessoa por dia"
 }

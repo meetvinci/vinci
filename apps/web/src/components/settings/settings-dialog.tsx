@@ -18,6 +18,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { ClientOnly, Link, Navigate, useHydrated, useNavigate } from '@tanstack/react-router';
 import { Suspense, useEffect } from 'react';
 import { match } from 'ts-pattern';
+import { SettingsCall } from '@/components/settings/settings-call';
 import { SettingsChat } from '@/components/settings/settings-chat';
 import { SettingsDesktop } from '@/components/settings/settings-desktop';
 import { SettingsGeneral } from '@/components/settings/settings-general';
@@ -219,6 +220,7 @@ function SettingsDialogSection({ connection, section, view, modelKey, deviceId, 
         <SettingsToolsPolicy />
         {scope.isAdmin || team.isAdvanced ? <SettingsManaged section="tools"><SettingsTools isReadOnly={isLocked} /></SettingsManaged> : null}
         {scope.isAdmin ? <SettingsManaged section="tools"><SettingsTranscription isReadOnly={isLocked} /></SettingsManaged> : null}
+        {scope.isAdmin ? <SettingsManaged section="tools"><SettingsCall isReadOnly={isLocked} /></SettingsManaged> : null}
       </div>
     ))
     .with('secrets', () => (

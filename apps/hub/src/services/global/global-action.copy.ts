@@ -20,10 +20,11 @@ export async function globalActionCopy(deps: GlobalTypes.GlobalServiceDeps, { us
       await person.conversation.configure(await template.conversation.settings());
     })
     .with('tools', async () => {
-      const [{ approvalRules, approvalTimeoutMinutes, policy }, { jevApiKey }, transcription] = await Promise.all([
+      const [{ approvalRules, approvalTimeoutMinutes, policy }, { jevApiKey }, transcription, { isAllowed, maxMinutes, dailyMinutes }] = await Promise.all([
         template.tools.settings(),
         template.tools.export(),
         template.transcription.export(),
+        template.calls.settings(),
       ]);
 
       await person.tools.configure({
@@ -33,6 +34,11 @@ export async function globalActionCopy(deps: GlobalTypes.GlobalServiceDeps, { us
         jevApiKey,
       });
       await person.transcription.configure(transcription);
+      await person.calls.configure({
+        isAllowed,
+        maxMinutes,
+        dailyMinutes,
+      });
     })
     .with('secrets', async () => {
       const [settings, secrets] = await Promise.all([

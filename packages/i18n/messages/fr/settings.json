@@ -232,5 +232,14 @@
   "settings_password_changed": "Mot de passe changé. Vous êtes déconnecté de tous les autres navigateurs.",
   "settings_password_wrong": "Le mot de passe actuel est incorrect.",
   "settings_password_too_many": "Trop de mots de passe incorrects. Réessayez dans {minutes} min.",
-  "settings_password_failed": "Impossible de changer le mot de passe. Réessayez."
+  "settings_password_failed": "Impossible de changer le mot de passe. Réessayez.",
+  "settings_call": "Appels",
+  "settings_call_allow": "Autoriser les appels",
+  "settings_call_allow_hint": "Un bouton Appeler apparaît dans la discussion pour parler à un bot à la voix. L’audio va directement du navigateur à OpenAI avec la clé vocale, et le bot répond par sa propre discussion. Vinci ne garde ni audio ni transcription, seulement un résumé dans la discussion. OpenAI facture chaque minute d’appel à la clé vocale, bien plus vite que la dictée.",
+  "settings_call_needs_key": "Les appels ont besoin de la clé vocale : personne ne voit le bouton Appeler tant qu’elle n’est pas définie.",
+  "settings_call_max_minutes": "Appel le plus long",
+  "settings_call_max_minutes_hint": "Un appel se termine après cette durée, avec un avertissement vocal une minute avant.",
+  "settings_call_daily_minutes": "Minutes d’appel par personne et par jour",
+  "settings_call_daily_minutes_hint": "Une fois ces minutes utilisées, les appels de la personne s’arrêtent jusqu’au lendemain.",
+  "settings_call_minutes": "{count} min"
 }

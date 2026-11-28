@@ -251,5 +251,8 @@
   "admin_user_advanced_hint": "Muestra a esta persona los ajustes avanzados en su app: los pasos de los bots (herramientas usadas y razonamiento), preferencias de chat, proveedores de modelos, la clave de Jev y fuentes. Los permisos, las reglas de aprobación y cómo usan los bots los secretos los controlas tú.",
   "admin_user_advanced_turned_on": "Ajustes avanzados visibles",
   "admin_user_advanced_turned_off": "Ajustes avanzados ocultos",
-  "admin_user_advanced_failed": "No se pudo cambiar el ajuste avanzado. Inténtalo de nuevo."
+  "admin_user_advanced_failed": "No se pudo cambiar el ajuste avanzado. Inténtalo de nuevo.",
+  "admin_preview_setting_call_allowed": "Permitir llamadas",
+  "admin_preview_setting_call_max_minutes": "Llamada más larga",
+  "admin_preview_setting_call_daily_minutes": "Minutos de llamada por persona al día"
 }
