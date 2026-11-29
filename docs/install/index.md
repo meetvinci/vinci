@@ -84,7 +84,7 @@ What ends a login, everywhere within 5 seconds, open chats included:
 - **Sign out**: this browser's login, also any copy of its cookie.
 - **Change password**: the person's other logins; this browser stays signed in.
 - **Reset password** in the admin panel, or `vinci:user` on the server: all of that person's logins.
-- **Remove** in the admin panel: the account and all of its logins (an admin from the admin list keeps theirs, to open the panel). **Turn off sign-in** (disable) keeps the login, but the hub refuses it with *Your sign-in is turned off*.
+- **Remove** in the admin panel: the account and all of its logins (an admin from the admin list keeps theirs, to open the panel). **Turn off sign-in** (disable): all of that person's logins, and the login page refuses them like a wrong password until sign-in is on again (an admin from the admin list keeps theirs, to open the panel).
 - 7 days after it was made.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour (wrong current passwords at **Change password** count toward the hourly limit). The login page says how long. An email with no account is locked the same way, so the page never tells which accounts exist. To lift every lock at once, on the server: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).

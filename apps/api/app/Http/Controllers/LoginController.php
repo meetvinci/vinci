@@ -52,7 +52,8 @@ class LoginController
             $user = null;
         }
 
-        if (! Hash::check($password, $user?->password ?? self::DUMMY_HASH) || $user === null) {
+        // A disabled person gets the same answer as a wrong password, after the same work.
+        if (! Hash::check($password, $user?->password ?? self::DUMMY_HASH) || $user === null || $user->disabled_at !== null) {
             $this->limits->failed($email, $request->ip());
 
             return $this->page($request, $email, 'Wrong email or password.', 401);

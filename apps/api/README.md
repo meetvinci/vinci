@@ -8,7 +8,7 @@ The image runs the migrations at every start, before Apache.
 
 This app is the install's login: the
 `/auth/*` pages, Sanctum tokens as logins in the `vinci_session` cookie, the hub's `/internal/session`
-(check a login, change one's own password) and `/internal/users/*` routes, and `php artisan vinci:user`.
+(check a login, change one's own password) and `/internal/users/*` routes, `php artisan vinci:user`, and `php artisan vinci:logins`, which `bun deploy.ts apply` runs to turn disabled people's logins off (`users.disabled_at`) and on again.
 See "Login with Vinci accounts" in `docs/install/install.md` and `.agents/references/team-workspace.md`.
 
 Build the image from the repository root with `bun run build:images api`.

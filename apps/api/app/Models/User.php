@@ -9,12 +9,12 @@ class User extends Authenticatable
 {
     use HasApiTokens;
 
-    protected $fillable = ['email', 'name', 'password'];
+    protected $fillable = ['email', 'name', 'password', 'disabled_at'];
 
     protected $hidden = ['password'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed'];
+        return ['password' => 'hashed', 'disabled_at' => 'datetime'];
     }
 }
