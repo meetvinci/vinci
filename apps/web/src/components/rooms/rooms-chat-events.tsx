@@ -92,15 +92,16 @@ function RoomsChatEventsExchange({ exchange, senderId }: RoomsChatEventsExchange
       <EventContent>
         <EventBody variant="markdown">
           <Response>{chatExchangeText(exchange)}</Response>
-          {exchange.conversationId !== undefined && exchange.deliveryId !== undefined ? (
-            <RoomsChatExchangeOpen
-              conversationId={exchange.conversationId}
-              deliveryId={exchange.deliveryId}
-              recipientId={peer.id}
-              senderId={senderId}
-            />
-          ) : null}
         </EventBody>
+        {exchange.conversationId !== undefined && exchange.deliveryId !== undefined ? (
+          <RoomsChatExchangeOpen
+            conversationId={exchange.conversationId}
+            deliveryId={exchange.deliveryId}
+            isReceived={false}
+            recipientId={peer.id}
+            senderId={senderId}
+          />
+        ) : null}
       </EventContent>
     </Event>
   );

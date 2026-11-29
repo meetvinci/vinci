@@ -17,6 +17,7 @@ import type { Bot, ConversationView } from '@repo/contracts/universal';
 const ROOMS_PAIR_OLDER = { isEnabled: false, isLoading: false, onLoad: () => undefined };
 
 interface RoomsPairViewProps {
+  chat: Bot
   sender: Bot
   peer: Bot
   bots: Bot[]
@@ -24,7 +25,7 @@ interface RoomsPairViewProps {
   deliveryId: number
 }
 
-function RoomsPairView({ sender, peer, bots, view, deliveryId }: RoomsPairViewProps) {
+function RoomsPairView({ chat, sender, peer, bots, view, deliveryId }: RoomsPairViewProps) {
   const room = useChatRoom({
     bot: peer,
     bots,
@@ -68,7 +69,7 @@ function RoomsPairView({ sender, peer, bots, view, deliveryId }: RoomsPairViewPr
       {exchange.messages.length === 0 && !exchange.isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">{m.rooms_exchange_missing()}</p> : null}
       <PaneFooter>
         <Button asChild variant="outline">
-          <Link {...roomsLink(sender)}>{m.rooms_pair_close()}</Link>
+          <Link {...roomsLink(chat)}>{m.rooms_pair_close()}</Link>
         </Button>
       </PaneFooter>
     </div>
@@ -76,13 +77,14 @@ function RoomsPairView({ sender, peer, bots, view, deliveryId }: RoomsPairViewPr
 }
 
 interface RoomsPairProps {
+  chat: Bot
   sender: Bot
   peer: Bot
   conversationId: number
   deliveryId: number
 }
 
-export function RoomsPair({ sender, peer, conversationId, deliveryId }: RoomsPairProps) {
+export function RoomsPair({ chat, sender, peer, conversationId, deliveryId }: RoomsPairProps) {
   const { data: bots } = useSuspenseQuery(rpc.bots.list.queryOptions());
   const { data: view } = useQuery(chatQueries.view(RPC_CONTEXT, { botId: peer.id, conversationId }));
 
@@ -92,6 +94,7 @@ export function RoomsPair({ sender, peer, conversationId, deliveryId }: RoomsPai
         <MessageScrollerProvider>
           <RoomsPairView
             bots={bots}
+            chat={chat}
             deliveryId={deliveryId}
             peer={peer}
             sender={sender}

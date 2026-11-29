@@ -13,9 +13,10 @@ interface RoomsChatExchangeOpenProps {
   recipientId: string
   conversationId: number
   deliveryId: number
+  isReceived: boolean
 }
 
-export function RoomsChatExchangeOpen({ senderId, recipientId, conversationId, deliveryId }: RoomsChatExchangeOpenProps) {
+export function RoomsChatExchangeOpen({ senderId, recipientId, conversationId, deliveryId, isReceived }: RoomsChatExchangeOpenProps) {
   const { rpc } = useRpc();
   const { isAdmin } = useSectionScope();
   const [isOpen, setIsOpen] = useState(false);
@@ -32,10 +33,11 @@ export function RoomsChatExchangeOpen({ senderId, recipientId, conversationId, d
     peer: recipient,
     conversationId,
     deliveryId,
+    isReceived,
   });
 
   return (
-    <div className="mt-2">
+    <div className="-mt-1 px-2 pb-2">
       {isAdmin || !link ? (
         <Button
           size="xs"

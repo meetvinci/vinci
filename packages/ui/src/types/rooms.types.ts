@@ -5,6 +5,7 @@ export interface RoomsPairLinkParams {
   peer: Pick<Bot, 'handle'>;
   conversationId: number;
   deliveryId: number;
+  isReceived: boolean;
 }
 
 export type RoomsDetailsPage = 'todos' | 'routines' | 'media';

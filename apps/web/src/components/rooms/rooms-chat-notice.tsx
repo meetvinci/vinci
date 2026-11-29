@@ -57,6 +57,7 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
         name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} />,
         status: data.answer === null ? 'error' : undefined,
         action: <RoomsChatExchangeOpen
+          isReceived
           conversationId={data.conversationId}
           deliveryId={data.deliveryId}
           recipientId={data.toBotId}
@@ -104,8 +105,8 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
           <EventContent>
             <EventBody variant="markdown">
               <Response>{text}</Response>
-              {line.action}
             </EventBody>
+            {line.action}
           </EventContent>
         </Event>
       ) : <EventLine status={line.status}>{content}</EventLine>}
