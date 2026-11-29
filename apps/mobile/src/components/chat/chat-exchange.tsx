@@ -14,7 +14,7 @@ export function ChatExchangeOpen({ senderId, recipientId, conversationId, delive
   const router = useRouter();
 
   return (
-    <View className="mt-2 items-start">
+    <View className="-mt-1 items-start px-4 pb-3">
       <Button
         size="inline"
         variant="link"

@@ -88,8 +88,8 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
           <EventContent>
             <EventBody>
               <Markdown tone="muted">{text}</Markdown>
-              {line.action}
             </EventBody>
+            {line.action}
           </EventContent>
         </Event>
       ) : <EventLine status={line.status}>{content}</EventLine>}

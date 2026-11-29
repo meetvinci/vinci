@@ -1,5 +1,6 @@
 import { m } from '@repo/i18n/client';
 import { match } from 'ts-pattern';
+import { CHAT } from './chat.constants';
 import type * as ChatTypes from '../../types/chat.types';
 
 export function chatExchangeMessages(messages: ChatTypes.ChatMessage[], { askerId, deliveryId }: ChatTypes.ChatExchangeScope): ChatTypes.ChatMessage[] {
@@ -13,7 +14,10 @@ export function chatExchangeMessages(messages: ChatTypes.ChatMessage[], { askerI
 }
 
 export function chatExchangeText({ request, answer }: ChatTypes.ChatExchangeTextParams): string {
-  const quote = request?.trim() ? `${request.trim().split('\n').map((line) => `> ${line}`).join('\n')}\n\n` : '';
+  const asked = request?.trim() ?? '';
+  const line = asked.replace(/\s+/gu, ' ');
+  const excerpt = line.length > CHAT.exchangeRequestMaxLength ? `${line.slice(0, CHAT.exchangeRequestMaxLength - 1).trimEnd()}…` : line;
+  const quote = answer === undefined ? asked.split('\n').map((text) => `> ${text}`).join('\n') : `> ${excerpt}`;
 
-  return `${quote}${answer ?? (answer === null ? `*${m.rooms_exchange_unanswered()}*` : '')}`.trim();
+  return `${asked ? `${quote}\n\n` : ''}${answer ?? (answer === null ? `*${m.rooms_exchange_unanswered()}*` : '')}`.trim();
 }

@@ -84,15 +84,15 @@ function ChatEventsExchange({ exchange, bots, senderId }: ChatEventsExchangeProp
       <EventContent>
         <EventBody>
           <Markdown tone="muted">{chatExchangeText(exchange)}</Markdown>
-          {exchange.conversationId !== undefined && exchange.deliveryId !== undefined ? (
-            <ChatExchangeOpen
-              conversationId={exchange.conversationId}
-              deliveryId={exchange.deliveryId}
-              recipientId={peer.id}
-              senderId={senderId}
-            />
-          ) : null}
         </EventBody>
+        {exchange.conversationId !== undefined && exchange.deliveryId !== undefined ? (
+          <ChatExchangeOpen
+            conversationId={exchange.conversationId}
+            deliveryId={exchange.deliveryId}
+            recipientId={peer.id}
+            senderId={senderId}
+          />
+        ) : null}
       </EventContent>
     </Event>
   );
