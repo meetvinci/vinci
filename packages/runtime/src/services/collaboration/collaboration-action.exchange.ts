@@ -1,3 +1,4 @@
+import { log } from '@repo/logger/server';
 import { match } from 'ts-pattern';
 import { COLLABORATION } from './collaboration.constants';
 import type * as CollaborationTypes from '../../types/collaboration.types';
@@ -6,10 +7,9 @@ export async function collaborationActionExchange(
   { harness }: CollaborationTypes.CollaborationHarnessDeps,
   { taskId, input, result, mainConversationId, context }: CollaborationTypes.CollaborationExchangeParams,
 ) {
-  const main = await harness.conversation(mainConversationId, context);
   const collaborationExchangeText = (text: string) => text.slice(0, COLLABORATION.exchangeTextChars);
 
-  await main?.submit({
+  await harness.conversation(mainConversationId, context).then((main) => main?.submit({
     type: 'write',
     requestId: `bots.exchange:${input.requestId}`,
     entry: { kind: COLLABORATION.exchange,
@@ -24,5 +24,10 @@ export async function collaborationActionExchange(
           .with({ status: 'unanswered' }, ({ reason }) => ({ answer: null, reason }))
           .exhaustive(),
       } },
-  }, context);
+  }, context)).catch((error: unknown) => log.warn({
+    tag: 'collaboration',
+    message: 'The bot exchange was not shown in the recipient chat',
+    deliveryId: taskId,
+    error,
+  }));
 }
