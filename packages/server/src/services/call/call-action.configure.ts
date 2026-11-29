@@ -5,11 +5,12 @@ import { CALL_SERVICE } from './call.constants';
 import type { CallRuntimeDeps } from '../../types/call.types';
 import type { CallConfigureInput } from '@repo/contracts/universal';
 
-export async function callActionConfigure(deps: CallRuntimeDeps, { isAllowed, maxMinutes, dailyMinutes }: CallConfigureInput) {
+export async function callActionConfigure(deps: CallRuntimeDeps, { isAllowed, maxMinutes, dailyMinutes, voice }: CallConfigureInput) {
   const records = [
     { key: CALL_SERVICE.allowedSetting, value: isAllowed },
     { key: CALL_SERVICE.maxMinutesSetting, value: maxMinutes },
     { key: CALL_SERVICE.dailyMinutesSetting, value: dailyMinutes },
+    { key: CALL_SERVICE.voiceSetting, value: voice },
   ].flatMap(({ key, value }) => (value === undefined ? [] : [{ key, value: String(value) }]));
 
   await deps.settings.actions.set({ records });

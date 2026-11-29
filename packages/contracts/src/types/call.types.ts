@@ -10,19 +10,94 @@ export const CALL = {
   maxDailyMinutes: 1440,
   warningSeconds: 60,
   maxNoticeChars: 300,
+  defaultVoice: 'bossa',
+  voices: [
+    'bossa',
+    'tempo',
+    'marin',
+    'cedar',
+    'gleam',
+    'meridian',
+    'halo',
+    'vesper',
+    'willow',
+    'stone',
+    'pearl',
+    'quartz',
+    'ripple',
+    'delta',
+    'cinder',
+    'beacon',
+    'calandria',
+    'compas',
+    'hornero',
+    'luciernaga',
+    'destello',
+    'nuri',
+    'juni',
+    'flitz',
+    'brise',
+    'sillage',
+    'nira',
+    'harema',
+    'shida',
+    'noeul',
+    'alloy',
+    'ash',
+    'ballad',
+    'coral',
+    'echo',
+    'sage',
+    'shimmer',
+    'verse',
+  ],
+  voiceAccents: {
+    bossa: 'pt-BR',
+    tempo: 'pt-BR',
+    gleam: 'en-US',
+    meridian: 'en-US',
+    halo: 'en-GB',
+    vesper: 'en-GB',
+    willow: 'en-IE',
+    stone: 'en-IE',
+    pearl: 'en-AU',
+    quartz: 'en-AU',
+    ripple: 'en-AU',
+    delta: 'en-US',
+    cinder: 'en-US',
+    beacon: 'en-PH',
+    calandria: 'es-AR',
+    compas: 'es-AR',
+    hornero: 'es-AR',
+    luciernaga: 'es-MX',
+    destello: 'es-MX',
+    nuri: 'de',
+    juni: 'de',
+    flitz: 'de',
+    brise: 'fr',
+    sillage: 'fr',
+    nira: 'hi',
+    harema: 'ja',
+    shida: 'ja',
+    noeul: 'ko',
+  },
 } as const;
+
+export const callVoice = z.enum(CALL.voices);
 
 export const callSettings = z.object({
   isAllowed: z.boolean(),
   isAvailable: z.boolean(),
   maxMinutes: z.number().int().min(1).max(CALL.maxMinutes),
   dailyMinutes: z.number().int().min(1).max(CALL.maxDailyMinutes),
+  voice: callVoice,
 });
 
 export const callConfigure = z.object({
   isAllowed: z.boolean().optional(),
   maxMinutes: z.number().int().min(1).max(CALL.maxMinutes).optional(),
   dailyMinutes: z.number().int().min(1).max(CALL.maxDailyMinutes).optional(),
+  voice: callVoice.optional(),
 });
 
 export const callStart = botGet.extend({
@@ -67,6 +142,7 @@ export const callEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('warning'), secondsLeft: z.number().int().nonnegative() }),
 ]);
 
+export type CallVoice = z.infer<typeof callVoice>;
 export type CallSettings = z.infer<typeof callSettings>;
 export type CallConfigureInput = z.infer<typeof callConfigure>;
 export type CallStartInput = z.infer<typeof callStart>;

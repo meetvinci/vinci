@@ -122,7 +122,7 @@ import {
   sidebarSectionVoid,
 } from '../types/sidebar-section.types';
 import { skillCatalog, skillConfigure, skillDiscover, skillSettings, skillStatus } from '../types/skill.types';
-import { speechChunk, speechSpeak } from '../types/speech.types';
+import { speechChunk, speechConfigure, speechSettings, speechSpeak } from '../types/speech.types';
 import { todo, todoCreate, todoList, todoRemoveResult, todoReorder, todoTarget, todoUpdate } from '../types/todo.types';
 import {
   toolAnswer,
@@ -363,6 +363,8 @@ export const contract = {
   },
 
   speech: {
+    settings: ocAuth.output(speechSettings),
+    configure: ocAuth.errors(ocTeam).input(speechConfigure).output(speechSettings),
     speak: ocValidate.errors({ SPEECH_FAILED: errorSchemas.SPEECH_FAILED }).input(speechSpeak).output(asyncIteratorObject(speechChunk)),
   },
 

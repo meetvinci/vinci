@@ -254,5 +254,7 @@
   "admin_user_advanced_failed": "No se pudo cambiar el ajuste avanzado. Inténtalo de nuevo.",
   "admin_preview_setting_call_allowed": "Permitir llamadas",
   "admin_preview_setting_call_max_minutes": "Llamada más larga",
-  "admin_preview_setting_call_daily_minutes": "Minutos de llamada por persona al día"
+  "admin_preview_setting_call_daily_minutes": "Minutos de llamada por persona al día",
+  "admin_preview_setting_call_voice": "Voz de las llamadas",
+  "admin_preview_setting_speech_voice": "Voz de lectura en voz alta"
 }

@@ -1,8 +1,11 @@
+import { SPEECH, speechVoice } from '@repo/contracts/universal';
 import { z } from 'zod';
+import type { SettingsService } from '../services/settings/settings.service';
 import type { TranscriptionService } from '../services/transcription/transcription.service';
-import type { SpeechSpeakInput } from '@repo/contracts/universal';
+import type { SpeechSpeakInput, SpeechVoice } from '@repo/contracts/universal';
 
 export interface SpeechServiceDeps {
+  settings: SettingsService;
   transcription: TranscriptionService;
 }
 
@@ -13,6 +16,7 @@ export interface SpeechSpeakParams extends SpeechSpeakInput {
 export interface SpeechDriverParams {
   apiKey: string;
   text: string;
+  voice: SpeechVoice;
   signal?: AbortSignal;
 }
 
@@ -20,6 +24,8 @@ export interface SpeechRun {
   kind: 'list' | 'table' | 'text';
   items: string[][];
 }
+
+export const speechStoredVoice = speechVoice.catch(SPEECH.defaultVoice);
 
 const speechProviderEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('response.output_audio.delta'), delta: z.base64() }),

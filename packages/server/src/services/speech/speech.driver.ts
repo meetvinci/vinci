@@ -8,7 +8,7 @@ import { speechPromptsReader } from './speech.prompts';
 import type { SpeechDriverParams } from '../../types/speech.types';
 import type { SpeechChunk } from '@repo/contracts/universal';
 
-export function speechDriverSpeak({ apiKey, text, signal }: SpeechDriverParams): ReadableStream<SpeechChunk> {
+export function speechDriverSpeak({ apiKey, text, voice, signal }: SpeechDriverParams): ReadableStream<SpeechChunk> {
   const listeners = new AbortController();
   const on = { signal: listeners.signal };
   const timeout = AbortSignal.timeout(SPEECH_SERVICE.timeoutMs);
@@ -24,6 +24,15 @@ export function speechDriverSpeak({ apiKey, text, signal }: SpeechDriverParams):
       const speechDriverFinish = () => {
         speechDriverRelease();
         controller.close();
+      };
+
+      const speechDriverDone = () => {
+        log.info({
+          tag: 'speech',
+          message: 'Reply read aloud',
+          voice,
+        });
+        speechDriverFinish();
       };
 
       const speechDriverFail = (reason: 'rejected' | 'failed', detail: string) => {
@@ -42,7 +51,7 @@ export function speechDriverSpeak({ apiKey, text, signal }: SpeechDriverParams):
             reasoning: { effort: SPEECH_SERVICE.reasoningEffort },
             audio: {
               input: { turn_detection: null },
-              output: { format: { type: 'audio/pcm', rate: SPEECH.sampleRate }, voice: SPEECH_SERVICE.voice },
+              output: { format: { type: 'audio/pcm', rate: SPEECH.sampleRate }, voice },
             },
           },
         }));
@@ -52,7 +61,7 @@ export function speechDriverSpeak({ apiKey, text, signal }: SpeechDriverParams):
 
       socket.addEventListener('message', ({ data }) => match(speechProviderMessage.safeParse(data).data)
         .with({ type: 'response.output_audio.delta' }, ({ delta }) => controller.enqueue({ audio: delta }))
-        .with({ type: 'response.done', response: { status: 'completed' } }, speechDriverFinish)
+        .with({ type: 'response.done', response: { status: 'completed' } }, speechDriverDone)
         .with({ type: 'response.done' }, ({ response }) => speechDriverFail('failed', `ended the reply as ${response.status}`))
         .with({ type: 'error', error: { code: P.union(...SPEECH_SERVICE.rejectedCodes) } }, ({ error }) => speechDriverFail('rejected', `refused the key (${error.code})`))
         .with({ type: 'error' }, ({ error }) => speechDriverFail('failed', `answered ${error.code ?? 'an error'}`))

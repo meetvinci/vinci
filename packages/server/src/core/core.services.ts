@@ -110,7 +110,7 @@ export async function makeServices({
       settings,
     });
 
-    const speech = makeSpeechService({ transcription });
+    const speech = makeSpeechService({ settings, transcription });
 
     const conversation = makeConversationService({
       notifications,
