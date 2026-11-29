@@ -7,8 +7,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Server, ServerWebSocket, Subprocess } from 'bun';
 
-// `bun run dev:web`: the dev daemon, a local hub and Vite behind a dev door that plays the Laravel API's login with one
-// fixed identity. Development only: the hub image bundles apps/hub alone, and the hub has no switch for this door.
+// `bun run dev:web`: the dev daemon, a local hub and Vite (or with --built, the built web app) behind a dev door that
+// plays the Laravel API's login with two fixed identities: the dev person, who is also an admin, and an admin who is not
+// a person (no users.json entry). Development only: the hub image bundles apps/hub alone, and the hub has no switch for
+// this door.
 // The hub trusts the door only because HUB_ACCOUNTS_URL points at it with this run's token, which this script sets
 // for its own hub. The identity comes only from the login cookie that the run's printed link sets, never from where a
 // request comes from: every container on the Mac (a bot in the dev sandbox too) reaches this Mac's loopback ports
@@ -17,6 +19,7 @@ const DEV = {
   email: 'dev@example.com',
   user: 'dev',
   name: 'Developer',
+  adminEmail: 'admin@example.com',
   port: 47190,
   data: '~/.config/vinci-dev',
   loginSeconds: 30 * 24 * 3600,
@@ -130,9 +133,9 @@ async function devSession(file: string): Promise<string> {
   return token;
 }
 
-// The door's stand-in for the API's /internal routes, only with this run's token: the dev identity's login, and
-// accounts that the dev install does not have (its one person comes from users.json).
-function devInternal(request: Request, url: URL, { session, token }: { session: string; token: string }): Response {
+// The door's stand-in for the API's /internal routes, only with this run's token: whose login a cookie is (one session
+// token per dev identity), and accounts that the dev install does not have (its one person comes from users.json).
+function devInternal(request: Request, url: URL, { sessions, token }: { sessions: Map<string, string>; token: string }): Response {
   const given = Buffer.from(request.headers.get('authorization') ?? '');
   const expected = Buffer.from(`Bearer ${token}`);
 
@@ -141,11 +144,12 @@ function devInternal(request: Request, url: URL, { session, token }: { session: 
   }
 
   const cookie = request.headers.get('cookie') ?? '';
-  const isLoggedIn = cookie.split(';').some((part) => part.trim() === `${DEV.sessionCookie}=${session}`);
+  const prefix = `${DEV.sessionCookie}=`;
+  const email = cookie.split(';').map((part) => part.trim()).filter((part) => part.startsWith(prefix)).map((part) => sessions.get(part.slice(prefix.length))).find(Boolean);
 
   if (url.pathname === '/internal/session' && request.method === 'GET') {
-    return isLoggedIn
-      ? Response.json({ email: DEV.email, expires_at: Math.floor(Date.now() / 1000) + DEV.loginSeconds })
+    return email
+      ? Response.json({ email, expires_at: Math.floor(Date.now() / 1000) + DEV.loginSeconds })
       : Response.json({ message: 'Unauthenticated.' }, { status: 401 });
   }
 
@@ -164,6 +168,7 @@ async function dev() {
       port: { type: 'string', default: String(DEV.port) },
       data: { type: 'string', default: DEV.data },
       sandbox: { type: 'boolean', default: false },
+      built: { type: 'boolean', default: false },
     },
   });
 
@@ -181,6 +186,16 @@ async function dev() {
     fail(image.stderr.toString().includes('No such image')
       ? `--sandbox needs the ${SANDBOX.image} image: bun scripts/deploy.ts images sandbox --platform ${platform} --tag dev`
       : `--sandbox needs Docker (OrbStack or Docker Desktop) running: ${image.stderr.toString().trim()}`);
+  }
+
+  const build = values.built ? Bun.spawnSync(['bun', 'x', 'vite', 'build'], {
+    cwd: path.join(root, 'apps/web'),
+    stdout: 'inherit',
+    stderr: 'inherit',
+  }) : null;
+
+  if (build && !build.success) {
+    fail('--built could not build the web app: see the vite output above');
   }
 
   const ports = { door: base, daemon: base + 1, hub: base + 2, web: base + 3, sandbox: [base + 4, base + 5] };
@@ -202,8 +217,11 @@ async function dev() {
   await writeFile(path.join(hubData, 'users.json'), JSON.stringify({
     users: { [DEV.email]: { id: DEV.user, name: DEV.name, daemonUrl: `http://127.0.0.1:${ports.daemon}`, socketPath: path.join(data, 'data/ipc/rpc.sock') } },
   }));
+  await writeFile(path.join(hubData, 'admins.json'), JSON.stringify({ admins: [DEV.email, DEV.adminEmail] }));
 
   const session = await devSession(path.join(hubData, 'dev-session'));
+  const adminSession = await devSession(path.join(hubData, 'dev-admin-session'));
+  const sessions = new Map([[session, DEV.email], [adminSession, DEV.adminEmail]]);
   // The admin panel's version line: what an image would show, marked as a dev run.
   const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string };
   const accountsToken = randomBytes(32).toString('hex');
@@ -255,7 +273,7 @@ async function dev() {
       return new Response(null, { status: 403 });
     }
 
-    const cookie = `${DEV.sessionCookie}=${session}; Path=/; Max-Age=${DEV.loginSeconds}; HttpOnly; SameSite=Lax`;
+    const cookie = `${DEV.sessionCookie}=${url.searchParams.get('as') === 'admin' ? adminSession : session}; Path=/; Max-Age=${DEV.loginSeconds}; HttpOnly; SameSite=Lax`;
 
     return new Response(null, { status: 303, headers: { 'Location': '/', 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
   }
@@ -268,7 +286,7 @@ async function dev() {
       const url = new URL(request.url);
 
       if (url.pathname.startsWith(DEV.internalPath)) {
-        return devInternal(request, url, { session, token: accountsToken });
+        return devInternal(request, url, { sessions, token: accountsToken });
       }
 
       if (url.pathname === DEV.logoutPath) {
@@ -333,7 +351,7 @@ async function dev() {
         HUB_DATA_DIR: hubData,
         HUB_WEB_URL: `http://127.0.0.1:${ports.web}`,
         HUB_PUBLIC_URL: publicUrl,
-        HUB_ADMIN_EMAILS: DEV.email,
+        HUB_ADMIN_EMAILS: `${DEV.email},${DEV.adminEmail}`,
         HUB_ACCOUNTS_URL: door,
         HUB_ACCOUNTS_TOKEN: accountsToken,
         VINCI_VERSION: `${version} (dev)`,
@@ -341,7 +359,8 @@ async function dev() {
       stdout: 'inherit',
       stderr: 'inherit',
     })],
-    ['web', Bun.spawn(['bun', 'x', 'vite', 'dev', '--host', host, '--port', String(ports.web), '--strictPort'], {
+    // --built serves the production build the way an install's web container does: no hot reload.
+    ['web', Bun.spawn(values.built ? ['bun', 'src/application/server.bun.ts'] : ['bun', 'x', 'vite', 'dev', '--host', host, '--port', String(ports.web), '--strictPort'], {
       cwd: path.join(root, 'apps/web'),
       env: {
         ...process.env,
@@ -388,8 +407,10 @@ async function dev() {
     })]);
   }
 
-  console.log(`\nDev hub: ${publicUrl}. Log in once in each browser with ${publicUrl}${DEV.loginPath}?secret=${secret} (this run's link; the`
-    + ` login lasts 30 days, across restarts). You are ${DEV.email}, an admin of this hub; /admin is the admin panel.\n`);
+  console.log(`\nDev hub: ${publicUrl}${values.built ? ', serving the built web app (no hot reload)' : ''}. Log in once in each browser with`
+    + ` ${publicUrl}${DEV.loginPath}?secret=${secret} (this run's link; the login lasts 30 days, across restarts). You are ${DEV.email},`
+    + ` an admin of this hub; /admin is the admin panel. ${publicUrl}${DEV.loginPath}?secret=${secret}&as=admin logs this browser in as`
+    + ` ${DEV.adminEmail} instead, an admin with no workspace${values.built ? '' : ', whose panel loads only with --built'}.\n`);
 
   const exited = await Promise.race([
     new Promise<string>((done) => {
@@ -415,7 +436,8 @@ const commands = { dev };
 const command = process.argv[2] ?? '';
 
 if (!(command in commands)) {
-  fail('Usage: bun scripts/hub.ts dev [--url <origin>] [--port <first port>] [--data <directory>] [--sandbox]');
+  fail('Usage: bun scripts/hub.ts dev [--url <origin>] [--port <first port>] [--data <directory>] [--sandbox] [--built]\n'
+    + '  --built  build the web app and serve that build, as an install does, instead of Vite (no hot reload)');
 }
 
 await commands[command as keyof typeof commands]();

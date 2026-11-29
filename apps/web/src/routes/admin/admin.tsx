@@ -9,18 +9,17 @@ export const Route = createFileRoute('/admin')({
   ssr: false,
   head: () => seoHead({ title: m.admin_title() }),
   beforeLoad: ({ context }) => ({ queryClient: context.adminQueryClient }),
-  loader: async ({ context }) => ({ me: await context.queryClient.ensureQueryData(adminMeQuery()) }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminMeQuery()),
   component: AdminRoute,
   errorComponent: AdminLayoutError,
 });
 
 function AdminRoute() {
   const { queryClient } = Route.useRouteContext();
-  const { me } = Route.useLoaderData();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AdminLayout email={me.email} version={me.version}>
+      <AdminLayout>
         <Outlet />
       </AdminLayout>
     </QueryClientProvider>
