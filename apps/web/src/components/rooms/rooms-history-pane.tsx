@@ -1,5 +1,5 @@
-import { chatMessages, chatPairMessages, roomsMessageText } from '@repo/client/client';
-import { chatQueries, useRpc } from '@repo/client/react';
+import { chatMessages, roomsMessageText } from '@repo/client/client';
+import { chatQueries, useChatExchange, useRpc } from '@repo/client/react';
 import { m } from '@repo/i18n/client';
 import { Message, MessageContent, MessageStack } from '@repo/ui/ai/message';
 import { Response } from '@repo/ui/ai/response';
@@ -8,7 +8,7 @@ import { ButtonLoading } from '@repo/ui/button-loading';
 import { Clamp } from '@repo/ui/clamp';
 import { Pane, PaneBody, PaneContent, PaneHeader, PaneTitle } from '@repo/ui/pane';
 import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
-import type { ToolBot } from '@repo/client/client';
+import type { ChatExchangeScope, ToolBot } from '@repo/client/client';
 
 interface RoomsHistoryPaneProps {
   botId: string
@@ -16,11 +16,11 @@ interface RoomsHistoryPaneProps {
   conversationId: number
   name: string
   task?: string
-  askerId?: string
+  exchange?: ChatExchangeScope
   onOpenChange: (open: boolean) => void
 }
 
-export function RoomsHistoryPane({ botId, bot, conversationId, name, task, askerId, onOpenChange }: RoomsHistoryPaneProps) {
+export function RoomsHistoryPane({ botId, bot, conversationId, name, task, exchange, onOpenChange }: RoomsHistoryPaneProps) {
   const rpcs = useRpc();
   const { data: bots } = useSuspenseQuery(rpcs.rpc.bots.list.queryOptions());
   const owner = bots.find((item) => item.id === botId);
@@ -40,7 +40,14 @@ export function RoomsHistoryPane({ botId, bot, conversationId, name, task, asker
     bots,
   }) : [];
 
-  const messages = (askerId ? chatPairMessages(all, askerId) : all).filter((message) => roomsMessageText(message));
+  const scoped = useChatExchange({
+    messages: all,
+    older: { isEnabled: Boolean(exchange) && history.hasNextPage, isLoading: history.isFetchingNextPage, onLoad: () => void history.fetchNextPage() },
+    askerId: exchange?.askerId ?? '',
+    deliveryId: exchange?.deliveryId ?? 0,
+  });
+
+  const messages = (exchange ? scoped.messages : all).filter((message) => roomsMessageText(message));
 
   return (
     <Pane open onOpenChange={onOpenChange}>
@@ -54,7 +61,7 @@ export function RoomsHistoryPane({ botId, bot, conversationId, name, task, asker
               <Clamp size="sm">{task}</Clamp>
             </div>
           ) : null}
-          {history.hasNextPage ? (
+          {history.hasNextPage && !exchange ? (
             <ButtonLoading
               className="mb-4 w-full"
               loading={history.isFetchingNextPage}
@@ -79,7 +86,7 @@ export function RoomsHistoryPane({ botId, bot, conversationId, name, task, asker
               </Message>
             );
           })}
-          {history.isSuccess && messages.length === 0 ? <p className="py-6 text-center text-xs text-muted-foreground">{m.rooms_subagent_empty()}</p> : null}
+          {history.isSuccess && messages.length === 0 && !(exchange && scoped.isLoading) ? <p className="py-6 text-center text-xs text-muted-foreground">{m.rooms_subagent_empty()}</p> : null}
           {history.isError ? <p className="py-6 text-center text-xs text-destructive" role="alert">{m.admin_conversations_failed()}</p> : null}
         </PaneBody>
       </PaneContent>

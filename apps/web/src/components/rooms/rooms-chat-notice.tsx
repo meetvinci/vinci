@@ -6,6 +6,7 @@ import { Response } from '@repo/ui/ai/response';
 import { BotMention } from '@repo/ui/bots/bot-mention';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { match, P } from 'ts-pattern';
+import { RoomsChatExchangeOpen } from '@/components/rooms/rooms-chat-exchange';
 import IconLucideAlarmClock from '~icons/lucide/alarm-clock';
 import IconLucidePhone from '~icons/lucide/phone';
 import IconLucideWorkflow from '~icons/lucide/workflow';
@@ -17,6 +18,7 @@ interface RoomsChatNoticeLine {
   label: string
   name?: ReactNode
   status?: EventStatus
+  action?: ReactNode
 }
 
 interface RoomsChatNoticeProps {
@@ -44,6 +46,30 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
       const peer = bots.find((item) => item.id === data.fromBotId);
 
       return { label: m.rooms_event_peer_message(), name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} /> };
+    })
+    .with({ type: 'data-peerExchange' }, ({ data }) => {
+      const peer = bots.find((item) => item.id === data.fromBotId);
+
+      return {
+        label: m.rooms_event_peer_message(),
+        name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} />,
+        status: data.answer === null ? 'error' : undefined,
+        action: <RoomsChatExchangeOpen
+          conversationId={data.conversationId}
+          deliveryId={data.deliveryId}
+          recipientId={data.toBotId}
+          senderId={data.fromBotId}
+        />,
+      };
+    })
+    .with({ type: 'data-peerReply' }, ({ data }) => {
+      const peer = bots.find((item) => item.id === data.fromBotId);
+
+      return {
+        label: m.rooms_exchange_reply(),
+        name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} />,
+        status: data.result.status === 'answered' ? undefined : 'error',
+      };
     })
     .with({ type: 'data-routineRun', data: { name: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_routine_run(),
@@ -74,6 +100,7 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
           <EventContent>
             <EventBody variant="markdown">
               <Response>{text}</Response>
+              {line.action}
             </EventBody>
           </EventContent>
         </Event>
