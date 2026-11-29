@@ -43,6 +43,8 @@ packages/i18n/project.inlang/cache/
 
 # Composer dependencies of the Laravel API
 apps/api/vendor/
+apps/api/bootstrap/cache/
+apps/api/storage/
 
 # Python file indexer
 apps/indexer/.venv/
