@@ -4,6 +4,7 @@ import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
 import { callActionDelegate } from './call-action.delegate';
 import { callActionEnd } from './call-action.end';
+import { callActionFarewell } from './call-action.farewell';
 import { callActionObserve } from './call-action.observe';
 import { callQuerySettings } from './call-query.settings';
 import { CALL_SERVICE } from './call.constants';
@@ -33,17 +34,34 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
     ];
 
     call.unwatched = setTimeout(call.onUnwatched, CALL_SERVICE.unwatchedMs);
-    call.aborts.signal.addEventListener('abort', () => [...timers, call.unwatched].forEach(clearTimeout), { once: true });
+    call.aborts.signal.addEventListener('abort', () => [...timers, call.unwatched, call.farewell.timer].forEach(clearTimeout), { once: true });
+  }
+
+  function callFarewellAfterQuiet(call: CallLive) {
+    clearTimeout(call.farewell.timer);
+    call.farewell.timer = setTimeout(() => void callActionFarewell(deps, call).catch((error: unknown) => log.warn({
+      tag: 'call',
+      message: 'Call goodbye could not be checked',
+      callId: call.id,
+      error,
+    })), CALL_SERVICE.farewellQuietMs);
   }
 
   function callReceive(call: CallLive, event: CallProviderEvent) {
     match(event)
-      .with({ type: 'session.input_transcript.delta' }, ({ delta, start_ms: startMs }) => {
+      .with({ type: 'session.input_transcript.delta' }, ({ delta, start_ms: startMs, end_ms: endMs }) => {
+        clearTimeout(call.farewell.timer);
+        call.clockAt = Math.min(call.clockAt, Date.now() - endMs);
         call.heard.push({ startMs, text: delta });
         callCaption(call, 'person', delta);
       })
-      .with({ type: 'session.output_transcript.delta' }, ({ delta }) => callCaption(call, 'bot', delta))
+      .with({ type: 'session.output_transcript.delta' }, ({ delta, end_ms: endMs }) => {
+        call.spokenUntilMs = Math.max(call.spokenUntilMs, endMs);
+        callCaption(call, 'bot', delta);
+        callFarewellAfterQuiet(call);
+      })
       .with({ type: 'session.delegation.created' }, ({ delegation, offset_ms: offsetMs }) => {
+        call.farewell.delegated = call.lines.filter(({ speaker }) => speaker === 'person').at(-1) ?? null;
         void callActionDelegate(deps, {
           call,
           delegationId: delegation.id,
@@ -118,6 +136,9 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
       lines: [],
       heard: [],
       heardUntilMs: 0,
+      clockAt: Number.POSITIVE_INFINITY,
+      spokenUntilMs: 0,
+      farewell: { timer: undefined, checked: '', delegated: null },
       locale,
       approvals: new Map(),
       requests: [],
