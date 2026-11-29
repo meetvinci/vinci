@@ -53,10 +53,11 @@ export async function globalQueryPreview(
     })
     .with('chat', async () => ({ settings: globalValues(await client.conversation.settings()) }))
     .with('tools', async () => {
-      const [{ approvalRules, approvalTimeoutMinutes, policy, policyDefaults }, { jevApiKey }, { apiKey: transcriptionApiKey }] = await Promise.all([
+      const [{ approvalRules, approvalTimeoutMinutes, policy, policyDefaults }, { jevApiKey }, { apiKey: transcriptionApiKey }, call] = await Promise.all([
         client.tools.settings(),
         client.tools.export(),
         client.transcription.export(),
+        client.calls.settings(),
       ]);
 
       return {
@@ -66,6 +67,9 @@ export async function globalQueryPreview(
           approvalDefaults: isPerson ? policyDefaults : { ...policy, trusted: [] },
           jevApiKey,
           transcriptionApiKey,
+          callIsAllowed: call.isAllowed,
+          callMaxMinutes: call.maxMinutes,
+          callDailyMinutes: call.dailyMinutes,
         }),
       };
     })

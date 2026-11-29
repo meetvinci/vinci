@@ -32,3 +32,8 @@ export const SETTINGS_ADMIN_HIDDEN: readonly SettingsSection[] = ['general', 'de
 export const SETTINGS_TEAM_HIDDEN: readonly SettingsSection[] = ['server', 'desktop'];
 
 export const SETTINGS_TEAM_ADVANCED: readonly SettingsSection[] = ['models', 'sources'];
+
+export const SETTINGS_CALL = {
+  maxMinutes: [5, 10, 15, 30, 45, 60, 90, 120],
+  dailyMinutes: [30, 60, 120, 240, 480, 1440],
+} as const;

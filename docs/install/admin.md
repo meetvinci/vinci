@@ -137,6 +137,27 @@ In the admin panel: delete them. Their login account and every login of it go, t
 
 > On `root@<server>`, remove Vinci user `<id>` (`<email>`): delete their entry from `/opt/vinci/users.yaml` (one line, or their id and the indented lines under it), run `bun deploy.ts apply` in `/opt/vinci`, and confirm their container is gone and `grep -c '"id"' /opt/vinci/hub/users.json` equals the number of people left. Keep their volume.
 
+### Calls
+
+With the voice key set you can also let people **call** a bot: a spoken conversation in the web app, like a phone call. A voice model from OpenAI (GPT-Live) listens and talks; every real request goes to the bot itself, which answers with its own model, memory and tools, as in the chat. Calls are off until you switch them on:
+
+1. In the admin panel open **Global settings → Tools**.
+2. Under **Calls**, below the voice key, turn on **Allow calls**. Optionally change **Longest call** (30 min by default, up to 120) and **Call minutes per person per day** (120 by default).
+3. Each change saves at once. Everyone whose Tools follow global gets it within seconds; the **Call** button appears in each bot's chat the next time their app checks.
+
+Turning **Allow calls** off, or removing the voice key, ends any call in progress. A person whose Tools you override keeps their own setting.
+
+What you accept by switching it on:
+
+- **Audio goes to OpenAI directly.** During a call the person's browser sends their voice straight to OpenAI and plays OpenAI's voice back; it does not pass through your server, so Vinci can neither record it nor see it. OpenAI also sees the person's IP address, as a phone company would. Vinci asks OpenAI not to store the session (`store: false`); OpenAI's API terms apply (no training on API data, abuse monitoring for 30 days).
+- **What Vinci keeps.** Each request the bot handles during the call is a message in that bot's chat, marked as asked during the call, with the bot's answer. When the call ends the bot's model writes a short summary, which is the call's entry in the chat, with its length. The words of the whole call are held only in that person's Vinci while the call runs, sent once to the bot's model provider to write the summary, and then dropped: they are never saved. No audio is ever kept.
+- **What it costs.** OpenAI bills the voice key by the minute while a call is connected (a little over a minute for a minute of call; the delegated requests cost what the bot's own model costs, as chat messages do). The limits are in minutes, never money: one call at a time per person, the call ends by itself at the maximum length (the voice warns a minute before), and a person who used their daily minutes cannot start another call until the next day. Use a voice key with a spending limit.
+- **Approvals stay on the screen.** When the bot needs an OK for something it does during the call, the voice says so and the same approval card appears on the call screen; the person taps it. A spoken "yes" never approves anything.
+- **The nightly backup ends calls.** The backup stops each person's Vinci for a few seconds while it copies their data (at 03:00 server time unless you set `BACKUP_TIME`), so a call running at that moment ends as lost, and its summary may be missing. Pick a time nobody calls; the backup does not wait for calls, since one can last up to two hours.
+- **Networks.** A call needs the browser to reach OpenAI over WebRTC (UDP). Some strict company networks block that; the call then fails to connect. Nothing on your server needs opening.
+
+**Give this to your agent:** nothing; calls are switched on in the panel only.
+
 ## The admin panel's provisioner
 
 The admin panel adds, disables and removes people through the provisioner, a small service in the stack. It runs exactly the same `bun deploy.ts apply` as you do by hand, one change at a time, and answers only the hub, with the secret `PROVISIONER_TOKEN` from `.env`, on a network only the two share. It cannot do anything else: no other Docker commands, no backups, no purges.
@@ -309,7 +330,7 @@ The switch, and a section you switch back to global, reach the person's open app
 
 Besides one Vinci per person, the server runs one more: the **template workspace** (`daemon-template`, volume `vinci_data-template`). Nobody logs into it and it has no login account. `apply` always keeps it running; you never add it by hand. It holds two things:
 
-- **Global settings.** Its settings are the team's defaults, edited in the admin panel with the same forms as a person's. There are five sections: Models (provider API keys and the model for new bots), Chat (busy mode, hide tool calls, GIFs), Tools (approval rules and timeout, the Jev key, the [voice](#voice) key, and the approvals, which become everyone's approval defaults), Secrets and Sources (shared skill, instruction, plugin and MCP folders, and the files in its `~/.agents`).
+- **Global settings.** Its settings are the team's defaults, edited in the admin panel with the same forms as a person's. There are five sections: Models (provider API keys and the model for new bots), Chat (busy mode, hide tool calls, GIFs), Tools (approval rules and timeout, the Jev key, the [voice](#voice) key and [calls](#calls), and the approvals, which become everyone's approval defaults), Secrets and Sources (shared skill, instruction, plugin and MCP folders, and the files in its `~/.agents`).
 - **Suggested bots.** Its bots are offered when you add a person.
 
 For each person, each section either **follows global** or is **overridden**:

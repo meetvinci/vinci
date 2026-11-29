@@ -232,5 +232,14 @@
   "settings_password_changed": "Contraseña cambiada. Se cerró tu sesión en todos los demás navegadores.",
   "settings_password_wrong": "La contraseña actual no es correcta.",
   "settings_password_too_many": "Demasiadas contraseñas incorrectas. Inténtalo de nuevo en {minutes} min.",
-  "settings_password_failed": "No se pudo cambiar la contraseña. Inténtalo de nuevo."
+  "settings_password_failed": "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+  "settings_call": "Llamadas",
+  "settings_call_allow": "Permitir llamadas",
+  "settings_call_allow_hint": "Las personas tienen un botón Llamar en el chat para hablar con un bot por voz. Su audio va del navegador directamente a OpenAI con la clave de voz, y el bot responde a través de su propio chat. Vinci no guarda audio ni transcripción, solo un resumen en el chat. OpenAI cobra a la clave de voz cada minuto de llamada, mucho más rápido que el dictado.",
+  "settings_call_needs_key": "Las llamadas necesitan la clave de voz: nadie ve el botón Llamar hasta que haya una.",
+  "settings_call_max_minutes": "Llamada más larga",
+  "settings_call_max_minutes_hint": "Una llamada termina tras este tiempo, con un aviso hablado un minuto antes.",
+  "settings_call_daily_minutes": "Minutos de llamada por persona al día",
+  "settings_call_daily_minutes_hint": "Cuando una persona los gasta, sus llamadas se detienen hasta el día siguiente.",
+  "settings_call_minutes": "{count} min"
 }

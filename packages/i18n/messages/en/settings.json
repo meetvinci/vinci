@@ -232,5 +232,14 @@
   "settings_password_changed": "Password changed. You are signed out in every other browser.",
   "settings_password_wrong": "The current password is wrong.",
   "settings_password_too_many": "Too many wrong passwords. Try again in {minutes} min.",
-  "settings_password_failed": "Couldn't change the password. Try again."
+  "settings_password_failed": "Couldn't change the password. Try again.",
+  "settings_call": "Calls",
+  "settings_call_allow": "Allow calls",
+  "settings_call_allow_hint": "People get a Call button in the chat to talk with a bot by voice. Their audio goes from the browser straight to OpenAI with the voice key, and the bot answers through its own chat. Vinci keeps no audio and no transcript, only a summary in the chat. OpenAI bills the voice key for every minute of a call, much faster than dictation.",
+  "settings_call_needs_key": "Calls need the voice key: nobody sees the Call button until one is set.",
+  "settings_call_max_minutes": "Longest call",
+  "settings_call_max_minutes_hint": "A call ends after this long, with a spoken warning a minute before.",
+  "settings_call_daily_minutes": "Call minutes per person per day",
+  "settings_call_daily_minutes_hint": "Once a person has used these, their calls stop until the next day.",
+  "settings_call_minutes": "{count} min"
 }

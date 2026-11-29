@@ -232,5 +232,14 @@
   "settings_password_changed": "Passwort geändert. Du bist in allen anderen Browsern abgemeldet.",
   "settings_password_wrong": "Das aktuelle Passwort ist falsch.",
   "settings_password_too_many": "Zu viele falsche Passwörter. Versuche es in {minutes} Min. erneut.",
-  "settings_password_failed": "Das Passwort konnte nicht geändert werden. Versuche es erneut."
+  "settings_password_failed": "Das Passwort konnte nicht geändert werden. Versuche es erneut.",
+  "settings_call": "Anrufe",
+  "settings_call_allow": "Anrufe erlauben",
+  "settings_call_allow_hint": "Im Chat erscheint eine Anrufen-Schaltfläche, um per Stimme mit einem Bot zu sprechen. Der Ton geht vom Browser direkt mit dem Sprachschlüssel an OpenAI, und der Bot antwortet über seinen eigenen Chat. Vinci speichert weder Ton noch Transkript, nur eine Zusammenfassung im Chat. OpenAI berechnet dem Sprachschlüssel jede Anrufminute, viel schneller als beim Diktieren.",
+  "settings_call_needs_key": "Anrufe brauchen den Sprachschlüssel: Ohne ihn sieht niemand die Anrufen-Schaltfläche.",
+  "settings_call_max_minutes": "Längster Anruf",
+  "settings_call_max_minutes_hint": "Ein Anruf endet nach dieser Zeit, mit einer gesprochenen Warnung eine Minute vorher.",
+  "settings_call_daily_minutes": "Anrufminuten pro Person und Tag",
+  "settings_call_daily_minutes_hint": "Hat eine Person sie verbraucht, gehen ihre Anrufe erst am nächsten Tag wieder.",
+  "settings_call_minutes": "{count} Min."
 }

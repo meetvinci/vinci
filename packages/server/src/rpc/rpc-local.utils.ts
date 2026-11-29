@@ -19,6 +19,7 @@ const RPC_LOCAL_ALLOWLIST = {
   mcpAuth: { start: true, complete: true, cancel: true, logout: true, status: true },
   tools: { settings: true, configure: true, export: true, pending: true, servers: true, control: true, trust: true },
   transcription: { settings: true, configure: true, export: true },
+  calls: { settings: true, configure: true },
   workspace: { export: true, import: true },
   secrets: { list: true, save: true, remove: true, settings: true, configure: true, export: true, import: true },
   credentials: { list: true, set: true },
