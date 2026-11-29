@@ -3,24 +3,25 @@
 namespace App;
 
 use Illuminate\Routing\Controller;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 
-abstract class KnowledgeController extends Controller
+abstract class DataController extends Controller
 {
     public const KEY = 'regex:/^[a-z][a-z0-9_]{0,63}$/D';
 
-    private const LOCK_NAME = 'vinci:entity-model';
+    private const LOCK_NAME = 'vinci:data-model';
 
     public function callAction($method, $parameters)
     {
-        foreach (['entity', 'relation'] as $parameter) {
+        foreach (['entry_id', 'relation_id'] as $parameter) {
             $id = request()->route($parameter);
             abort_if($id !== null && strlen($id) === 19 && strcmp($id, (string) PHP_INT_MAX) > 0, 404);
         }
 
         try {
             return DB::transaction(function () use ($method, $parameters) {
-                if (in_array($method, ['index', 'show', 'query', 'read', 'readEntity'], true)) {
+                if (in_array($method, ['index', 'show', 'query', 'read', 'readEntry'], true)) {
                     // Read metadata and its physical columns under the same schema version.
                     DB::statement('SELECT pg_advisory_xact_lock_shared(hashtext(?))', [self::LOCK_NAME]);
                 } else {
@@ -35,6 +36,12 @@ abstract class KnowledgeController extends Controller
         }
     }
 
+    protected function page(Paginator $page): array
+    {
+        return ['data' => $page->items(), 'page' => $page->currentPage(),
+            'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null];
+    }
+
     protected function objectInput(\Illuminate\Http\Request $request, string $key): object
     {
         // Decode objects as objects, preserving empty objects and numeric keys inside free-form JSON.
@@ -47,8 +54,8 @@ abstract class KnowledgeController extends Controller
         return $body->$key;
     }
 
-    protected function type(string $key): object
+    protected function table(string $key): object
     {
-        return DB::table('entity_types')->where('key', $key)->firstOrFail();
+        return DB::table('tables')->where('table_key', $key)->firstOrFail();
     }
 }

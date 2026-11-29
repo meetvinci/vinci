@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
-class Batches extends KnowledgeController
+class Batches extends DataController
 {
     private const BYTES = 1048576;
 
@@ -48,18 +48,18 @@ class Batches extends KnowledgeController
         $affected = new ArrayObject();
         request()->attributes->set('batch_relation_checks', $affected);
         try {
-            // Allocate all entity IDs before applying links, including links between new required peers.
-            foreach (['schema', 'entity', 'links'] as $phase) {
+            // Allocate all entry IDs before applying links, including links between new required peers.
+            foreach (['schema', 'entry', 'links'] as $phase) {
                 foreach ($ops as $index => [$definition, $op]) {
                     $where = "operations.$index ($op->ref)";
                     $args = clone $op->args;
                     $producer = in_array($op->op, ['create_entry', 'upsert_entry'], true);
-                    $schema = in_array($definition[1], [EntityTypes::class, EntityFields::class], true);
-                    if ($phase === 'schema' && !$schema || $phase === 'entity' && !$producer || $phase === 'links' && $schema) {
+                    $schema = in_array($definition[1], [Tables::class, Fields::class], true);
+                    if ($phase === 'schema' && !$schema || $phase === 'entry' && !$producer || $phase === 'links' && $schema) {
                         continue;
                     }
                     request()->attributes->set('batch_operation', $where);
-                    if ($phase === 'entity') {
+                    if ($phase === 'entry') {
                         unset($args->related);
                     } elseif ($phase === 'links') {
                         if ($producer) {
@@ -105,7 +105,7 @@ class Batches extends KnowledgeController
             request()->attributes->remove('batch_relation_checks');
             foreach ($affected as $id => $context) {
                 $where = $context;
-                RelationValues::checkEntities([$id]);
+                RelationValues::checkEntries([$id]);
             }
         } catch (ValidationException|HttpExceptionInterface|RecordNotFoundException $error) {
             abort($error instanceof HttpExceptionInterface ? $error->getStatusCode() : 422, "$where: ".self::message($error));
@@ -161,7 +161,7 @@ class Batches extends KnowledgeController
     {
         return match (true) {
             $error instanceof ValidationException => json_encode($error->errors(), JSON_THROW_ON_ERROR),
-            $error instanceof RecordNotFoundException => 'Record not found.',
+            $error instanceof RecordNotFoundException => 'Requested item not found.',
             default => $error->getMessage() ?: 'Request failed.',
         };
     }
