@@ -70,7 +70,16 @@ write_files:
       install -d -m 700 /opt/vinci
       cd /opt/vinci
       source=$(mktemp -d)
-      curl -fsSL "https://api.github.com/repos/meetvinci/vinci/tarball/$VINCI_REF" | tar -xz -C "$source" --strip-components=1
+      if [ "$VINCI_REF" = local ]; then
+        # The ref `local`: the checkout arrives over SSH as /root/vinci-source.tar.gz (scripts/test-server.ts).
+        until [ -s /root/vinci-source.tar.gz ]; do
+          echo "waiting for /root/vinci-source.tar.gz"
+          sleep 5
+        done
+        tar -xzf /root/vinci-source.tar.gz -C "$source"
+      else
+        curl -fsSL "https://api.github.com/repos/meetvinci/vinci/tarball/$VINCI_REF" | tar -xz -C "$source" --strip-components=1
+      fi
       install -m 600 "$source"/deploy/compose/compose.yaml "$source"/deploy/compose/daemon.yaml "$source"/deploy/compose/sandbox.yaml \
         "$source"/deploy/caddy/caddy.compose.yaml "$source"/scripts/deploy.ts /opt/vinci/
       test -e .env || install -m 600 "$source"/deploy/.env.example .env

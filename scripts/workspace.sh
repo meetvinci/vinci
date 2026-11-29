@@ -63,7 +63,9 @@ setup_main() {
 | Daemon | <http://localhost:47191> |
 | Hub | <http://localhost:47192> |
 | Vite | <http://localhost:47193> |
-| Data | \`~/.config/vinci-dev\` |
+| Laravel API | <http://127.0.0.1:47196> |
+| PostgreSQL | \`127.0.0.1:47197\` |
+| Data | \`~/.config/vinci-dev\` (API and PostgreSQL in \`api/\`) |
 
 Dev ports are fixed, so only one worktree can run \`dev\` at a time.
 

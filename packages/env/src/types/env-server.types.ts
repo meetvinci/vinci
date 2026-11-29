@@ -16,6 +16,8 @@ export const envServerSchema = {
     .transform((origins) => origins.map((origin) => new URL(origin).origin)),
   DAEMON_SANDBOX_DIR: z.string().trim().min(1).optional(),
   VINCI_DATA_MCP_TOKEN: z.string().min(1).optional(),
+  VINCI_API_URL: z.string().trim().min(1).optional(),
+  VINCI_API_TOKEN: z.string().trim().min(1).optional(),
   VINCI_INTERNAL_ALLOW: z.string().trim().default('')
     .transform((value) => value.split(',').map((entry) => entry.trim()).filter(Boolean))
     .pipe(z.array(z.string().regex(/^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d):(?:6553[0-5]|655[0-2]\d|65[0-4]\d\d|6[0-4]\d{3}|[1-5]\d{4}|[1-9]\d{0,3})$/u))),
