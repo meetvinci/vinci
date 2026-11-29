@@ -806,7 +806,20 @@ async function applyTeam(waitFor?: string[]) {
   }
 
   await connectHub(daemons);
+  await syncLogins(current);
   console.log(`Applied ${ids.length} users: ${ids.join(', ')} (and the template workspace)`);
+}
+
+// The API turns each person's login on or off as users.yaml says: disabling ends every login they have there and the
+// login page refuses them. An admin keeps theirs, as on removal, to open the panel. Run on every apply, it also brings
+// people disabled before this existed in line.
+async function syncLogins({ users, admins }: Team) {
+  const options = [...users.values()].map(({ email, enabled }) => `--${enabled || admins.includes(email) ? 'enable' : 'disable'}=${email}`);
+  const changed = await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:logins', ...options]);
+
+  if (changed !== '') {
+    console.log(changed);
+  }
 }
 
 // A person in users.yaml, or the template workspace (always enabled), for backup and restore.

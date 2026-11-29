@@ -43,7 +43,8 @@ class AppServiceProvider extends ServiceProvider
             if (!$secret || !hash_equals(hash_hmac('sha256', "mcp:$encoded", $secret), $signature)) {
                 return null;
             }
-            return User::where('email', base64_decode($encoded, true))->first();
+            // The token is signed, not stored, so nothing deletes it: a disabled person's is refused here.
+            return User::where('email', base64_decode($encoded, true))->whereNull('disabled_at')->first();
         });
         // The login token comes in its cookie, never in Authorization: that header carries the hub's internal token.
         Sanctum::getAccessTokenFromRequestUsing(fn (Request $request) => $request->cookie(Sessions::COOKIE));

@@ -28,6 +28,11 @@ class VinciMcpToken extends Command
             return self::SUCCESS;
         }
 
+        if ($user->disabled_at !== null) {
+            $this->output->getErrorStyle()->writeln('This account\'s login is turned off: enable the person first.');
+            return self::FAILURE;
+        }
+
         $token = $user->createToken($name, ['mcp:use']);
         $this->output->writeln($token->accessToken, OutputInterface::VERBOSITY_QUIET | OutputInterface::OUTPUT_RAW);
         return self::SUCCESS;

@@ -66,7 +66,7 @@ admins:
 
 - The user id is short: lowercase letters, digits and dashes. It names the person's container and volume, so never reuse an id for someone else. `template` is taken: it is the template workspace (see [Global settings and suggested bots](#global-settings-and-suggested-bots)), and `apply` refuses a person with that id.
 - Each email appears once under `users:`. It is the email the person logs in with.
-- `name` is what the admin panel shows; it defaults to the id. `enabled` defaults to `true`. A disabled person cannot log in and has no container; their volume stays.
+- `name` is what the admin panel shows; it defaults to the id. `enabled` defaults to `true`. A disabled person cannot log in and has no container; their volume and login account stay.
 - `advanced` defaults to `false` (and is left out of the file then). An advanced user sees more settings in their app; see [What people see](#what-people-see). It changes nothing their workspace allows.
 - An admin has no Vinci of their own unless they are also under `users:`.
 - The admin panel changes this file through the provisioner, which rewrites it in the long form and drops comments. Don't edit it by hand while someone is changing people in the admin panel.
@@ -103,9 +103,9 @@ Model keys come from the server's `.env` (see [Set model API keys](#set-model-ap
 
 ## Disable a person
 
-Disabling locks someone out without deleting anything: the hub refuses their login with *Your sign-in is turned off*, open chats included, their container stops and is removed, and their volume and login account stay. Enabling them again starts a new container on the same volume.
+Disabling locks someone out without deleting anything: every login they have ends (open chats included, and apps connected to the data MCP), the login page answers *Wrong email or password* to them as to anyone with a wrong password, their container stops and is removed, and their volume, data and login account stay. In the API's database their row in `users` has `disabled_at` set and they have no rows in `personal_access_tokens`. Enabling them again starts a new container on the same volume, and they log in with their old password. An admin from the admin list who is also a person keeps their login, to open the panel, as on removal.
 
-In the admin panel, switch them off. By hand, set `enabled: false` in their entry in `users.yaml` (the long form above) and run `bun deploy.ts apply`.
+In the admin panel, switch them off. By hand, set `enabled: false` in their entry in `users.yaml` (the long form above) and run `bun deploy.ts apply`; it ends their logins and prints `Turned off the login of <email>.` (`Turned on …` when you enable them again). Both ways run the same `apply`.
 
 **Give this to your agent:**
 
@@ -225,7 +225,7 @@ Open `https://<your team host>/admin` and log in as usual. Only emails on the ad
 - For one user, **Bots** and **Settings** show the same forms the user sees in their own app, saved straight to that user's workspace. A person's **Settings** has no *General* tab: notifications, where they go, and appearance are the person's own choices, made in their app. **Devices** lists the browsers and phones they signed in with; revoking one signs it out. Below it, **Rate limits** sets how much that person's Vinci accepts before it answers *too many requests*: requests per minute from each device and in total, pairing attempts per minute, and requests and live updates at the same time. Each field shows its default and its allowed range, and the person's Vinci refuses a value outside it. Limits are per person, not part of global settings; each save is recorded in **Activity**. People can't change their own limits.
 - **Advanced user** (a switch on the person's page) shows them the advanced settings in their own app; see [What people see](#what-people-see). Off for everyone until you turn it on, and recorded in **Activity** as `users/advanced` `on` or `off`.
 - Adding a person also creates their login account, and the panel shows their password once, with **Copy**: give it to them, since it is not shown again. **Reset password** on the person's page asks first, then shows a new one the same way; the old password stops working and every browser signed in as that person is signed out within 5 seconds, open chats included. See [Passwords and logins](#passwords-and-logins). **Remove user** also deletes their login account, except for an admin from the admin list, who keeps it to open the panel. Turning sign-in on for someone who has no login account yet (a person added before the switch to passwords) creates it and shows its password. If the accounts service does not answer, the panel says so and nothing changes. Admins in `HUB_ADMIN_EMAILS` get their account at install, not from the panel.
-- **Turn off sign-in** stops the person from logging in. **Remove user** removes their login and stops their workspace; their data stays on the server (deleting it is `bun deploy.ts purge <id>` on the server).
+- **Turn off sign-in** ends all of the person's logins and stops them from logging in; turning it on again lets them log in with the password they had. **Remove user** removes their login and stops their workspace; their data stays on the server (deleting it is `bun deploy.ts purge <id>` on the server).
 - **Global settings** edits the template workspace: the team's default settings and the suggested bots. Each person follows each section or overrides it; see [Global settings and suggested bots](#global-settings-and-suggested-bots).
 - **Admins** lists who can open the panel. Add or remove admins there; the last admin cannot be removed.
 - The line at the bottom of every panel page, such as *Vinci 0.2.0*, is the version the install runs: the release, followed by the short commit, such as *Vinci 0.2.0 (48c774c)*, when the images are a `main` or branch build instead of exactly that release. Select it to copy it into a bug report. Only admins see it: the app, the login page and every public response show no version. During an upgrade it shows the hub's version. On the server, `bun deploy.ts status` prints the same version on its first line.
@@ -250,7 +250,7 @@ Each login is a token the Laravel API keeps, one per browser; the hub checks it 
 - **Sign out** in the person's own menu: that browser's login, also any copy of its cookie.
 - **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end; the browser they changed it in stays signed in. Admins change their own password the same way.
 - **Reset password** on a person's page: all of their logins, and the new password shows once.
-- **Remove user**: their login account and all of its logins. **Turn off sign-in** keeps the account and its logins, but the hub refuses them with *Your sign-in is turned off*, also for chats that were open.
+- **Remove user**: their login account and all of its logins. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
 - After 7 days a login ends by itself.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
