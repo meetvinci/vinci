@@ -155,11 +155,7 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
       delegation_id: null,
       content: callPromptsGreeting({ botName: bot.name, locale }),
     });
-    void callActionObserve(deps, call).catch((error: unknown) => log.warn({
-      tag: 'call',
-      message: 'Call activity could not be watched',
-      error,
-    }));
+    callActionObserve(deps, call);
     log.info({
       tag: 'call',
       message: 'Call started',

@@ -115,6 +115,7 @@ export const callStarted = z.object({
 export const callTarget = z.object({ callId: z.string().min(1).max(128) });
 
 export const callNotice = callTarget.extend({
+  botId: z.uuid(),
   approvalId: z.number().int().positive(),
   sentence: z.string().trim().min(1).max(CALL.maxNoticeChars),
 });
@@ -138,7 +139,11 @@ export const callEvent = z.discriminatedUnion('type', [
     text: z.string(),
   }),
   z.object({ type: z.literal('activity'), tool: z.object({ toolName: z.string(), toolCallId: z.string() }).nullable() }),
-  z.object({ type: z.literal('approval'), approval: toolApproval }),
+  z.object({
+    type: z.literal('approval'),
+    approval: toolApproval,
+    botName: z.string(),
+  }),
   z.object({ type: z.literal('warning'), secondsLeft: z.number().int().nonnegative() }),
 ]);
 

@@ -33,7 +33,13 @@ export function callApply(state: CallState, event: CallEvent, now: number): Call
       return { ...state, captions: captions.slice(-CALL_CLIENT.captionLines) };
     })
     .with({ type: 'activity' }, ({ tool }) => ({ ...state, activity: tool ? toolActivityFriendly(tool) : null }))
-    .with({ type: 'approval' }, ({ approval }) => ({ ...state, approvals: [...state.approvals.filter((item) => item.approval.id !== approval.id), { approval, seenAt: now }] }))
+    .with({ type: 'approval' }, ({ approval, botName }) => ({
+      ...state,
+      approvals: [
+        ...state.approvals.filter((item) => item.approval.botId !== approval.botId || item.approval.id !== approval.id),
+        { approval, botName, seenAt: now },
+      ],
+    }))
     .with({ type: 'warning' }, ({ secondsLeft }) => ({ ...state, secondsLeft }))
     .exhaustive();
 }

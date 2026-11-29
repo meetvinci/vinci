@@ -17,6 +17,7 @@ export const CALL_SERVICE = {
   answerTimeoutMs: 120_000,
   unwatchedMs: 30_000,
   noticeWaitMs: 2000,
+  consultTool: 'bot_ask',
   closingSummaryMs: 5000,
   heardLeadMs: 500,
   spokenMaxChars: 1600,

@@ -1,5 +1,5 @@
 import { getLocale } from '@repo/i18n/client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { match, P } from 'ts-pattern';
 import { CALL_CLIENT } from '../services/call/call.constants';
@@ -11,8 +11,9 @@ import type { CallEndReason, CallEvent } from '@repo/contracts/universal';
 export function useBotCall(botId: string) {
   const { rpc, client } = useRpc();
   const queryClient = useQueryClient();
-  const pending = useQuery(rpc.tools.pending.queryOptions({ input: { botId } }));
   const [state, setState] = useState<CallState>(CALL_STATE_START);
+  const askers = [...new Set([botId, ...state.approvals.map(({ approval }) => approval.botId)])];
+  const pending = useQueries({ queries: askers.map((asker) => rpc.tools.pending.queryOptions({ input: { botId: asker } })) });
   const [isMuted, setIsMuted] = useState(false);
   const [heardAt, setHeardAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -69,6 +70,7 @@ export function useBotCall(botId: string) {
     if (event.type === 'approval' && current.callId) {
       void client.calls.notice({
         callId: current.callId,
+        botId: event.approval.botId,
         approvalId: event.approval.id,
         sentence: callNoticeSentence(event.approval),
       }).catch(() => undefined);
@@ -263,9 +265,11 @@ export function useBotCall(botId: string) {
 
   return {
     state,
-    approvals: state.approvals
-      .filter(({ approval, seenAt }) => pending.isFetching || seenAt >= pending.dataUpdatedAt || pending.data?.some(({ id }) => id === approval.id) === true)
-      .map(({ approval }) => approval),
+    approvals: state.approvals.filter(({ approval, seenAt }) => {
+      const asked = pending[askers.indexOf(approval.botId)];
+
+      return asked.isFetching || seenAt >= asked.dataUpdatedAt || asked.data?.some(({ id }) => id === approval.id) === true;
+    }),
     isMuted,
     isBotSpeaking: state.phase === 'live' && now - heardAt < CALL_CLIENT.level.holdMs,
     elapsedSeconds: state.liveAt === null ? 0 : Math.max(0, Math.floor((endedOrNow - state.liveAt) / 1000)),

@@ -47,7 +47,7 @@ export interface CallLive {
   heard: CallHeard[];
   heardUntilMs: number;
   locale: string | undefined;
-  approvals: Map<number, CallApproval>;
+  approvals: Map<string, CallApproval>;
   listeners: Set<(event: CallEvent) => void>;
   unwatched: ReturnType<typeof setTimeout> | undefined;
   onUnwatched: () => void;
@@ -56,6 +56,8 @@ export interface CallLive {
 }
 
 export interface CallApproval {
+  botId: string;
+  botName: string;
   sentence: string;
   isSpoken: boolean;
   isApproved: boolean | null;
@@ -64,6 +66,18 @@ export interface CallApproval {
 export interface CallApprovalOutcomeParams {
   isApproved: boolean | null;
   isWaiting: boolean;
+}
+
+export interface CallConsulted {
+  askerKey: string;
+  stop: () => void;
+}
+
+export type CallWatchListener<T> = (state: T) => void;
+
+export interface CallApprovalPromptParams {
+  sentence: string;
+  consultedName: string | null;
 }
 
 export interface CallHeard {
@@ -178,6 +192,11 @@ const callJson = z.string()
   });
 
 export const callProviderMessage = callJson.pipe(callProviderEvent);
+
+export const callConsultDetails = z.object({
+  recipientId: z.string(),
+  recipientConversationId: z.number().int(),
+});
 
 export const callStoredUsage = callJson.pipe(z.object({ day: z.string(), seconds: z.number().nonnegative() }));
 

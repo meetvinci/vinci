@@ -65,8 +65,16 @@ export function callListen(call: CallTypes.CallLive, listener: (event: CallEvent
   };
 }
 
-export function callNoticeSpeak(call: CallTypes.CallLive, approvalId: number, sentence?: string) {
-  const approval = call.approvals.get(approvalId);
+export function callApprovalKey(botId: string, approvalId: number) {
+  return `${botId}:${String(approvalId)}`;
+}
+
+export function callConversationKey(botId: string, conversationId: number) {
+  return `${botId}@${String(conversationId)}`;
+}
+
+export function callNoticeSpeak(call: CallTypes.CallLive, key: string, sentence?: string) {
+  const approval = call.approvals.get(key);
 
   if (!approval || approval.isSpoken || call.aborts.signal.aborted) {
     return false;
@@ -77,7 +85,10 @@ export function callNoticeSpeak(call: CallTypes.CallLive, approvalId: number, se
   call.sideband.send({
     type: 'session.instructions.append',
     delegation_id: null,
-    content: callPromptsApproval(approval.sentence),
+    content: callPromptsApproval({
+      sentence: approval.sentence,
+      consultedName: approval.botId === call.botId ? null : approval.botName,
+    }),
   });
 
   return true;
