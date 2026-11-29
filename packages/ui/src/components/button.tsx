@@ -88,6 +88,7 @@ const buttonVariants = cva({
       icon: 'size-9 rounded-full',
       'icon-xs': "size-6 rounded-full [&_svg:not([class*='size-'])]:size-3",
       'icon-sm': 'size-8 rounded-full',
+      'icon-lg': "size-14 rounded-full [&_svg:not([class*='size-'])]:size-6",
     },
   },
   compoundVariants: [

@@ -6,6 +6,7 @@ export * from './notifications';
 export * from './services/avatar/avatar.constants';
 export * from './services/bot/bot.constants';
 export * from './services/bot/bot.utils';
+export * from './services/call/call.utils';
 export * from './services/chat/chat-activity.utils';
 export * from './services/chat/chat.constants';
 export * from './services/chat/chat.utils';

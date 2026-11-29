@@ -11,7 +11,7 @@ import { useRpc } from './use-rpc';
 import type { ChatMessage } from '../types/chat.types';
 import type * as SpeechTypes from '../types/speech.types';
 
-export function useChatSpeech({ botId, messages, isBusy, onProblem }: SpeechTypes.SpeechChatParams): SpeechTypes.SpeechChat {
+export function useChatSpeech({ botId, messages, isBusy, isPaused, onProblem }: SpeechTypes.SpeechChatParams): SpeechTypes.SpeechChat {
   const { rpc, client } = useRpc();
   const settings = useQuery(rpc.transcription.settings.queryOptions());
   const isSupported = useSyncExternalStore(useChatSpeechSubscribe, useChatSpeechIsSupported, () => false);
@@ -126,8 +126,12 @@ export function useChatSpeech({ botId, messages, isBusy, onProblem }: SpeechType
       return;
     }
 
+    const request = messages.slice(0, messages.indexOf(latestReply)).filter((message) => message.role === 'user').at(-1);
+
     heardEntryId.current = latestEntryId;
-    void play(latestReply);
+    void match(isPaused || request?.metadata?.isFromCall === true)
+      .with(false, () => play(latestReply))
+      .otherwise(() => undefined);
   });
 
   useEffect(() => readLatest(), [isAutoRead, isBusy, latestEntryId]);

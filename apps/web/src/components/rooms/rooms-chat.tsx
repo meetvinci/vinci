@@ -1,6 +1,8 @@
 import { CHAT, chatActivityMessage, chatActivityStartedAt, mentionQuote } from '@repo/client/client';
 import { chatQueries, useChatRoom } from '@repo/client/react';
-import { chatSpeechContext, useChatQuote, useChatRead, useChatSpeech } from '@repo/client/web';
+import { chatSpeechContext, useBotCallAvailable, useChatQuote, useChatRead, useChatSpeech } from '@repo/client/web';
+import { m } from '@repo/i18n/client';
+import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/cn';
 import { LAYOUT_SHORTCUT_OPTIONS, LAYOUT_SHORTCUT_OVERLAYS, LAYOUT_SHORTCUTS } from '@repo/ui/layout.constants';
 import { PaneHost, usePaneHost } from '@repo/ui/pane';
@@ -10,7 +12,7 @@ import { RoomsChatRuns } from '@repo/ui/rooms/rooms-chat-runs';
 import { RoomsChatStatus } from '@repo/ui/rooms/rooms-chat-status';
 import { toasty } from '@repo/ui/sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useMatch, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { RoomsChatAround } from '@/components/rooms/rooms-chat-around';
@@ -18,6 +20,7 @@ import { RoomsChatComposer } from '@/components/rooms/rooms-chat-composer';
 import { RoomsChatTranscript } from '@/components/rooms/rooms-chat-transcript';
 import { rpc } from '@/services/rpc/rpc.client';
 import { RPC_CONTEXT } from '@/services/rpc/rpc.constants';
+import IconPhone from '~icons/lucide/phone';
 import type { ChatMessage, ChatOutgoing, RoomsChat as RoomsChatItem } from '@repo/client/client';
 import type { Bot, ConversationView } from '@repo/contracts/universal';
 import type { PromptInputEditorHandle } from '@repo/ui/ai/prompt-input-editor';
@@ -39,6 +42,8 @@ function RoomsChatView({ bot, bots, chat, view }: RoomsChatViewProps) {
   const quote = useChatQuote();
   const [composerHeight, setComposerHeight] = useState(0);
   const panes = usePaneHost();
+  const canCall = useBotCallAvailable();
+  const call = useMatch({ from: '/_chat/rooms/direct/$handle/call', shouldThrow: false });
   const { conversationId } = view;
 
   const room = useChatRoom({
@@ -58,6 +63,7 @@ function RoomsChatView({ bot, bots, chat, view }: RoomsChatViewProps) {
     botId: bot.id,
     messages,
     isBusy,
+    isPaused: call !== undefined,
     onProblem: (message) => toasty(message, '⚠️'),
   });
 
@@ -129,6 +135,24 @@ function RoomsChatView({ bot, bots, chat, view }: RoomsChatViewProps) {
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-12 items-center justify-center px-14 *:pointer-events-auto max-md:bg-background/80 max-md:backdrop-blur-md md:h-auto md:bg-linear-to-b md:from-background md:from-60% md:to-transparent md:pt-3 md:pb-4">
           <RoomsChatPill activity={activity} bot={bot} />
+          {canCall ? (
+            <Button
+              asChild
+              className="absolute top-1.5 right-2 md:top-3 md:right-3"
+              size="icon"
+              title={m.rooms_call()}
+              variant="floating"
+            >
+              <Link
+                aria-label={m.rooms_call()}
+                params={{ handle: bot.handle }}
+                to="/rooms/direct/$handle/call"
+                onClick={speech.stop}
+              >
+                <IconPhone className="size-4" />
+              </Link>
+            </Button>
+          ) : null}
         </div>
         {around ? (
           <RoomsChatAround

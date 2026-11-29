@@ -1,4 +1,4 @@
-import { ATTACHMENT, attachmentMessage, attachmentSent, ENTRY, entryOwnerNote, entryPeerMessage, entryRoutineRun, entrySubagentReport, MODEL_FAILURE, REACTION, REPLY, replyMessage, replySilent, toolCallJson } from '@repo/contracts/universal';
+import { ATTACHMENT, attachmentMessage, attachmentSent, ENTRY, entryCallRequest, entryCallSummary, entryOwnerNote, entryPeerMessage, entryRoutineRun, entrySubagentReport, MODEL_FAILURE, REACTION, REPLY, replyMessage, replySilent, toolCallJson } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { match, P } from 'ts-pattern';
 import { mentionHref, mentionSubmission } from '../mention/mention.utils';
@@ -76,6 +76,21 @@ export function chatMessages({ entries, bot, bots }: ChatTypes.ChatMessagesParam
           { type: 'text', text: chatEntryText(entry), state: 'done' },
         ])))
         .otherwise(() => undefined))
+      .with(ENTRY.callRequest, () => match(entryCallRequest.safeParse(entry.data))
+        .with({ success: true }, ({ data }) => messages.push(chatOwnerMessage(entry, {
+          text: data.text,
+          files: [],
+          replyTo: null,
+          createdAt,
+          isFromCall: true,
+        })))
+        .otherwise(() => undefined))
+      .with(ENTRY.callSummary, () => match(entryCallSummary.safeParse(entry.data))
+        .with({ success: true }, ({ data }) => messages.push(chatSystemMessage(entry, createdAt, bot, [
+          { type: 'data-callSummary', data },
+          ...(data.text ? [{ type: 'text' as const, text: data.text, state: 'done' as const }] : []),
+        ])))
+        .otherwise(() => undefined))
       .with(ENTRY.botStart, () => messages.push(chatSystemMessage(entry, createdAt, bot, [{ type: 'data-botStart', data: {} }])))
       .with(ENTRY.compaction, () => messages.push(chatSystemMessage(entry, createdAt, bot, [{ type: 'data-compaction', data: { status: 'done' } }])))
       .with(ENTRY.reset, () => messages.push(chatSystemMessage(entry, createdAt, bot, [{ type: 'data-reset', data: {} }])))
@@ -141,32 +156,9 @@ export function chatLive({ state, bot, approvals }: ChatTypes.ChatLiveParams, me
     .otherwise(() => overlaid);
 }
 
-export function chatActivity(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatActivity {
-  const live = state?.live;
-  const content = live?.generation?.message?.content ?? [];
-
-  return match({ live, state })
-    .returnType<ChatTypes.ChatActivity>()
-    .when(() => chatCompaction(state) === 'blocking', () => 'compacting')
-    .when(() => (live?.tools ?? []).some((slot) => slot.status !== 'done'), () => 'working')
-    .when(() => content.some((part) => part.type === 'text'), () => 'writing')
-    .when(() => live?.run !== undefined, () => 'thinking')
-    .when(() => chatCompaction(state) === 'background', () => 'compacting')
-    .when(() => (state?.inbox.items.length ?? 0) > 0, () => 'queued')
-    .with({ state: { lastRun: { outcome: { status: 'failed' } } } }, () => 'failed')
-    .otherwise(() => 'idle');
-}
-
-export function chatCompaction(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatCompaction | undefined {
-  return match(state?.live.compactions ?? [])
-    .returnType<ChatTypes.ChatCompaction | undefined>()
-    .with([], () => undefined)
-    .otherwise((items) => (items.some((item) => item.blocking) ? 'blocking' : 'background'));
-}
-
 export function chatQueued(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatQueued[] {
   return (state?.inbox.items ?? []).flatMap((item) => match(item)
-    .with({ entry: { kind: REACTION.entryKind } }, () => [])
+    .with({ entry: { kind: P.union(REACTION.entryKind, ENTRY.callSummary, ENTRY.callNote) } }, () => [])
     .with({ mode: P.union('steer', 'followUp') }, (queued) => [{
       submissionId: queued.id,
       mode: queued.mode,
@@ -178,8 +170,9 @@ export function chatQueued(state: UniversalTypes.ConversationState | undefined):
 function chatQueuedText({ entry, content }: ChatTypes.ChatQueuedInput): Pick<ChatTypes.ChatQueued, 'text' | 'skills'> {
   const attachment = entry?.kind === ATTACHMENT.entryKind ? attachmentMessage.safeParse(entry.data).data : undefined;
   const reply = entry?.kind === REPLY.entryKind ? replyMessage.safeParse(entry.data).data : undefined;
+  const request = entry?.kind === ENTRY.callRequest ? entryCallRequest.safeParse(entry.data).data : undefined;
 
-  return { text: (attachment ?? reply)?.content ?? chatContentText(content), skills: attachment?.skills ?? [] };
+  return { text: (attachment ?? reply)?.content ?? request?.text ?? chatContentText(content), skills: attachment?.skills ?? [] };
 }
 
 export function chatOutgoingMessages(outgoing: ChatTypes.ChatOutgoing[], params: ChatTypes.ChatOutgoingParams): ChatTypes.ChatMessage[] {
@@ -358,11 +351,11 @@ function chatToolResult(messages: ChatTypes.ChatMessage[], entry: ChatTypes.Chat
     .otherwise(() => undefined);
 }
 
-function chatOwnerMessage(entry: ChatTypes.ChatEntry, { text, files, replyTo, createdAt }: ChatTypes.ChatOwnerContent): ChatTypes.ChatMessage {
+function chatOwnerMessage(entry: ChatTypes.ChatEntry, { text, files, replyTo, createdAt, isFromCall }: ChatTypes.ChatOwnerContent): ChatTypes.ChatMessage {
   return {
     id: chatMessageId(entry),
     role: 'user',
-    metadata: { ...chatMetadata(entry.id, createdAt, null, m.rooms_chat_you()), replyTo },
+    metadata: { ...chatMetadata(entry.id, createdAt, null, m.rooms_chat_you()), replyTo, isFromCall },
     parts: [...files, ...(text.trim() === '' ? [] : [{ type: 'text' as const, text, state: 'done' as const }])],
   };
 }

@@ -31,6 +31,7 @@ export interface ChatMetadata {
   authorId: string | null;
   authorName: string;
   replyTo: ChatReplyTo | null;
+  isFromCall?: boolean;
   usage: ChatUsage | null;
   startedAt?: number;
   endedAt?: number;
@@ -41,6 +42,7 @@ interface ChatDataPartPayloads {
   ownerNote: UniversalTypes.EntryOwnerNote & { peerName: string | null };
   peerMessage: UniversalTypes.EntryPeerMessage & { peerName: string | null };
   routineRun: UniversalTypes.EntryRoutineRun;
+  callSummary: UniversalTypes.EntryCallSummary;
   botStart: Record<string, never>;
   compaction: { status: 'done' };
   reset: Record<string, never>;
@@ -114,6 +116,7 @@ export interface ChatOwnerContent {
   files: ChatPart[];
   replyTo: ChatReplyTo | null;
   createdAt: number;
+  isFromCall?: boolean;
 }
 
 export interface ChatHistoryParams {

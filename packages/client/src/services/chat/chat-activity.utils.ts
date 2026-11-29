@@ -5,6 +5,7 @@ import { TOOL_ACTIVITY_LABELS, TOOL_PEER_NAMES, TOOL_SUBAGENT } from '../tool/to
 import { toolActivityFriendly, toolInputText, toolPresentation, toolPreview, toolRunning } from '../tool/tool.utils';
 import { CHAT } from './chat.constants';
 import type * as ChatTypes from '../../types/chat.types';
+import type * as UniversalTypes from '@repo/contracts/universal';
 
 export function chatActivityMessage(messages: readonly ChatTypes.ChatMessage[]): ChatTypes.ChatMessage | undefined {
   const last = messages.at(-1);
@@ -127,4 +128,27 @@ export function chatActivityWaitingOn(approvalCount: number, questionCount: numb
   }
 
   return questionCount > 0 ? 'question' : undefined;
+}
+
+export function chatActivity(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatActivity {
+  const live = state?.live;
+  const content = live?.generation?.message?.content ?? [];
+
+  return match({ live, state })
+    .returnType<ChatTypes.ChatActivity>()
+    .when(() => chatActivityCompaction(state) === 'blocking', () => 'compacting')
+    .when(() => (live?.tools ?? []).some((slot) => slot.status !== 'done'), () => 'working')
+    .when(() => content.some((part) => part.type === 'text'), () => 'writing')
+    .when(() => live?.run !== undefined, () => 'thinking')
+    .when(() => chatActivityCompaction(state) === 'background', () => 'compacting')
+    .when(() => (state?.inbox.items.length ?? 0) > 0, () => 'queued')
+    .with({ state: { lastRun: { outcome: { status: 'failed' } } } }, () => 'failed')
+    .otherwise(() => 'idle');
+}
+
+export function chatActivityCompaction(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatCompaction | undefined {
+  return match(state?.live.compactions ?? [])
+    .returnType<ChatTypes.ChatCompaction | undefined>()
+    .with([], () => undefined)
+    .otherwise((items) => (items.some((item) => item.blocking) ? 'blocking' : 'background'));
 }
