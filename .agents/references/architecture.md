@@ -288,6 +288,8 @@ packages/
 ├── docs/meta.json  docs/<topic>/meta.json  the order of the docs site's sections and of a section's pages
 ├── scripts/<app>.ts                    one script per app, a subcommand per build, release or dev step
 ├── scripts/deploy.ts                   container images and deployment, a subcommand per step; `provisioner` serves apply to the hub
+├── scripts/workspace.sh                worktree setup and run, called by orca.yaml
+├── orca.yaml                           Orca worktree setup
 ├── .dockerignore                       keeps dependencies, build output, secrets and local data out of image builds
 ├── deploy/docker/Dockerfile            hub, web, daemon, sandbox and provisioner image targets built from one repo checkout
 ├── deploy/docker/<name>.sh             a script an image runs, such as the daemon's vinci CLI wrapper
@@ -298,8 +300,7 @@ packages/
 ├── deploy/.env.example                 the server's /opt/vinci/.env keys, one block per deploy area
 ├── .agents/references/<name>.md        standing references: architecture, API, quality gate, team workspace
 ├── .agents/docs/<name>.md              library notes: Pi Durable examples
-├── .agents/orchestrators/              worktree configs for Paseo, Orca, Conductor and T3 Code, and workspace.sh
-├── .agents/sync.ts                     links CLAUDE.md, .claude/ and the orchestrator configs: bun run agents:sync
+├── .agents/sync.ts                     links CLAUDE.md and .claude/: bun run agents:sync
 └── .agents/skills/<name>/SKILL.md      project skill, read by every agent harness
 ```
 

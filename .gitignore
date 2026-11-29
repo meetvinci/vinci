@@ -30,10 +30,6 @@ packages/i18n/src/paraglide/
 # Linked by bun run agents:sync
 .claude/skills
 .claude/agents
-/paseo.json
-/orca.yaml
-/conductor.json
-/t3.json
 
 # Signing material, never committed
 credentials.json
