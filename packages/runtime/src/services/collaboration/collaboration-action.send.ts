@@ -116,8 +116,9 @@ export async function collaborationActionSend(deps: CollaborationToolDeps, { inp
         .with({ status: 'completed', result: { status: 'unanswered' } }, ({ result }) => ({
           isError: true,
           output: [{ type: 'text' as const, text: collaborationFailureNote(recipientName, result.reason) }],
+          details,
         }))
-        .otherwise(() => ({ isError: true, output: [{ type: 'text' as const, text: 'Bot delivery did not complete.' }] }));
+        .otherwise(() => ({ isError: true, output: [{ type: 'text' as const, text: 'Bot delivery did not complete.' }], details }));
     })
     .exhaustive();
 }

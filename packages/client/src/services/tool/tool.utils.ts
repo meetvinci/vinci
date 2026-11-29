@@ -1,9 +1,9 @@
 import { GIF, gifToolDetails, MCP_PRESETS, TOOL_APPROVAL, toolCallArtifact, toolCallJson, toolCallPeerDetails, toolCallSubagent, toolCallSubagentDetails, toolCallText } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { match, P } from 'ts-pattern';
-import { TOOL_ACTIVITY_TOPIC_LABELS, TOOL_ACTIVITY_TOPIC_PATTERNS, TOOL_ACTIVITY_TOPICS, TOOL_APPROVAL_SENTENCES, TOOL_ARTIFACT_NAMES, TOOL_MCP_NAME, TOOL_PATH_KEYS, TOOL_PEER_NAMES, TOOL_PRESENTATIONS, TOOL_PREVIEW_KEYS, TOOL_SUBAGENT } from './tool.constants';
+import { TOOL_ACTIVITY_TOPIC_LABELS, TOOL_ACTIVITY_TOPIC_PATTERNS, TOOL_ACTIVITY_TOPICS, TOOL_APPROVAL_SENTENCES, TOOL_ARTIFACT_NAMES, TOOL_MCP_NAME, TOOL_PATH_KEYS, TOOL_PEER_ASK, TOOL_PRESENTATIONS, TOOL_PREVIEW_KEYS, TOOL_SUBAGENT } from './tool.constants';
 import type * as ToolTypes from '../../types/tool.types';
-import type { Bot, ToolApproval, ToolControl } from '@repo/contracts/universal';
+import type { ToolApproval, ToolControl } from '@repo/contracts/universal';
 import type { DynamicToolUIPart } from 'ai';
 
 export function toolInputTexts(part: DynamicToolUIPart): ToolTypes.ToolInputText[] {
@@ -26,15 +26,23 @@ export function toolReadableName(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function toolPeers(parts: DynamicToolUIPart[], bots: Bot[]): ToolTypes.ToolPeer[] {
-  const peers = parts.flatMap((part) => {
-    const details = TOOL_PEER_NAMES.has(part.toolName) ? toolCallPeerDetails.safeParse(part.toolMetadata?.details).data : undefined;
-    const peer = bots.find((bot) => bot.id === (details?.recipientId ?? toolInputText({ input: part.input, key: 'botId' })));
+export function toolExchange(part: DynamicToolUIPart): ToolTypes.ToolExchange {
+  const details = toolCallPeerDetails.safeParse(part.toolMetadata?.details).data;
+  const mode = part.toolName === TOOL_PEER_ASK ? 'ask' : 'send';
 
-    return peer ? [{ peer, conversationId: details?.recipientConversationId }] : [];
-  });
-
-  return [...new Map(peers.map((item) => [item.peer.id, item])).values()];
+  return {
+    peerId: details?.recipientId ?? toolInputText({ input: part.input, key: 'botId' }),
+    mode,
+    request: toolInputText({ input: part.input, key: 'message' }) ?? '',
+    answer: match({ part, mode })
+      .with({ mode: 'send' }, () => undefined)
+      .with({ part: { state: 'output-available' } }, () => toolOutputText(part) ?? '')
+      .with({ part: { state: 'output-error' } }, () => null)
+      .otherwise(() => undefined),
+    isRunning: toolRunning(part),
+    conversationId: details?.recipientConversationId,
+    deliveryId: details?.deliveryId,
+  };
 }
 
 export function toolIdentity(part: Pick<DynamicToolUIPart, 'toolName'>): ToolTypes.ToolIdentity {

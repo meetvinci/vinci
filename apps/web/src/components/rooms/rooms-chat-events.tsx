@@ -1,18 +1,15 @@
-import { toolPeers, toolRunning } from '@repo/client/client';
+import { chatExchangeText } from '@repo/client/client';
 import { useRpc } from '@repo/client/react';
 import { m } from '@repo/i18n/client';
-import { EventLabel, EventLine, EventList, EventName } from '@repo/ui/ai/event';
-import { BotAvatar } from '@repo/ui/bots/bot-avatar';
+import { Event, EventBody, EventContent, EventLabel, EventLine, EventList, EventName, EventTrigger } from '@repo/ui/ai/event';
+import { Response } from '@repo/ui/ai/response';
 import { BotMention } from '@repo/ui/bots/bot-mention';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@repo/ui/dropdown-menu';
 import { useSidebar } from '@repo/ui/sidebar';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Fragment, useState } from 'react';
 import { match } from 'ts-pattern';
-import { RoomsHistoryPane } from '@/components/rooms/rooms-history-pane';
+import { RoomsChatExchangeOpen } from '@/components/rooms/rooms-chat-exchange';
 import { useSectionScope } from '@/hooks/use-section-scope';
-import { roomsPairLink } from '@/services/rooms/rooms.client';
 import IconAlarmClock from '~icons/lucide/alarm-clock';
 import IconAlarmClockCheck from '~icons/lucide/alarm-clock-check';
 import IconAlarmClockOff from '~icons/lucide/alarm-clock-off';
@@ -23,7 +20,6 @@ import IconListTodo from '~icons/lucide/list-todo';
 import IconListX from '~icons/lucide/list-x';
 import type * as ClientTypes from '@repo/client/client';
 import type { Bot } from '@repo/contracts/universal';
-import type { DynamicToolUIPart } from 'ai';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 
 const ROOMS_CHAT_EVENTS_ICONS = {
@@ -73,102 +69,40 @@ function RoomsChatEventsPanelLink({ handle, panel, children }: RoomsChatEventsPa
   );
 }
 
-interface RoomsChatEventsPeersProps {
-  parts: DynamicToolUIPart[]
-  sender: Bot | undefined
+interface RoomsChatEventsExchangeProps {
+  exchange: ClientTypes.ToolExchange
   senderId: string
 }
 
-function RoomsChatEventsPeers({ parts, sender, senderId }: RoomsChatEventsPeersProps) {
+function RoomsChatEventsExchange({ exchange, senderId }: RoomsChatEventsExchangeProps) {
   const { rpc } = useRpc();
-  const { isAdmin } = useSectionScope();
-  const [opened, setOpened] = useState<{ peer: Bot, conversationId: number }>();
   const { data: bots } = useSuspenseQuery(rpc.bots.list.queryOptions());
-  const peers = toolPeers(parts, bots);
-  const canOpen = isAdmin || sender !== undefined;
+  const peer = bots.find((item) => item.id === exchange.peerId);
 
-  const stack = peers.slice(0, 3).map(({ peer }) => (
-    <BotAvatar
-      animate={false}
-      bot={peer}
-      key={peer.id}
-      size={16}
-    />
-  ));
-
-  const peerLink = (peer: Bot, conversationId: number, children: ReactNode) => (sender
-    ? (
-      <Link
-        {...roomsPairLink({
-          sender,
-          peer,
-          conversationId,
-        })}
-      >
-        {children}
-      </Link>
-    )
-    : (
-      <button
-        className="min-w-0"
-        type="button"
-        onClick={() => setOpened({ peer, conversationId })}
-      >
-        {children}
-      </button>
-    ));
+  if (!peer) {
+    return null;
+  }
 
   return (
-    <RoomsChatEventsLine label={parts.length > 1 ? m.rooms_pair_messages({ count: parts.length }) : m.rooms_pair_messaged()}>
-      {peers.length > 2 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="min-w-0" type="button">
-              <EventName icon={stack}>{m.rooms_pair_bots({ count: peers.length })}</EventName>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center">
-            {peers.map(({ peer, conversationId }) => (canOpen && conversationId !== undefined ? (
-              <DropdownMenuItem asChild key={peer.id}>
-                {peerLink(peer, conversationId, (
-                  <>
-                    <BotAvatar bot={peer} size={16} />
-                    {peer.name}
-                  </>
-                ))}
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem disabled key={peer.id}>
-                <BotAvatar bot={peer} size={16} />
-                {peer.name}
-              </DropdownMenuItem>
-            )))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : peers.map(({ peer, conversationId }, index) => {
-        const isLinked = canOpen && conversationId !== undefined;
-
-        const name = <BotMention animate={!isLinked && parts.some(toolRunning)} bot={peer} />;
-
-        return (
-          <Fragment key={peer.id}>
-            {index > 0 && index === peers.length - 1 ? <EventLabel>{m.rooms_pair_and()}</EventLabel> : null}
-            {index > 0 && index < peers.length - 1 ? <EventLabel className="-ml-1.5">,</EventLabel> : null}
-            {isLinked ? peerLink(peer, conversationId, name) : <span>{name}</span>}
-          </Fragment>
-        );
-      })}
-      {opened ? (
-        <RoomsHistoryPane
-          askerId={senderId}
-          bot={opened.peer}
-          botId={opened.peer.id}
-          conversationId={opened.conversationId}
-          name={opened.peer.name}
-          onOpenChange={() => setOpened(undefined)}
-        />
-      ) : null}
-    </RoomsChatEventsLine>
+    <Event hasPreview>
+      <EventTrigger status={exchange.isRunning ? 'running' : undefined}>
+        <EventLabel>{exchange.mode === 'ask' ? m.rooms_exchange_asked() : m.rooms_pair_messaged()}</EventLabel>
+        <BotMention animate={exchange.isRunning} bot={peer} />
+      </EventTrigger>
+      <EventContent>
+        <EventBody variant="markdown">
+          <Response>{chatExchangeText(exchange)}</Response>
+          {exchange.conversationId !== undefined && exchange.deliveryId !== undefined ? (
+            <RoomsChatExchangeOpen
+              conversationId={exchange.conversationId}
+              deliveryId={exchange.deliveryId}
+              recipientId={peer.id}
+              senderId={senderId}
+            />
+          ) : null}
+        </EventBody>
+      </EventContent>
+    </Event>
   );
 }
 
@@ -292,11 +226,10 @@ export function RoomsChatEvents({ events, senderId }: RoomsChatEventsProps) {
   return (
     <EventList>
       {events.map((event) => match(event)
-        .with({ kind: 'peers' }, (peers) => (
-          <RoomsChatEventsPeers
-            key={peers.key}
-            parts={peers.parts}
-            sender={sender}
+        .with({ kind: 'exchange' }, ({ key, exchange }) => (
+          <RoomsChatEventsExchange
+            exchange={exchange}
+            key={key}
             senderId={senderId}
           />
         ))

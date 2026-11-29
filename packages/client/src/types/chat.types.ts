@@ -1,4 +1,4 @@
-import type { RoomsReactionGroup } from './rooms.types';
+import type { RoomsHistoryLoader, RoomsReactionGroup } from './rooms.types';
 import type * as ToolTypes from './tool.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 import type { UIMessage } from 'ai';
@@ -41,6 +41,8 @@ interface ChatDataPartPayloads {
   subagent: UniversalTypes.EntrySubagentReport;
   ownerNote: UniversalTypes.EntryOwnerNote & { peerName: string | null };
   peerMessage: UniversalTypes.EntryPeerMessage & { peerName: string | null };
+  peerReply: UniversalTypes.EntryPeerReply & { peerName: string | null };
+  peerExchange: UniversalTypes.EntryPeerExchange & { peerName: string | null };
   routineRun: UniversalTypes.EntryRoutineRun;
   callSummary: UniversalTypes.EntryCallSummary;
   botStart: Record<string, never>;
@@ -75,6 +77,21 @@ export interface ChatMessagesParams {
   entries: readonly ChatEntry[];
   bot: UniversalTypes.Bot;
   bots: UniversalTypes.Bot[];
+}
+
+export interface ChatExchangeScope {
+  askerId: string;
+  deliveryId: number;
+}
+
+export interface ChatExchangeParams extends ChatExchangeScope {
+  messages: ChatMessage[];
+  older: RoomsHistoryLoader;
+}
+
+export interface ChatExchangeTextParams {
+  request?: string;
+  answer: string | null | undefined;
 }
 
 export interface ChatLiveParams {

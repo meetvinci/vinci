@@ -6,6 +6,7 @@ import { BotMention } from '@/components/bots/bot-mention';
 import { Event, EventBody, EventContent, EventLabel, EventLine, EventList, EventName, EventTrigger } from '@/components/ui/event';
 import { Icon } from '@/components/ui/icon';
 import { Markdown } from '@/components/ui/markdown';
+import { ChatExchangeOpen } from './chat-exchange';
 import type { EventStatus } from '@/components/ui/event';
 import type { ChatMessage, ChatPart } from '@repo/client/client';
 import type { Bot } from '@repo/contracts/universal';
@@ -16,6 +17,7 @@ interface ChatNoticeLine {
   name?: ReactNode;
   status?: EventStatus;
   hasPreview?: boolean;
+  action?: ReactNode;
 }
 
 interface ChatNoticeProps {
@@ -43,6 +45,24 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
       hasPreview: true,
       name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
     }))
+    .with({ type: 'data-peerExchange' }, ({ data }) => ({
+      label: m.rooms_event_peer_message(),
+      hasPreview: true,
+      name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
+      status: data.answer === null ? 'error' : undefined,
+      action: <ChatExchangeOpen
+        conversationId={data.conversationId}
+        deliveryId={data.deliveryId}
+        recipientId={data.toBotId}
+        senderId={data.fromBotId}
+      />,
+    }))
+    .with({ type: 'data-peerReply' }, ({ data }) => ({
+      label: m.rooms_exchange_reply(),
+      hasPreview: true,
+      name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
+      status: data.result.status === 'answered' ? undefined : 'error',
+    }))
     .with({ type: 'data-routineRun', data: { name: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_routine_run(),
       name: <EventName icon={<Icon icon={AlarmClock} tone="subtle" />}>{data.name}</EventName>,
@@ -68,6 +88,7 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
           <EventContent>
             <EventBody>
               <Markdown tone="muted">{text}</Markdown>
+              {line.action}
             </EventBody>
           </EventContent>
         </Event>

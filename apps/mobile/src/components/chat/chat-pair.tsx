@@ -1,5 +1,5 @@
-import { botBubble, CHAT, chatActivityMessage, chatActivityStartedAt, chatPairMessages, roomsTimeLabel } from '@repo/client/client';
-import { chatQueries, useChatPendingSync, useChatRoom } from '@repo/client/react';
+import { botBubble, CHAT, chatActivityMessage, chatActivityStartedAt, roomsTimeLabel } from '@repo/client/client';
+import { chatQueries, useChatExchange, useChatPendingSync, useChatRoom } from '@repo/client/react';
 import { getLocale, m } from '@repo/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
@@ -22,6 +22,7 @@ interface ChatPairProps {
   botId: string;
   peerId: string;
   conversationId: number;
+  deliveryId: number;
 }
 
 export function ChatPair(props: ChatPairProps) {
@@ -36,7 +37,7 @@ interface ChatPairContentProps extends ChatPairProps {
   session: RpcSession;
 }
 
-function ChatPairContent({ session, botId, peerId, conversationId }: ChatPairContentProps) {
+function ChatPairContent({ session, botId, peerId, conversationId, deliveryId }: ChatPairContentProps) {
   const bots = useQuery(session.rpc.bots.list.queryOptions());
   const view = useQuery(chatQueries.view(session, { botId: peerId, conversationId }));
 
@@ -56,6 +57,7 @@ function ChatPairContent({ session, botId, peerId, conversationId }: ChatPairCon
           <ChatPairView
             asker={ready.asker}
             bots={bots.data ?? []}
+            deliveryId={deliveryId}
             peer={ready.peer}
             session={session}
             view={ready.view}
@@ -76,9 +78,10 @@ interface ChatPairViewProps {
   peer: Bot;
   bots: Bot[];
   view: ConversationView;
+  deliveryId: number;
 }
 
-function ChatPairView({ session, asker, peer, bots, view }: ChatPairViewProps) {
+function ChatPairView({ session, asker, peer, bots, view, deliveryId }: ChatPairViewProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = useSharedValue(insets.bottom + CHAT_PANE.barHeight);
 
@@ -89,7 +92,14 @@ function ChatPairView({ session, asker, peer, bots, view }: ChatPairViewProps) {
     outgoing: [],
   });
 
-  const messages = chatPairMessages(room.messages, asker.id);
+  const exchange = useChatExchange({
+    messages: room.messages,
+    older: room.older,
+    askerId: asker.id,
+    deliveryId,
+  });
+
+  const { messages } = exchange;
   const now = new Date();
   useChatPendingSync();
 
@@ -98,7 +108,7 @@ function ChatPairView({ session, asker, peer, bots, view }: ChatPairViewProps) {
       <MessageList
         composerInset={bottomInset}
         data={messages}
-        footer={(
+        footer={exchange.isLatest ? (
           <ChatRuns
             activity={room.activity}
             approvals={room.approvals}
@@ -108,7 +118,7 @@ function ChatPairView({ session, asker, peer, bots, view }: ChatPairViewProps) {
             questions={room.questions}
             startedAt={chatActivityStartedAt(messages)}
           />
-        )}
+        ) : null}
         keyExtractor={(message) => message.id}
         renderItem={(message) => {
           const index = messages.indexOf(message);
@@ -138,12 +148,12 @@ function ChatPairView({ session, asker, peer, bots, view }: ChatPairViewProps) {
             />
           );
         }}
-        onStartReached={() => {
-          if (room.older.isEnabled && !room.older.isLoading) {
-            room.older.onLoad();
-          }
-        }}
       />
+      {messages.length === 0 && !exchange.isLoading ? (
+        <View className="absolute inset-0 items-center justify-center">
+          <Text tone="muted">{m.rooms_exchange_missing()}</Text>
+        </View>
+      ) : null}
       <ChatPairHeader asker={asker} peer={peer} />
       <ChatPaneClose label={m.rooms_pair_close()} />
     </View>
