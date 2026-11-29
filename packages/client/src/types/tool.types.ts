@@ -7,9 +7,14 @@ export interface ToolSubagent extends UniversalTypes.ToolCallSubagent {
   conversationId?: number;
 }
 
-export interface ToolPeer {
-  peer: UniversalTypes.Bot;
+export interface ToolExchange {
+  peerId: string | undefined;
+  mode: 'ask' | 'send';
+  request: string;
+  answer: string | null | undefined;
+  isRunning: boolean;
   conversationId: number | undefined;
+  deliveryId: number | undefined;
 }
 
 type ToolMessagePart = ChatMessage['parts'][number];

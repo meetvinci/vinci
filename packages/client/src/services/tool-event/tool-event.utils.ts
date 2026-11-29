@@ -1,6 +1,6 @@
 import { toolCallBot, toolCallJson, toolCallRoutine, toolCallTodo } from '@repo/contracts/universal';
 import { match } from 'ts-pattern';
-import { toolInputText } from '../tool/tool.utils';
+import { toolExchange, toolInputText } from '../tool/tool.utils';
 import { TOOL_EVENT_ICONS, TOOL_EVENTS } from './tool-event.constants';
 import type { ToolEvent } from '../../types/tool-event.types';
 import type { DynamicToolUIPart } from 'ai';
@@ -11,7 +11,7 @@ export function toolEvent(part: DynamicToolUIPart): ToolEvent | undefined {
 
   return match(TOOL_EVENTS.get(part.toolName))
     .returnType<ToolEvent | undefined>()
-    .with({ kind: 'peers' }, () => ({ kind: 'peers', key, parts: [part] }))
+    .with({ kind: 'exchange' }, () => ({ kind: 'exchange', key, exchange: toolExchange(part) }))
     .with({ kind: 'routine' }, ({ action }) => {
       const routine = toolCallRoutine.safeParse(output).data;
       return routine && { kind: 'routine', key, action, icon: TOOL_EVENT_ICONS.routine[action], routine };
@@ -30,12 +30,4 @@ export function toolEvent(part: DynamicToolUIPart): ToolEvent | undefined {
       return bot && { kind: 'bot', key, action, botId: bot.id, name: bot.name };
     })
     .otherwise(() => undefined);
-}
-
-export function toolEventsAppend(events: ToolEvent[], event: ToolEvent): ToolEvent[] {
-  const last = events.at(-1);
-
-  return last?.kind === 'peers' && event.kind === 'peers'
-    ? [...events.slice(0, -1), { ...last, parts: [...last.parts, ...event.parts] }]
-    : [...events, event];
 }

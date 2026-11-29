@@ -1,8 +1,9 @@
-import { ATTACHMENT, attachmentMessage, attachmentSent, ENTRY, entryCallRequest, entryCallSummary, entryOwnerNote, entryPeerMessage, entryRoutineRun, entrySubagentReport, MODEL_FAILURE, REACTION, REPLY, replyMessage, replySilent, toolCallJson } from '@repo/contracts/universal';
+import { ATTACHMENT, attachmentMessage, attachmentSent, ENTRY, entryCallRequest, entryCallSummary, entryOwnerNote, entryPeerExchange, entryPeerMessage, entryPeerReply, entryRoutineRun, entrySubagentReport, MODEL_FAILURE, REACTION, REPLY, replyMessage, replySilent, toolCallJson } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { match, P } from 'ts-pattern';
 import { mentionHref, mentionSubmission } from '../mention/mention.utils';
 import { chatActivityPreamble } from './chat-activity.utils';
+import { chatExchangeText } from './chat-exchange.utils';
 import { CHAT, CHAT_FILE_TYPES } from './chat.constants';
 import type * as ChatTypes from '../../types/chat.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
@@ -58,6 +59,18 @@ export function chatMessages({ entries, bot, bots }: ChatTypes.ChatMessagesParam
           { type: 'text', text: chatPeerText(chatEntryText(entry)), state: 'done' },
         ])))
         .otherwise(() => undefined))
+      .with(ENTRY.peerReply, () => match(entryPeerReply.safeParse(entry.data))
+        .with({ success: true }, ({ data }) => messages.push(chatSystemMessage(entry, createdAt, bot, [
+          { type: 'data-peerReply', data: { ...data, peerName: botsById.get(data.fromBotId)?.name ?? null } },
+          { type: 'text', text: chatExchangeText({ answer: data.result.status === 'answered' ? data.result.text : null }), state: 'done' },
+        ])))
+        .otherwise(() => undefined))
+      .with(ENTRY.peerExchange, () => match(entryPeerExchange.safeParse(entry.data))
+        .with({ success: true }, ({ data }) => messages.push(chatSystemMessage(entry, createdAt, bot, [
+          { type: 'data-peerExchange', data: { ...data, peerName: botsById.get(data.fromBotId)?.name ?? null } },
+          { type: 'text', text: chatExchangeText(data), state: 'done' },
+        ])))
+        .otherwise(() => undefined))
       .with(ENTRY.subagentReport, () => match(entrySubagentReport.safeParse(entry.data))
         .with({ success: true }, ({ data }) => messages.push(chatSystemMessage(entry, createdAt, bot, [
           { type: 'data-subagent', data },
@@ -98,22 +111,6 @@ export function chatMessages({ entries, bot, bots }: ChatTypes.ChatMessagesParam
   }
 
   return messages;
-}
-
-export function chatPairMessages(messages: ChatTypes.ChatMessage[], askerId: string): ChatTypes.ChatMessage[] {
-  let isPair = false;
-
-  return messages.filter((message) => {
-    const first = message.parts.at(0);
-
-    if (message.role === 'user') {
-      isPair = message.metadata?.authorId === askerId;
-    } else if (first?.type === 'data-peerMessage') {
-      isPair = first.data.fromBotId === askerId;
-    }
-
-    return isPair;
-  });
 }
 
 export function chatLive({ state, bot, approvals }: ChatTypes.ChatLiveParams, messages: ChatTypes.ChatMessage[]): ChatTypes.ChatMessage[] {
@@ -158,7 +155,7 @@ export function chatLive({ state, bot, approvals }: ChatTypes.ChatLiveParams, me
 
 export function chatQueued(state: UniversalTypes.ConversationState | undefined): ChatTypes.ChatQueued[] {
   return (state?.inbox.items ?? []).flatMap((item) => match(item)
-    .with({ entry: { kind: P.union(REACTION.entryKind, ENTRY.callSummary, ENTRY.callNote) } }, () => [])
+    .with({ entry: { kind: P.union(REACTION.entryKind, ENTRY.callSummary, ENTRY.callNote, ENTRY.peerExchange) } }, () => [])
     .with({ mode: P.union('steer', 'followUp') }, (queued) => [{
       submissionId: queued.id,
       mode: queued.mode,

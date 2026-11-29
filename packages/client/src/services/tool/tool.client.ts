@@ -1,5 +1,5 @@
 import { GIF } from '@repo/contracts/universal';
-import { toolEvent, toolEventsAppend } from '../tool-event/tool-event.utils';
+import { toolEvent } from '../tool-event/tool-event.utils';
 import { TOOL_QUESTIONS } from './tool.constants';
 import { toolOwnBlock } from './tool.utils';
 import type * as ToolTypes from '../../types/tool.types';
@@ -37,7 +37,7 @@ export function toolBlocks({ parts, hideVerbose = false }: ToolTypes.ToolBlocksP
     const event = toolEvent(part);
 
     if (event) {
-      return last?.kind === 'events' ? [...blocks.slice(0, -1), { ...last, events: toolEventsAppend(last.events, event) }] : [...blocks, { kind: 'events', index, events: [event] }];
+      return last?.kind === 'events' ? [...blocks.slice(0, -1), { ...last, events: [...last.events, event] }] : [...blocks, { kind: 'events', index, events: [event] }];
     }
 
     if (TOOL_QUESTIONS.has(part.toolName) && !part.state.startsWith('output-')) {
