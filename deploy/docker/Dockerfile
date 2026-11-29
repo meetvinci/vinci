@@ -182,7 +182,7 @@ RUN composer install --no-dev --prefer-dist --no-interaction
 FROM php:8.4-apache AS api
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libpq-dev \
- && docker-php-ext-install pdo_pgsql \
+ && docker-php-ext-install pdo_pgsql pcntl \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /var/www/html
 COPY --from=api-dependencies /app/vendor ./vendor
@@ -203,7 +203,7 @@ RUN mkdir -p storage/oauth && chown www-data:www-data storage/oauth \
  && printf 'ServerName localhost\nSetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1\n<Directory /var/www/html/public>\nFallbackResource /index.php\nOptions -Indexes\n</Directory>\n' > /etc/apache2/conf-enabled/vinci-api.conf \
  && sed -i 's/^ServerTokens .*/ServerTokens Prod/; s/^ServerSignature .*/ServerSignature Off/' /etc/apache2/conf-enabled/security.conf \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
- && printf 'expose_php = Off\n' > "$PHP_INI_DIR/conf.d/vinci-api.ini"
+ && printf 'expose_php = Off\npost_max_size = 51M\n' > "$PHP_INI_DIR/conf.d/vinci-api.ini"
 # The login form's session lives in an encrypted cookie sent only to the login pages; the login rate limiter counts in
 # PostgreSQL (CACHE_STORE database), shared by every Apache worker. Nothing is written inside the read-only root.
 ENV VIEW_COMPILED_PATH=/tmp/vinci-views APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
@@ -215,3 +215,22 @@ HEALTHCHECK --interval=10s --timeout=4s --start-period=10s --start-interval=1s \
   CMD ["php", "-r", "exit(file_get_contents('http://127.0.0.1:8080/') === 'ok' ? 0 : 1);"]
 # Migrations run at every start, before Apache serves anything.
 CMD ["sh", "-c", "mkdir -p -m 700 /tmp/vinci-oauth-sessions /tmp/vinci-views && (test -s storage/oauth/oauth-private.key && test -s storage/oauth/oauth-public.key || php artisan passport:keys --force) && php artisan migrate --force --no-interaction && exec apache2-foreground"]
+
+FROM python:3.12-slim-bookworm AS indexer
+COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /usr/local/bin/uv
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr tesseract-ocr-eng tesseract-ocr-por tesseract-ocr-deu \
+    libreoffice-writer libreoffice-calc libreoffice-impress libglib2.0-0 libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY apps/indexer/pyproject.toml apps/indexer/uv.lock ./
+RUN uv sync --frozen --no-dev
+COPY apps/indexer/indexer ./indexer
+RUN useradd --create-home --uid 1000 indexer && mkdir -p /models && chown indexer:indexer /models
+USER indexer
+ENV INDEXER_HOST=0.0.0.0 PATH="/app/.venv/bin:$PATH" HF_HOME=/models/huggingface DOCLING_ARTIFACTS_PATH=/models/docling \
+    HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+EXPOSE 8001
+RUN python -m indexer.provision
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+CMD ["python", "-m", "indexer.server"]

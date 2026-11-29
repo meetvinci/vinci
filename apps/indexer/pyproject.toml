@@ -1,0 +1,22 @@
+[project]
+name = "vinci-indexer"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "sentence-transformers==5.7.0",
+  "torch==2.15.0",
+  "torchvision==0.29.2",
+  "docling==2.145.0",
+  "pypdf[crypto]==6.21.4",
+  "pillow==13.0.0",
+  "openpyxl==3.1.5",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -25,7 +25,11 @@ export interface McpMessage {
 
 export type McpSandboxSpawn = (command: RuntimeSandboxCommand) => Promise<Socket>;
 
+export const mcpUploadPath = z.string().min(1);
+export const mcpUploadTicket = z.object({ result: z.object({ upload_token: z.string() }) });
+
 export interface McpContentTarget {
+  isDataServer?: boolean;
   root: string;
   botId: string;
 }

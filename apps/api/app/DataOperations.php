@@ -36,7 +36,7 @@ class DataOperations
 
     public static function readOnly(string $name): bool
     {
-        return in_array($name, ['list_tables', 'get_table', 'query_entries', 'get_entry', 'list_relations', 'get_relation', 'batch_read'], true);
+        return in_array($name, ['list_files', 'search_files', 'list_tables', 'get_table', 'query_entries', 'get_entry', 'list_relations', 'get_relation', 'batch_read'], true);
     }
 
     public static function run(array $operation, object $input): mixed

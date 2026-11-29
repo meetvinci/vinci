@@ -13,6 +13,7 @@ You need:
 
 - **A server.** Ubuntu 24.04 on x86 (amd64), with root SSH access. It must run Docker Engine directly on Linux (step 2). Keeping each person's Vinci away from the others relies on Docker Engine's own network rules; OrbStack and other Mac or Windows Docker apps do not enforce them, so never run a team there.
   - Memory: 4 GB for up to 5 people, 8 GB for up to about 13. The server also runs one workspace for the global settings, sized like a person. A "4 GB" server shows about 3.7 GiB in `free -h`; that is enough. MCP servers that run a command (`npx`, `uvx`) cost more: each bot runs its own copy from the moment its person's Vinci starts, about 150 MiB per bot for one `npx` and one `uvx` server. With such servers in Global settings, plan 4 GB for about 3 people with two bots each ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)).
+  - Add capacity for file search to the workspace estimates above. The indexer alone has a 2 GiB memory limit. Allow space for the indexer image, plus originals, vectors and their backups.
   - Disk: at least 40 GB.
   - The CPU must support AVX2. Most current servers do.
 - **A hostname for the team**, for example `acme.example.com`, whose DNS you can change, and ports 80 and 443 of the server open to the internet: Caddy, on the server, gets a Let's Encrypt certificate for it and serves Vinci there. A server without a public address or open ports can use the [Cloudflare Tunnel](#optional-cloudflare-tunnel) instead.
@@ -69,7 +70,7 @@ TAG=v0.2.0
 Pull the images:
 
 ```sh
-ssh root@<server> "for image in daemon sandbox web hub provisioner firewall api; do docker pull -q ghcr.io/meetvinci/vinci-\$image:$TAG; done"
+ssh root@<server> "for image in daemon sandbox web hub provisioner firewall api indexer; do docker pull -q ghcr.io/meetvinci/vinci-\$image:$TAG; done"
 ```
 
 Expected: seven lines `ghcr.io/meetvinci/vinci-<image>:<tag>`. It downloads about 600 MB the first time.
@@ -90,11 +91,11 @@ ssh root@<server> "docker run --rm --entrypoint cat ghcr.io/meetvinci/vinci-daem
 
 Expected: a Bun version such as `1.4.4`. The copy goes through `bun.new` because writing over a Bun that is running (a nightly backup during an upgrade, for example) fails with `Text file busy`.
 
-**A commit that is not a release** (to test a fix before releasing it): run the **Images** workflow on its branch (`gh workflow run images.yml --ref <branch>`) and use the full commit as the tag; every push to main is already built. Without CI, build the images on your own computer instead, not on the server, which lacks the memory and disk. `bun run build:images --tag $(git rev-parse --short HEAD)` makes amd64 images even on an Apple Silicon Mac; `docker save vinci-daemon:$TAG vinci-sandbox:$TAG vinci-web:$TAG vinci-hub:$TAG vinci-provisioner:$TAG vinci-firewall:$TAG vinci-api:$TAG | gzip | ssh root@<server> 'gunzip | docker load'` sends them (seven `Loaded image:` lines). Set `VINCI_REGISTRY=` (empty) in `/opt/vinci/.env` so Compose uses these images, and take Bun from `vinci-daemon:$TAG`. Put `VINCI_REGISTRY=ghcr.io/meetvinci/` back when you return to a release.
+**A commit that is not a release** (to test a fix before releasing it): run the **Images** workflow on its branch (`gh workflow run images.yml --ref <branch>`) and use the full commit as the tag; every push to main is already built. Without CI, build the images on your own computer instead, not on the server, which lacks the memory and disk. `bun run build:images --tag $(git rev-parse --short HEAD)` makes amd64 images even on an Apple Silicon Mac; `docker save vinci-daemon:$TAG vinci-sandbox:$TAG vinci-web:$TAG vinci-hub:$TAG vinci-provisioner:$TAG vinci-firewall:$TAG vinci-api:$TAG vinci-indexer:$TAG | gzip | ssh root@<server> 'gunzip | docker load'` sends them (eight `Loaded image:` lines). Set `VINCI_REGISTRY=` (empty) in `/opt/vinci/.env` so Compose uses these images, and take Bun from `vinci-daemon:$TAG`. Put `VINCI_REGISTRY=ghcr.io/meetvinci/` back when you return to a release.
 
 **Give this to your agent:**
 
-> On `root@<server>`, pull `ghcr.io/meetvinci/vinci-daemon`, `vinci-sandbox`, `vinci-web`, `vinci-hub`, `vinci-provisioner`, `vinci-firewall` and `vinci-api` at tag `<tag>`. From a checkout of `<tag>`, create `/opt/vinci` (mode 700) and copy `deploy/compose/compose.yaml`, `deploy/compose/daemon.yaml`, `deploy/compose/sandbox.yaml`, `deploy/caddy/caddy.compose.yaml` and `scripts/deploy.ts` into it. Only if `/opt/vinci/.env` does not exist yet, copy `deploy/.env.example` there as `.env` with mode 600. Install Bun from the image: `docker run --rm --entrypoint cat ghcr.io/meetvinci/vinci-daemon:<tag> /usr/local/bin/bun > /usr/local/bin/bun.new && chmod 755 /usr/local/bin/bun.new && mv /usr/local/bin/bun.new /usr/local/bin/bun`. Report the tag, `bun --version` on the server, and `docker images`.
+> On `root@<server>`, pull `ghcr.io/meetvinci/vinci-daemon`, `vinci-sandbox`, `vinci-web`, `vinci-hub`, `vinci-provisioner`, `vinci-firewall`, `vinci-api` and `vinci-indexer` at tag `<tag>`. From a checkout of `<tag>`, create `/opt/vinci` (mode 700) and copy `deploy/compose/compose.yaml`, `deploy/compose/daemon.yaml`, `deploy/compose/sandbox.yaml`, `deploy/caddy/caddy.compose.yaml` and `scripts/deploy.ts` into it. Only if `/opt/vinci/.env` does not exist yet, copy `deploy/.env.example` there as `.env` with mode 600. Install Bun from the image: `docker run --rm --entrypoint cat ghcr.io/meetvinci/vinci-daemon:<tag> /usr/local/bin/bun > /usr/local/bin/bun.new && chmod 755 /usr/local/bin/bun.new && mv /usr/local/bin/bun.new /usr/local/bin/bun`. Report the tag, `bun --version` on the server, and `docker images`.
 
 ## 4. Write the team list
 
@@ -172,7 +173,7 @@ ssh root@<server> 'cd /opt/vinci && { grep -q "^PROVISIONER_TOKEN=." .env || { s
 Generate the two PostgreSQL passwords once. Compose uses them when it initializes the database volume.
 
 ```sh
-ssh root@<server> 'set -e; cd /opt/vinci; for key in VINCI_DB_PASSWORD VINCI_POSTGRES_PASSWORD; do if ! grep -q "^$key=." .env; then password=$(openssl rand -hex 32); sed -i "/^$key=/d" .env; printf "%s=%s\n" "$key" "$password" >> .env; fi; done'
+ssh root@<server> 'set -e; cd /opt/vinci; for key in VINCI_DB_PASSWORD VINCI_POSTGRES_PASSWORD FILES_S3_SECRET; do if ! grep -q "^$key=." .env; then password=$(openssl rand -hex 32); sed -i "/^$key=/d" .env; printf "%s=%s\n" "$key" "$password" >> .env; fi; done'
 ```
 
 Expected: `1`.
@@ -212,7 +213,7 @@ If it differs:
 
 **Give this to your agent:**
 
-> On `root@<server>`, in `/opt/vinci`: set `VINCI_TAG=<tag>` in `.env`, and the model keys from `<where you keep them>` without printing secrets. Set `HUB_ADMIN_EMAILS=<first admin email>`, and, only if `PROVISIONER_TOKEN`, `VINCI_DB_PASSWORD` or `VINCI_POSTGRES_PASSWORD` have no value yet, generate them with `openssl rand -hex 32` without printing them. Run `bun deploy.ts apply`. Confirm `docker compose ps` shows the hub, the provisioner, web, Caddy, the API, PostgreSQL, the firewall, `vinci-daemon-template-1`, `vinci-sandbox-template-1` and one `vinci-daemon-<id>-1` and `vinci-sandbox-<id>-1` per person in `users.yaml`, all healthy (`bun deploy.ts status` exits 0). Then create the first admin's account with `docker compose exec -T api php artisan vinci:user <first admin email>` and tell me its password is in the output, once, without repeating it in a summary.
+> On `root@<server>`, in `/opt/vinci`: set `VINCI_TAG=<tag>` in `.env`, and the model keys from `<where you keep them>` without printing secrets. Set `HUB_ADMIN_EMAILS=<first admin email>`, and, only if `PROVISIONER_TOKEN`, `VINCI_DB_PASSWORD`, `VINCI_POSTGRES_PASSWORD` or `FILES_S3_SECRET` have no value yet, generate them with `openssl rand -hex 32` without printing them. Run `bun deploy.ts apply`. Confirm `docker compose ps` shows the hub, the provisioner, web, Caddy, the API, PostgreSQL, the firewall, `vinci-daemon-template-1`, `vinci-sandbox-template-1` and one `vinci-daemon-<id>-1` and `vinci-sandbox-<id>-1` per person in `users.yaml`, all healthy (`bun deploy.ts status` exits 0). Then create the first admin's account with `docker compose exec -T api php artisan vinci:user <first admin email>` and tell me its password is in the output, once, without repeating it in a summary.
 
 ## 8. Check it works
 

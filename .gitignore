@@ -47,3 +47,7 @@ packages/i18n/project.inlang/cache/
 
 # Composer dependencies of the Laravel API
 apps/api/vendor/
+
+# Python file indexer
+apps/indexer/.venv/
+apps/indexer/**/__pycache__/

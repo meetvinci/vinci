@@ -803,6 +803,8 @@ An upgrade moves the server to another image tag: a release such as `v0.2.0`, `m
 
 ### The normal upgrade
 
+Before the first upgrade with Files, generate a new `FILES_S3_SECRET` with `openssl rand -hex 32` in the private install environment as in install step 7. Take the pre-upgrade backup with the running version’s deployment files. After installing the new files, run `bun deploy.ts apply` to publish the enabled workspace roster. Ordinary removal retains the library. Purging the removed workspace deletes its original objects, metadata and vectors.
+
 **Prepare**, without stopping anything:
 
 - From a checkout of the new tag (`git checkout <tag>`), copy the deployment files into `/opt/vinci` again, never `.env`:
@@ -819,7 +821,7 @@ An upgrade moves the server to another image tag: a release such as `v0.2.0`, `m
 
 ```sh
 TAG=v0.2.0
-for image in daemon sandbox web hub provisioner firewall api; do docker pull -q ghcr.io/meetvinci/vinci-$image:$TAG; done
+for image in daemon sandbox web hub provisioner firewall api indexer; do docker pull -q ghcr.io/meetvinci/vinci-$image:$TAG; done
 bun deploy.ts nightly && bun deploy.ts nightly status
 sed -i "s/^VINCI_TAG=.*/VINCI_TAG=$TAG/" .env && docker compose up -d --wait
 bun deploy.ts apply
@@ -827,7 +829,7 @@ bun deploy.ts apply
 
 Run the lines one at a time and read each output: stop if the backup does not end `ok`.
 
-1. **Pull** the seven images first, so the switch does not wait on the download.
+1. **Pull** the eight images first, so the switch does not wait on the download.
 2. **Back up** everyone, the template workspace and the hub's folder ([nightly backups](#nightly-backups)); `nightly status` must say `ok`. A new version can change the database, and the old version may not read it again. Note the run's time (`Last run: backups/<time>`): it is the one to restore if the new version goes wrong, and it stays for 7 days like the nightly runs, a later run on the same day included. The backup restarts each person's Vinci as it was, on the old version, although the new deployment files are already in place; the next step moves everyone. The [audit trail](#activity) is a file in the hub's folder, so the upgrade keeps it.
 3. **Switch** to the new tag. Every Vinci container restarts, which takes about 10 seconds; Caddy (and cloudflared) stay up. Open chats reconnect on their own. Routines that were due during the restart run once when Vinci is back.
 4. **Apply.** It writes the per-person files again from `users.yaml` with the new `deploy.ts`, starts anything the new version adds, and usually restarts nobody (about 4 seconds). When the new `deploy.ts` changes what each person's Vinci is started with, it recreates every person's Vinci and the template once more (the upgrade to the version where people's Vinci wait for the firewall did: about 9 seconds; the hub stays up and logs one `502` for a person's open tab). Never skip it: it can leave a new version half installed (an upgrade to the version with global settings otherwise runs no template workspace, the hub logs `template: false`, and **Global settings** in the panel cannot work).
@@ -852,7 +854,7 @@ If the new version changed someone's data, restore their backup from before the 
 
 **Give this to your agent:**
 
-> On `root@<server>`, upgrade Vinci in `/opt/vinci` to image tag `<tag>` as "The normal upgrade" in the Upgrades section of `docs/install/admin.md` says, after reading its "Notes for older versions" for every version between the installed `VINCI_TAG` and `<tag>`. Copy the deployment files from a checkout of `<tag>`, pull the seven images, back up everyone with `bun deploy.ts nightly`, confirm `bun deploy.ts nightly status` says `ok` and note that run's time: it is the backup to restore if the upgrade goes wrong. On the first upgrade to the version with the firewall, first check that `iptables --version` says `(nf_tables)` (stop if not) and arm the 10-minute `vinci-fw-undo` timer from those notes. Set `VINCI_TAG=<tag>` in `.env`, run `docker compose up -d --wait`, then `bun deploy.ts apply` (on the first upgrade to the version with the firewall it recreates the hub and everyone's Vinci on new networks itself). Run every check in "Check after an upgrade", the `global/sync` by `hub start` line included; with the undo timer armed, cancel it only after a new SSH login works and `iptables -S INPUT` shows only our jump added. Don't switch anyone's settings sections to global. If anything fails, roll back as "Roll back" says: the previous version's deployment files, the previous tag, `docker compose up -d --wait`, then `bun deploy.ts apply`.
+> On `root@<server>`, upgrade Vinci in `/opt/vinci` to image tag `<tag>` as "The normal upgrade" in the Upgrades section of `docs/install/admin.md` says, after reading its "Notes for older versions" for every version between the installed `VINCI_TAG` and `<tag>`. Copy the deployment files from a checkout of `<tag>`, pull the eight images, back up everyone with `bun deploy.ts nightly`, confirm `bun deploy.ts nightly status` says `ok` and note that run's time: it is the backup to restore if the upgrade goes wrong. On the first upgrade to the version with the firewall, first check that `iptables --version` says `(nf_tables)` (stop if not) and arm the 10-minute `vinci-fw-undo` timer from those notes. Set `VINCI_TAG=<tag>` in `.env`, run `docker compose up -d --wait`, then `bun deploy.ts apply` (on the first upgrade to the version with the firewall it recreates the hub and everyone's Vinci on new networks itself). Run every check in "Check after an upgrade", the `global/sync` by `hub start` line included; with the undo timer armed, cancel it only after a new SSH login works and `iptables -S INPUT` shows only our jump added. Don't switch anyone's settings sections to global. If anything fails, roll back as "Roll back" says: the previous version's deployment files, the previous tag, `docker compose up -d --wait`, then `bun deploy.ts apply`.
 
 ### Notes for older versions
 
@@ -1007,7 +1009,7 @@ Removes the team's Vinci from the server, and the tunnel from Cloudflare if it h
    docker volume rm vinci_ipc $(docker volume ls -q --filter name=^vinci_data-) $(docker volume ls -q --filter name=^vinci_disk-) $(docker volume ls -q --filter name=^vinci_sandbox-)
    umount /opt/vinci/disks/*/ ; systemctl disable vinci-disks.service ; rm /etc/systemd/system/vinci-disks.service
    docker volume rm vinci_postgres-data vinci_caddy-data
-   for image in daemon sandbox web hub provisioner firewall api; do docker rmi ghcr.io/meetvinci/vinci-$image:<tag>; done
+   for image in daemon sandbox web hub provisioner firewall api indexer; do docker rmi ghcr.io/meetvinci/vinci-$image:<tag>; done
    rm -rf /opt/vinci
    ```
 

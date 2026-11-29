@@ -7,6 +7,7 @@ import { match, P } from 'ts-pattern';
 import { mcpMessageFetch } from './mcp-message.utils';
 import { mcpTools } from './mcp-tools.utils';
 import { mcpTransportSandbox } from './mcp-transport.utils';
+import { mcpUploadDefinition } from './mcp-upload.utils';
 import { MCP } from './mcp.constants';
 import { mcpFingerprint, mcpServerKey } from './mcp.utils';
 import type { McpClientServiceDeps, McpConnection, McpConnectParams } from '../../types/mcp.types';
@@ -20,6 +21,7 @@ export async function mcpActionConnect(deps: McpClientServiceDeps, { botId, entr
   const target = {
     root: deps.root,
     botId,
+    isDataServer: entry.source === 'Vinci' && entry.name === 'vinci-data',
   };
 
   // SAFETY: stored OAuth tokens are keyed by server URL, so a bot-local file naming a shared URL must not get them.
@@ -123,7 +125,8 @@ export async function mcpActionConnect(deps: McpClientServiceDeps, { botId, entr
   async function mcpActionConnectTools(connection: McpConnection, server: string): Promise<void> {
     try {
       connection.hasToolChanges = false;
-      const tools = await connection.client.listTools();
+      const listed = await connection.client.listTools();
+      const tools = target.isDataServer ? listed.map(mcpUploadDefinition) : listed;
       const registrations = mcpTools(connection, server, tools, target);
       connection.definitions = tools;
       connection.tools = registrations;

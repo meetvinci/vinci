@@ -13,7 +13,7 @@ Every setting and file in a team install. "Set by the image" means the container
 | --- | --- | --- |
 | `COMPOSE_FILE` | `compose.yaml:caddy.compose.yaml:users.compose.yaml` | Which Compose files `docker compose` loads in `/opt/vinci`. Keep as is; with the [Cloudflare Tunnel](install.md#optional-cloudflare-tunnel), add `cloudflared.compose.yaml` after `caddy.compose.yaml`. `apply` refuses a list without `caddy.compose.yaml`, and stops on a leftover `VINCI_AUTH=access` ([Move from Cloudflare Access](admin.md#move-from-cloudflare-access)). |
 | `VINCI_PUBLIC_HOST` | `acme.example.com` | The team address without `https://`. Becomes `DAEMON_PUBLIC_URLS`, `WEB_PUBLIC_URL` and `HUB_PUBLIC_URL`. |
-| `VINCI_TAG` | `v0.2.0` | The tag of the `vinci-daemon`, `vinci-sandbox`, `vinci-web`, `vinci-hub`, `vinci-provisioner`, `vinci-firewall` and `vinci-api` images. Change it to upgrade or roll back. CI builds them from each release tag ([images from CI](admin.md#images-from-ci)). |
+| `VINCI_TAG` | `v0.2.0` | The tag of the `vinci-daemon`, `vinci-sandbox`, `vinci-web`, `vinci-hub`, `vinci-provisioner`, `vinci-firewall`, `vinci-api` and `vinci-indexer` images. Change it to upgrade or roll back. CI builds them from each release tag ([images from CI](admin.md#images-from-ci)). |
 | `VINCI_REGISTRY` | `ghcr.io/meetvinci/` | Where Compose takes the images from, ending in `/`. The images on GitHub Container Registry are public: the server pulls them without logging in. Empty uses images loaded by hand with `docker load` ([install, step 3](install.md#3-get-vinci-onto-the-server)). |
 | `DAEMON_MEMORY`, `DAEMON_CPUS`, `DAEMON_PIDS` | `512m`, `1`, `256` | Limits for each person's container. These are the defaults. |
 | `SANDBOX_MEMORY`, `SANDBOX_CPUS`, `SANDBOX_PIDS` | `512m`, `1`, `256` | Limits for each person's sandbox, where their bots' tools run. These are the defaults; idle it uses about 3 MB. A runaway command hits this limit, not their Vinci's. |
@@ -205,3 +205,9 @@ The token grants the same full data access as an approved OAuth app and expires 
 ```sh
 docker compose exec -T api php artisan vinci:mcp-token "$VINCI_EMAIL" overnight --revoke
 ```
+
+## Private file storage and search
+
+Set `FILES_S3_SECRET` to a generated 32-byte hex secret in the install’s private environment before upgrading or starting a new install. The API and indexing worker use it to access the internal SeaweedFS bucket. Originals live on the `file-objects` volume, vectors on `file-vectors`, and searchable text, tags, ownership and indexing jobs in PostgreSQL. The indexer image includes the pinned local model and English, German and Portuguese OCR data. Budget an additional 2 GiB for the indexer and disk space for images, originals, vectors and backups.
+
+The Files limit is 50 MiB per original. Text extraction retains up to 2 MiB or 5,000 chunks per file, and the PDF parser accepts up to 100 pages. The upload tool issues a short-lived transfer token. The bot streams the selected file to the API using that token. Ask it to upload the named file and optionally provide tags. Search returns passages and an authenticated download link. A failed index can be retried with `retry_file_index`. The whole-install nightly backup includes originals and vectors. Per-person daemon archives cover the conversation workspace.

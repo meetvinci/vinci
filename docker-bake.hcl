@@ -4,7 +4,7 @@
 
 variable "TARGETS" {
   type    = list(string)
-  default = ["daemon", "sandbox", "web", "hub", "provisioner", "firewall", "api"]
+  default = ["daemon", "sandbox", "web", "hub", "provisioner", "firewall", "api", "indexer"]
 }
 
 # Where the images live, without a trailing slash (for example ghcr.io/meetvinci). Empty names them
