@@ -78,7 +78,8 @@ class Files extends Controller
                 'mime_type' => $mime, 'size' => $size, 'tags' => $ticket['tags'], 'status' => 'pending']);
             return DB::transaction(function () use ($file, $account, $stream) {
                 DB::statement('SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 1))', [$file->owner]);
-                abort_unless($this->owner($account->email) === $file->owner, 403);
+                $active = User::whereKey($account->getKey())->whereNull('disabled_at')->sharedLock()->first();
+                abort_unless($active && $this->owner($active->email) === $file->owner, 403);
                 DB::statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 2))', [$file->id]);
                 if ($saved = LibraryFile::find($file->id)) {
                     return $this->present($saved);
