@@ -37,9 +37,18 @@ export const envServerSchema = {
   HUB_PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value)).optional(),
   HUB_VERSION: z.string().trim().min(1).optional(),
   VINCI_VERSION: z.string().trim().min(1).default('dev'),
-  HUB_DAEMON_ID: z.string().regex(/^[a-z\d][a-z\d-]{0,62}$/u).optional(),
-  HUB_DAEMON_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),
-  HUB_DAEMON_SOCKET: z.string().startsWith('/').optional(),
+  HUB_DAEMONS: z.string().trim().transform((value, context) => {
+    try {
+      return z.json().parse(JSON.parse(value));
+    } catch {
+      context.addIssue({ code: 'custom', message: 'HUB_DAEMONS must be a JSON object' });
+
+      return z.NEVER;
+    }
+  }).pipe(z.record(z.string().regex(/^[a-z\d][a-z\d-]{0,62}$/u), z.strictObject({
+    daemonUrl: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+    socketPath: z.string().startsWith('/'),
+  }))).optional(),
   PROVISIONER_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),
   PROVISIONER_TOKEN: z.string().trim().min(16).optional(),
   HUB_ACCOUNTS_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),

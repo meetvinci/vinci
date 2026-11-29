@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { match, P } from 'ts-pattern';
 import { assert, inject } from 'vitest';
 import { z } from 'zod';
+import { hubFixtureApi } from './hub-api.fixture';
 import { hubFixtureEnv, hubFixtureExit, hubFixtureReady, hubFixtureSpawn } from './hub-process.fixture';
 import { hubFixtureProvisioner } from './hub-provisioner.fixture';
 import type { HubFixtureChild } from './hub-process.fixture';
@@ -197,7 +198,6 @@ function hubFixtureHub(config: HubFixtureConfig, { label, port, data, extra }: H
       HUB_ACCOUNTS_URL: config.accounts,
       HUB_ACCOUNTS_TOKEN: config.accountsToken,
       HUB_PUBLIC_URL: config.publicOrigin,
-      HUB_ADMIN_EMAILS: `${config.admin},${config.emails.alice}`,
       ...extra,
     }),
   });
@@ -242,40 +242,18 @@ export async function hubFixtureFakeSocket(path: string) {
   };
 }
 
-// The Laravel API's /internal routes as the hub calls them, with the hub's token only.
-function hubFixtureAccounts(
-  config: HubFixtureConfig,
-  sessions: Map<string, { email: string; exp: number }>,
-  request: IncomingMessage,
-  response: ServerResponse,
-): void {
-  const reply = (status: number, body: object) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-
-  if (request.headers.authorization !== `Bearer ${config.accountsToken}`) {
-    reply(401, { message: 'Unauthenticated.' });
-    return;
-  }
-
-  const token = /(?:^|;\s*)vinci_session=([^;]*)/u.exec(request.headers.cookie ?? '')?.[1] ?? '';
-  const session = sessions.get(token);
-  const isLive = session !== undefined && session.exp > Date.now() / 1000;
-  const url = request.url ?? '';
-
-  match({ method: request.method, url })
-    .with({ method: 'GET', url: '/internal/session' }, () => (isLive ? reply(200, { email: session.email, expires_at: session.exp }) : reply(401, { message: 'Unauthenticated.' })))
-    .with({ method: 'POST', url: '/internal/session/password' }, () => (isLive ? reply(200, { changed: true }) : reply(401, { message: 'Unauthenticated.' })))
-    .with({ method: 'PUT' }, () => reply(200, { created: false }))
-    .with({ method: 'POST' }, () => reply(200, { password: 'hub-test-new-password' }))
-    .with({ method: 'DELETE' }, () => reply(200, { deleted: true }))
-    .otherwise(() => reply(404, { message: 'Not found.' }));
+// Where the hub finds each daemon: the people's and the template's, by id.
+function hubFixtureAddresses(known: string, users: Record<string, HubFixtureUser>): string {
+  return JSON.stringify({
+    ...z.record(z.string(), z.json()).parse(JSON.parse(known)),
+    ...Object.fromEntries(Object.values(users).map(({ id, daemonUrl, socketPath }) => [id, { daemonUrl, socketPath }])),
+  });
 }
 
 export async function hubFixtureStart(config: HubFixtureConfig) {
   const { emails } = config;
   const root = await realpath(await mkdtemp(join(tmpdir(), 'vinci-hub-')));
   const hubData = join(root, 'hub');
-  // The Laravel API's logins, as the hub asks for them: token to email and end.
-  const sessions = new Map<string, { email: string; exp: number }>();
 
   const users = {
     [emails.alice]: { id: 'alice', name: 'Alice Example', daemonUrl: config.daemons.alice, socketPath: join(root, 'alice/data/ipc/rpc.sock') },
@@ -284,17 +262,18 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
 
   const template = { daemonUrl: config.template, socketPath: join(root, 'template/data/ipc/rpc.sock') };
   const byHandData = join(root, 'by-hand');
-  const provisioner = hubFixtureProvisioner(config);
+  const api = hubFixtureApi(config);
+  const provisioner = hubFixtureProvisioner(config, api.daemons);
+  let addresses = hubFixtureAddresses(JSON.stringify({ template }), users);
 
-  await Promise.all([hubData, byHandData].map(async (directory) => {
-    await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, 'users.json'), JSON.stringify({ users, template }));
-  }));
+  api.setPeople(users);
+  await Promise.all([hubData, byHandData].map((directory) => mkdir(directory, { recursive: true })));
 
   const children: HubFixtureChild[] = [];
   const servers: Server[] = [];
   const logs: string[] = [];
   const hubExtra = { PROVISIONER_URL: `http://127.0.0.1:${config.ports.provisioner}`, PROVISIONER_TOKEN: config.provisionerToken, LOG_LEVEL: 'info' };
+  let restarted: Record<string, string> = {};
 
   // The main hub's output also goes to `logs`, which tests read.
   const startHub = (extra: Record<string, string>) => {
@@ -302,7 +281,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
       label: 'hub',
       port: config.ports.hub,
       data: hubData,
-      extra,
+      extra: { HUB_DAEMONS: addresses, ...extra },
     });
 
     children.push(hub);
@@ -315,7 +294,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
 
   async function boot() {
     const listened = await Promise.allSettled([
-      hubFixtureListen('accounts', config.ports.accounts, (request, response) => hubFixtureAccounts(config, sessions, request, response)),
+      hubFixtureListen('accounts', config.ports.accounts, api.handle),
       hubFixtureListen('web app', config.ports.web, (request, response, body) => {
         const relayed = Object.fromEntries(new URL(request.url ?? '/', config.web).searchParams);
 
@@ -347,7 +326,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
       label: 'by-hand hub',
       port: config.ports.byHand,
       data: byHandData,
-      extra: {},
+      extra: { HUB_DAEMONS: addresses },
     });
 
     children.push(byHand);
@@ -376,28 +355,39 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
 
   // A login as the API would make it, for the hub to check with the accounts stub.
   async function mint({ email, exp = Math.floor(Date.now() / 1000) + 3600 }: HubFixtureMintClaims): Promise<string> {
-    const token = `${sessions.size + 1}|${crypto.randomUUID().replaceAll('-', '')}`;
+    const token = `${api.sessions.size + 1}|${crypto.randomUUID().replaceAll('-', '')}`;
 
-    sessions.set(token, { email, exp });
+    api.sessions.set(token, { email, exp });
 
     return Promise.resolve(token);
   }
 
   // Logging out, a password change or a removal: the API forgets the token.
   function revoke(token: string): void {
-    sessions.delete(token);
-  }
-
-  async function writeUsers(next: Record<string, HubFixtureUser> | null): Promise<void> {
-    const path = join(hubData, 'users.json');
-
-    await (next ? writeFile(path, JSON.stringify({ users: next, template })) : rm(path));
-    await sleep(1500);
+    api.sessions.delete(token);
   }
 
   async function restartHub(extra: Record<string, string>): Promise<void> {
+    restarted = extra;
     await hubFixtureExit(booted.hub);
     booted.hub = await startHub({ ...hubExtra, ...extra });
+  }
+
+  // The people the API lists, as an admin or apply would change them. A daemon at a new address needs a hub start, as
+  // in an install; otherwise the hub sees the change once its cached logins (5 s) end. A daemon keeps its address when
+  // its person goes.
+  async function writeUsers(next: Record<string, HubFixtureUser>): Promise<void> {
+    const moved = hubFixtureAddresses(addresses, next);
+
+    api.setPeople(next);
+
+    if (moved === addresses) {
+      await sleep(5500);
+      return;
+    }
+
+    addresses = moved;
+    await restartHub(restarted);
   }
 
   return {
@@ -406,6 +396,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     users,
     serverIds: booted.serverIds,
     provisioner: provisioner.calls,
+    api,
     logs,
     mint,
     revoke,

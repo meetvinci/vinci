@@ -42,17 +42,13 @@ export interface UserListed {
   state: ProvisionerState;
 }
 
-export interface UserNative {
-  id: string;
-  daemonUrl: string;
-  socketPath: string;
-}
+export type UserAddresses = Partial<Record<string, Omit<UserDaemon, 'id'>>>;
 
 export interface UserServiceParams {
   provisioner: ProvisionerService;
   daemons: DaemonService;
   accounts: AccountsService;
-  native: UserNative | null;
+  addresses: UserAddresses | null;
 }
 
 export interface UserServiceDeps extends UserServiceParams {

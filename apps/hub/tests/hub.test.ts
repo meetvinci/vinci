@@ -400,24 +400,7 @@ describe('owner socket', () => {
   });
 });
 
-describe('users file', () => {
-  it.for([
-    ['a duplicate daemonUrl', (fixture: HubFixture) => ({ ...fixture.users, 'carol@team.example': { ...fixture.users[emails.bob], id: 'carol', socketPath: join(fixture.root, 'carol.sock') } })],
-    ['a duplicate socketPath', (fixture: HubFixture) => ({ ...fixture.users, 'carol@team.example': { ...fixture.users[emails.bob], id: 'carol', daemonUrl: `http://localhost:${HUB_FIXTURE.ports.bob}` } })],
-    ['no file at all', () => null],
-  ] as const)('refuses everyone with %s and recovers once fixed', async ([, users], { fixture, tokens }) => {
-    await fixture.writeUsers(users(fixture));
-
-    const refused = await hubTestGet('/health', { 'cookie': hubFixtureCookie(tokens.alice) });
-
-    await fixture.writeUsers(fixture.users);
-
-    const restored = await hubTestGet('/health', { 'cookie': hubFixtureCookie(tokens.alice) });
-
-    expect(refused.status).toBe(403);
-    expect(restored.status).toBe(200);
-  });
-
+describe('people', () => {
   it('closes an open WebSocket once its user is removed', async ({ fixture, tokens }) => {
     const socket = hubTestSocket('/rpc', { headers: { 'cookie': hubFixtureCookie(tokens.alice), 'origin': publicOrigin } });
 

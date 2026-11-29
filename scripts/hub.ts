@@ -13,7 +13,7 @@ import type { Server, ServerWebSocket, Subprocess } from 'bun';
 // --built, the built web app) behind a dev door, which stands in for an install's edge (Caddy): /auth/* goes to the
 // API's login pages, everything else to the hub, which checks each login with the API as in an install. Two accounts
 // with fixed emails: the dev person, who has the daemon `dev` and is an admin, and an admin who is not a person (no
-// daemon, no users.json entry). The run's printed links log a browser in as either through the API's own login form.
+// daemon). The run's printed links log a browser in as either through the API's own login form.
 // Development only: the hub image bundles apps/hub alone. The identity comes only from the login cookie, never from
 // where a request comes from: every container on the Mac (a bot in the dev sandbox too) reaches this Mac's loopback
 // ports through host.docker.internal and arrives as 127.0.0.1.
@@ -136,8 +136,7 @@ async function devAccounts(stack: ApiStack, file: string): Promise<Record<string
 
   await writeFile(file, JSON.stringify(passwords), { mode: 0o600 });
   await stack.artisan(['vinci:daemon', DEV.user, DEV.email, '--admin']);
-  // No command makes an admin without a daemon: the admin panel does that through the hub.
-  await stack.sql(`UPDATE users SET is_admin = true WHERE email = '${DEV.adminEmail}'`);
+  await stack.artisan(['vinci:admin', DEV.adminEmail]);
 
   return passwords;
 }
@@ -235,11 +234,6 @@ async function dev() {
   const hubData = path.join(data, 'hub');
   const secret = crypto.randomUUID();
   const sandboxDir = values.sandbox ? path.join(data, 'sandbox') : undefined;
-
-  await writeFile(path.join(hubData, 'users.json'), JSON.stringify({
-    users: { [DEV.email]: { id: DEV.user, name: DEV.name, daemonUrl: `http://127.0.0.1:${ports.daemon}`, socketPath: path.join(data, 'data/ipc/rpc.sock') } },
-  }));
-  await writeFile(path.join(hubData, 'admins.json'), JSON.stringify({ admins: [DEV.email, DEV.adminEmail] }));
 
   const stack = await apiStart({ port: ports.api, data: path.join(data, 'api') }).catch((error: unknown) => fail(`The API did not start: ${error instanceof Error ? error.message : String(error)}`));
   const passwordsFile = path.join(data, 'api/dev-passwords.json');
@@ -391,7 +385,8 @@ async function dev() {
         HUB_DATA_DIR: hubData,
         HUB_WEB_URL: `http://127.0.0.1:${ports.web}`,
         HUB_PUBLIC_URL: publicUrl,
-        HUB_ADMIN_EMAILS: `${DEV.email},${DEV.adminEmail}`,
+        // The API lists the dev person and the template; only the dev person has a daemon here.
+        HUB_DAEMONS: JSON.stringify({ [DEV.user]: { daemonUrl: `http://127.0.0.1:${ports.daemon}`, socketPath: path.join(data, 'data/ipc/rpc.sock') } }),
         HUB_ACCOUNTS_URL: stack.url,
         HUB_ACCOUNTS_TOKEN: stack.internalToken,
         VINCI_VERSION: `${version} (dev)`,

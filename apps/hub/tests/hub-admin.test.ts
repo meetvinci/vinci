@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { hubAdminTestKit } from './support/hub-admin.fixture';
 import { HUB_ADMIN_FIXTURE, hubFixtureCookie } from './support/hub.fixture';
 
-const { byHand, emails, admin, provisionerToken } = HUB_ADMIN_FIXTURE;
+const { byHand, emails, admin, accountsToken } = HUB_ADMIN_FIXTURE;
 const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_ADMIN_FIXTURE);
 
 const webEcho = z.object({ path: z.string(), headers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) });
@@ -55,7 +55,7 @@ describe('admin access', () => {
     expect((await hubAdminTestRead(tokens.alice, '/admin/api/me')).json).toMatchObject({ email: emails.alice, hasWorkspace: true });
   });
 
-  it('tells a person their name from users.json, which the sidebar shows', async ({ tokens }) => {
+  it('tells a person their name from the API, which the sidebar shows', async ({ tokens }) => {
     expect((await hubAdminTestRead(tokens.alice, '/hub/whoami')).json).toMatchObject({ email: emails.alice, name: 'Alice Example' });
   });
 
@@ -98,51 +98,28 @@ describe('admin access', () => {
 });
 
 describe('admin list', () => {
-  it('sends its admin list to the provisioner at start, so users.yaml and the hub agree', async ({ fixture }) => {
-    const first = fixture.provisioner.find((call) => call.url === '/admins');
-
-    expect(first).toMatchObject({ method: 'PUT', body: JSON.stringify({ emails: [admin, emails.alice] }) });
-  });
-
-  it('adds and removes admins, syncs users.yaml through the provisioner and keeps the last admin', async ({ fixture, tokens }) => {
+  it('adds and removes admins in the API and keeps the last admin', async ({ fixture, tokens }) => {
     const added = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: 'Carol@Team.Example' } });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/admins');
-    const sync = fixture.provisioner.filter((call) => call.url === '/admins').at(-1);
+    const put = fixture.api.calls.filter((call) => call.method === 'PUT' && call.url.startsWith('/internal/admins/')).at(-1);
     const invalid = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: 'not-an-email' } });
     const remove = (email: string) => hubAdminTestWrite(tokens.root, `/admin/api/admins/${encodeURIComponent(email)}`, { method: 'DELETE' });
     const removals = [await remove('carol@team.example'), await remove(emails.alice), await remove(admin)];
-    const stored = JSON.parse(await readFile(join(fixture.hubData, 'admins.json'), 'utf8'));
+    const stored = [...fixture.api.admins];
     const restored = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: emails.alice } });
 
     expect(added.json).toEqual({ email: 'carol@team.example' });
-    expect(listed.json).toEqual({ admins: [{ email: admin }, { email: emails.alice }, { email: 'carol@team.example' }] });
-    expect(sync?.headers.authorization).toBe(`Bearer ${provisionerToken}`);
-    expect(JSON.parse(sync?.body ?? '')).toEqual({ emails: [admin, emails.alice, 'carol@team.example'] });
+    expect(listed.json).toEqual({ admins: [{ email: emails.alice }, { email: 'carol@team.example' }, { email: admin }] });
+    expect(put).toMatchObject({ url: '/internal/admins/carol%40team.example', headers: { authorization: `Bearer ${accountsToken}` } });
     expect(invalid.status).toBe(422);
     expect(removals.map(({ status }) => status)).toEqual([200, 200, 409]);
-    expect(stored).toEqual({ admins: [admin] });
+    expect(stored).toEqual([admin]);
     expect(restored.status).toBe(200);
-  });
-
-  it('fails closed on a malformed admins.json and recovers once fixed', async ({ fixture, tokens }) => {
-    const path = join(fixture.hubData, 'admins.json');
-    const good = await readFile(path, 'utf8');
-
-    await writeFile(path, '{"admins": "everyone"}');
-    await sleep(1500);
-
-    const refused = await hubAdminTestGet('/admin/api/me', tokens.root);
-
-    await writeFile(path, good);
-    await sleep(1500);
-
-    expect(refused.status).toBe(403);
-    expect((await hubAdminTestGet('/admin/api/me', tokens.root)).status).toBe(200);
   });
 });
 
 describe('admin users', () => {
-  it('lists, creates, updates and removes users through the provisioner', async ({ fixture, tokens }) => {
+  it('lists, creates, updates and removes users in the API and applies each through the provisioner', async ({ fixture, tokens }) => {
     const create = (name: string, email: string) => hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name, email } });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/users');
     const carol = await create('Carol Doe', 'carol@team.example');
@@ -150,7 +127,8 @@ describe('admin users', () => {
     const duplicate = await create('Carol', 'carol@team.example');
     const advanced = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'PATCH', body: { advanced: true } });
     const updated = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'PATCH', body: { enabled: false } });
-    const put = fixture.provisioner.filter((call) => call.method === 'PUT' && call.url === '/users/carol-doe').at(-1);
+    const patch = fixture.api.calls.filter((call) => call.method === 'PATCH' && call.url === '/internal/daemons/carol-doe').at(-1);
+    const applied = fixture.provisioner.filter((call) => call.method === 'POST' && call.url === '/apply').map((call) => call.body);
     const audit = await hubAdminTestRead(tokens.root, '/admin/api/audit?user=carol-doe');
     const removed = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'DELETE' });
 
@@ -160,7 +138,7 @@ describe('admin users', () => {
       users: [
         {
           id: 'alice',
-          name: 'alice',
+          name: 'Alice Example',
           email: emails.alice,
           enabled: true,
           advanced: false,
@@ -183,6 +161,7 @@ describe('admin users', () => {
       enabled: true,
       advanced: false,
       state: 'running',
+      password: 'hub-test-new-password',
       bots: [],
     });
     expect(second.json).toMatchObject({ id: 'alice-2' });
@@ -193,12 +172,8 @@ describe('admin users', () => {
       enabled: false,
       advanced: true,
     });
-    expect(JSON.parse(put?.body ?? '')).toEqual({
-      name: 'Carol Doe',
-      email: 'carol@team.example',
-      enabled: false,
-      advanced: true,
-    });
+    expect(JSON.parse(patch?.body ?? '')).toEqual({ enabled: false });
+    expect(applied).toEqual(expect.arrayContaining([JSON.stringify({ id: 'carol-doe' }), JSON.stringify({ id: 'alice-2' })]));
     expect(audit.json).toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({
       action: 'users/advanced',
       detail: 'on',
@@ -206,10 +181,11 @@ describe('admin users', () => {
       status: 200,
     })]) });
     expect(removed.json).toEqual({ removed: true });
-    expect(fixture.provisioner.some((call) => call.method === 'DELETE' && call.url === '/users/carol-doe')).toBe(true);
+    expect(fixture.api.calls.some((call) => call.method === 'DELETE' && call.url === '/internal/daemons/carol-doe')).toBe(true);
+    expect(fixture.api.daemons().find((row) => row.slug === 'carol-doe')).toMatchObject({ removed: true, email: null });
   });
 
-  it('answers 501 to user changes without a provisioner and lists users.json instead', async ({ tokens }) => {
+  it('answers 501 to user changes without a provisioner and lists the people without their state', async ({ tokens }) => {
     const created = await hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name: 'Carol', email: 'carol@team.example' }, base: byHand });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/users', byHand);
 

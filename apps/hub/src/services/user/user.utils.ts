@@ -20,9 +20,11 @@ export function userNewId(name: string, email: string, taken: Set<string>): stri
   return candidates.find((candidate) => !taken.has(candidate)) ?? base;
 }
 
-export function userAddress({ native }: UserTypes.UserServiceDeps, id: string): UserTypes.UserDaemon | null {
-  if (native) {
-    return native.id === id ? { ...native } : null;
+export function userAddress({ addresses }: UserTypes.UserServiceDeps, id: string): UserTypes.UserDaemon | null {
+  if (addresses) {
+    const address = addresses[id];
+
+    return address ? { id, ...address } : null;
   }
 
   return { id, daemonUrl: USER.daemonUrl(id), socketPath: USER.socketPath(id) };

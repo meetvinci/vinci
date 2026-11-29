@@ -226,11 +226,6 @@ describe('global settings and the template workspace', () => {
     const read = await relay(tokens.root, 'bob', 'conversation/settings');
 
     await writeFile(path, good);
-    await fixture.writeUsers({ ...fixture.users, 'carol@team.example': { id: 'template', daemonUrl: 'http://localhost:1', socketPath: join(fixture.root, 'carol.sock') } });
-
-    const reserved = await hubAdminTestGet('/health', tokens.bob);
-
-    await fixture.writeUsers(fixture.users);
     await hubAdminTestWrite(tokens.root, `/admin/api/users/${z.object({ id: z.string() }).parse(created.json).id}`, { method: 'DELETE' });
 
     expect(created.json).toMatchObject({ id: 'template-2' });
@@ -239,7 +234,6 @@ describe('global settings and the template workspace', () => {
       { status: 503, json: { error: 'global_state_unreadable' } },
     ]);
     expect(read.status).toBe(200);
-    expect(reserved.status).toBe(403);
   });
 
   it("keeps a person's own secrets through a sync and Back to global, and lets them remove only their own", async ({ fixture, tokens }) => {
