@@ -48,6 +48,7 @@ export interface CallLive {
   heardUntilMs: number;
   locale: string | undefined;
   approvals: Map<string, CallApproval>;
+  requests: CallRequest[];
   listeners: Set<(event: CallEvent) => void>;
   unwatched: ReturnType<typeof setTimeout> | undefined;
   onUnwatched: () => void;
@@ -61,6 +62,22 @@ export interface CallApproval {
   sentence: string;
   isSpoken: boolean;
   isApproved: boolean | null;
+}
+
+export interface CallRequest {
+  text: string;
+  reply: string | null;
+  isDone: boolean;
+  tools: CallToolUse[];
+  approvals: string[];
+}
+
+export interface CallToolUse {
+  key: string;
+  botId: string;
+  name: string;
+  consultedId: string | null;
+  output: string | null;
 }
 
 export interface CallApprovalOutcomeParams {
@@ -109,6 +126,14 @@ export interface CallSummaryPromptParams {
   transcript: string;
   minutes: number;
   language: string | null;
+  requests: string[];
+  approvals: string[];
+}
+
+export interface CallSummaryRequestParams {
+  request: CallRequest;
+  index: number;
+  names: Map<string, string>;
   approvals: string[];
 }
 

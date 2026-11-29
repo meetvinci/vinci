@@ -1,6 +1,6 @@
 import { ENTRY } from '@repo/contracts/universal';
 import { match, P } from 'ts-pattern';
-import { callPromptsSummary, callPromptsSummaryNote, callPromptsSummarySystem } from './call.prompts';
+import { callPromptsSummary, callPromptsSummaryNote, callPromptsSummaryRequest, callPromptsSummarySystem } from './call.prompts';
 import { callApprovalKey, callApprovalOutcome, callLanguage, callTranscript } from './call.utils';
 import type { CallServiceDeps, CallSummarizeParams } from '../../types/call.types';
 import type { ModelSelection } from '@repo/contracts/universal';
@@ -18,17 +18,32 @@ export async function callActionSummarize({ bots, conversation, providers, runti
   const waiting = new Set((await Promise.all([...askers].map((botId) => conversation.queries.approvals({ botId })
     .then((approvals) => approvals.map(({ id }) => callApprovalKey(botId, id)), () => [])))).flat());
 
-  const outcomes = [...call.approvals].map(([key, { botId, botName, sentence, isApproved }]) => {
+  const outcomes = new Map([...call.approvals].map(([key, { botId, botName, sentence, isApproved }]) => {
     const asker = botId === call.botId ? '' : `${botName}, which ${call.botName} asked for help: `;
 
-    return `${asker}${sentence}: ${callApprovalOutcome({ isApproved, isWaiting: waiting.has(key) })}`;
-  });
+    return [key, `${asker}${sentence}: ${callApprovalOutcome({ isApproved, isWaiting: waiting.has(key) })}`];
+  }));
+
+  const helpers = new Set(call.requests.flatMap(({ tools }) => tools.flatMap(({ botId, consultedId }) => [botId, consultedId ?? botId])));
+  helpers.delete(call.botId);
+
+  const names = new Map([[call.botId, call.botName], ...(await Promise.all([...helpers].map((botId) => bots.queries.get({ botId })
+    .then(({ name }) => [[botId, name] as const], () => []))))
+    .flat()]);
+
+  const attributed = new Set(call.requests.flatMap(({ approvals }) => approvals));
 
   const prompt = callPromptsSummary({
     transcript: callTranscript(call.lines, call.botName),
     minutes,
     language: callLanguage(call.locale),
-    approvals: outcomes,
+    requests: call.requests.map((request, index) => callPromptsSummaryRequest({
+      request,
+      index,
+      names,
+      approvals: request.approvals.flatMap((key) => outcomes.get(key) ?? []),
+    })),
+    approvals: [...outcomes].flatMap(([key, line]) => (attributed.has(key) ? [] : [line])),
   });
 
   const callSummaryGenerate = (model: ModelSelection) => providers.actions.generate({

@@ -3,7 +3,7 @@ import { log } from '@repo/logger/server';
 import { match } from 'ts-pattern';
 import { callConsultDetails } from '../../types/call.types';
 import { CALL_SERVICE } from './call.constants';
-import { callApprovalKey, callApprovalSentence, callConversationKey, callEmit, callNoticeSpeak } from './call.utils';
+import { callApprovalKey, callApprovalSentence, callCap, callConversationKey, callEmit, callNoticeSpeak } from './call.utils';
 import type * as CallTypes from '../../types/call.types';
 import type { ConversationSubscription } from '../../types/conversation.types';
 import type { ConversationState, NotificationState } from '@repo/contracts/universal';
@@ -48,6 +48,38 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
       .exhaustive();
   };
 
+  const callObserveWork = (botId: string, { live }: ConversationState) => {
+    const work = call.requests.find(({ isDone }) => !isDone);
+
+    if (!work) {
+      return;
+    }
+
+    for (const slot of live.tools ?? []) {
+      const key = `${botId}:${slot.callId}`;
+      const output = callCap(slot.output ?? '', CALL_SERVICE.toolOutputMaxChars) || null;
+      const consultedId = slot.name === CALL_SERVICE.consultTool ? callConsultDetails.safeParse(slot.details).data?.recipientId ?? null : null;
+      const used = call.requests.flatMap(({ tools }) => tools).find((tool) => tool.key === key);
+
+      match(used)
+        .with(undefined, () => {
+          if (work.tools.length < CALL_SERVICE.requestMaxTools) {
+            work.tools.push({
+              key,
+              botId,
+              name: slot.name,
+              consultedId,
+              output,
+            });
+          }
+        })
+        .otherwise((tool) => {
+          tool.consultedId = consultedId ?? tool.consultedId;
+          tool.output = output ?? tool.output;
+        });
+    }
+  };
+
   const callObserveIsFresh = (botId: string, conversationId: number, approvalId: number) => (
     (botId === call.botId || consulted.has(callConversationKey(botId, conversationId))) && !call.approvals.has(callApprovalKey(botId, approvalId))
   );
@@ -71,6 +103,7 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
       for (const approval of approvals.filter(({ id, conversationId }) => callObserveIsFresh(botId, conversationId, id))) {
         const key = callApprovalKey(botId, approval.id);
 
+        call.requests.find(({ isDone }) => !isDone)?.approvals.push(key);
         call.approvals.set(key, {
           botId,
           botName,
@@ -131,7 +164,10 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
         askerKey,
         stop: callObserveFollow(
           deps.runtime.watch({ botId: recipientId, conversationId: recipientConversationId }, context),
-          (state) => callObserveConsults(key, state),
+          (state) => {
+            callObserveWork(recipientId, state);
+            callObserveConsults(key, state);
+          },
         ),
       });
     }
@@ -144,6 +180,7 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
   const stops = [
     callObserveFollow(deps.runtime.watch({ botId: call.botId }, context), (state) => {
       callObserveTools(state);
+      callObserveWork(call.botId, state);
       callObserveConsults('', state);
     }),
     callObserveFollow(deps.runtime.watchNotifications(context), (state) => {
