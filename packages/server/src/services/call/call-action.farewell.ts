@@ -1,4 +1,5 @@
 import { log } from '@repo/logger/server';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { callActionEnd } from './call-action.end';
 import { CALL_SERVICE } from './call.constants';
 import { callPromptsFarewellQuestion } from './call.prompts';
@@ -41,12 +42,10 @@ export async function callActionFarewell(deps: CallRuntimeDeps, call: CallLive) 
   }
 
   const spokenEnd = call.clockAt + call.spokenUntilMs + CALL_SERVICE.farewellTailMs;
+  const waitMs = Math.min(Math.max(0, spokenEnd - Date.now()), CALL_SERVICE.farewellMaxWaitMs);
+  const isEnded = await sleep(waitMs, false, { signal: call.aborts.signal }).catch(() => true);
 
-  await new Promise((resolve) => {
-    setTimeout(resolve, Math.min(Math.max(0, spokenEnd - Date.now()), CALL_SERVICE.farewellMaxWaitMs));
-  });
-
-  if (callFarewellKey() !== key) {
+  if (isEnded || callFarewellKey() !== key || said === call.farewell.delegated) {
     return;
   }
 

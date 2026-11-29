@@ -39,6 +39,11 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
 
   function callFarewellAfterQuiet(call: CallLive) {
     clearTimeout(call.farewell.timer);
+
+    if (call.aborts.signal.aborted) {
+      return;
+    }
+
     call.farewell.timer = setTimeout(() => void callActionFarewell(deps, call).catch((error: unknown) => log.warn({
       tag: 'call',
       message: 'Call goodbye could not be checked',
@@ -51,12 +56,12 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
     match(event)
       .with({ type: 'session.input_transcript.delta' }, ({ delta, start_ms: startMs, end_ms: endMs }) => {
         clearTimeout(call.farewell.timer);
-        call.clockAt = Math.min(call.clockAt, Date.now() - endMs);
+        call.clockAt = endMs === undefined ? call.clockAt : Math.min(call.clockAt, Date.now() - endMs);
         call.heard.push({ startMs, text: delta });
         callCaption(call, 'person', delta);
       })
       .with({ type: 'session.output_transcript.delta' }, ({ delta, end_ms: endMs }) => {
-        call.spokenUntilMs = Math.max(call.spokenUntilMs, endMs);
+        call.spokenUntilMs = Math.max(call.spokenUntilMs, endMs ?? Number.POSITIVE_INFINITY);
         callCaption(call, 'bot', delta);
         callFarewellAfterQuiet(call);
       })

@@ -201,12 +201,12 @@ const callProviderEvent = z.discriminatedUnion('type', [
     type: z.literal('session.input_transcript.delta'),
     delta: z.string(),
     start_ms: z.number(),
-    end_ms: z.number(),
+    end_ms: z.number().optional(),
   }),
   z.object({
     type: z.literal('session.output_transcript.delta'),
     delta: z.string(),
-    end_ms: z.number(),
+    end_ms: z.number().optional(),
   }),
   z.object({
     type: z.literal('session.delegation.created'),
