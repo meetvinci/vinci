@@ -29,9 +29,23 @@ export function collaborationDeliveryTask({ directory }: Pick<CollaborationTypes
           }))
           .otherwise(() => ({ status: 'unanswered' as const, reason: 'Recipient bot is unavailable.' }));
 
-        await match({ store, mainConversationId: main?.conversationId, isMain })
-          .with({ store: P.nonNullable, mainConversationId: P.nonNullable, isMain: false }, ({ store: harness, mainConversationId }) => (
-            collaborationActionExchange({ harness }, { taskId: task.id, input, result, mainConversationId, context })
+        await match({
+          store,
+          mainConversationId: main?.conversationId,
+          isMain,
+        })
+          .with({
+            store: P.nonNullable,
+            mainConversationId: P.nonNullable,
+            isMain: false,
+          }, ({ store: harness, mainConversationId }) => (
+            collaborationActionExchange({ harness }, {
+              taskId: task.id,
+              input,
+              result,
+              mainConversationId,
+              context,
+            })
           ))
           .otherwise(() => undefined);
 
