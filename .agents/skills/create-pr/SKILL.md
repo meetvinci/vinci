@@ -65,13 +65,11 @@ Base a standalone PR or the first PR in a stack on the target. Base each success
 
 Write PR titles independently from commit titles. For a chain of two or more PRs, use `[n/N]` plus a short topic, such as `[5/9] Durable indexing`. Standalone PRs use the short topic alone.
 
-Use the [PR template](../../../.github/pull_request_template.md) for the body. Keep headings literal: `Goal`, `Example`, and, when relevant, `Tools` or `API`. Keep routine verification and review checklists in the handoff. If a limitation changes the example's outcome, put it beside the example.
+Follow the [PR template](../../../.github/pull_request_template.md). In `Goal`, name the outcome in one sentence. In `Example`, take the perspective of whoever experiences the change: a user, operator, contributor, or caller. Show their prompt or action and the observable result. A bug fix can show the same input before and after. An internal refactor can show a caller diff and the behavior it preserves. A measured performance change can show the workload and its timings.
 
-Write the example from the user's side. For a bot, quote the prompt. For a UI or CLI, show the action. Follow it immediately with the visible or persisted result. Start creation workflows with an empty workspace and account for the schema and records created along the way. For an edit or migration, show the smallest relevant starting state and its before/after. Use a screenshot, table, diagram or focused diff that makes the outcome easy to inspect.
+Use `Details` when the example leaves a practical question open. Choose the content to answer that question. A deployment change might need an upgrade command. A setting might need its default and override. Omit the section when the example stands alone. Keep routine checks in the handoff.
 
-For storage changes, check the migrations and write path. Use actual table and field names, distinguish shared rows from type-specific rows, show the relationship direction, and label illustrative IDs. For example, a prompt to add a contact and their employer can create model definitions, two typed records and a link. Show where those values land.
-
-For a new API or MCP server, cover every exposed endpoint or tool. For an update, cover the affected operations. Group by domain. Give each a one-line purpose and valid example input. For HTTP, include method, path and the relevant response. For MCP, show the tool name and its JSON arguments. Use a table for short calls and a code block for nested batches. Keep the user example above this reference.
+For a creation workflow, start the example from an empty workspace. If storage matters, trace the write path and show the actual tables, fields, and relationships it creates. Label illustrative values. For an interface change, use Details to document each new or affected operation with its purpose and a valid call. For HTTP, show method, path and relevant response. For a tool, show its name and arguments. Use plain subheadings when a reference needs grouping.
 
 For a changelog entry, link to the Markdown on the PR branch and embed a screenshot of the **rendered docs page** in the description. Reviewers must be able to see it before merge. The preview can serve as the PR visual. Refresh it when the example, diagram or entry changes. If capture or upload fails, show a verified diagram, table or excerpt inline, retain the branch link, and disclose the preview gap.
 
@@ -83,7 +81,7 @@ For multi-PR chains, once URLs exist, put position, ordered links, dependencies,
 
 Read back every URL, base, head, body, and diff. Verify target/predecessor bases, remote heads against local branches, and that incremental diffs account for each batch exactly once. Resume partial publication from the missing step, retaining existing PRs.
 
-Read the rendered body as a first-time user. Can you tell what to ask or do, and see the result? For data examples, trace the rows and links to their physical tables. For an API or tool catalog, compare the documented names against the routes or tool registry and check each example against its input contract. Confirm that the preview shows what its caption promises.
+Read the rendered body from the intended reader's perspective. Does the example demonstrate the goal? Can you trace its claims to the changed code, documentation or measurements? Check that Details answers a question the example leaves open. For an operation catalog, check coverage and inputs against the implementation. Confirm that each visual shows what its caption promises.
 
 **Done:** each PR has the correct base and a useful rendered visual. A stack also has review-order links.
 

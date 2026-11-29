@@ -1,11 +1,12 @@
 ## Goal
 
-<!-- State the goal in one plain sentence. If people or apps connect in different ways, give each a short bullet. -->
+<!-- State the goal in one plain sentence. -->
 
 ## Example
 
-<!-- Start with the user's prompt or action. Show what they see or what gets stored.
-For a new data workflow, start with an empty workspace and show the models and records it creates.
-Use the clearest visual: a screenshot, actual table rows, a before/after pair, or a focused diff. -->
+<!-- Show one concrete case: the starting point, the action or change, and the result.
+Use a prompt, screenshot, before/after, or focused diff when it helps. -->
 
-<!-- For an API or tool change, add “API” or “Tools” below. Give each operation in scope a purpose and a simple example. -->
+## Details
+
+<!-- Optional. Keep only information the reader needs beyond the example. Remove this section if the example is enough. -->
