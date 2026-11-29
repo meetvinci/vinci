@@ -6,7 +6,7 @@ export const CALL_SERVICE = {
   sessionsUrl: 'https://api.openai.com/v1/live/sessions',
   attachUrl: 'wss://api.openai.com/v1/live/sessions',
   model: 'gpt-live-1.1',
-  voice: 'marin',
+  voice: 'bossa',
   acknowledgementDelayMs: 800,
   createTimeoutMs: 20_000,
   closeTimeoutMs: 3000,
