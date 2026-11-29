@@ -57,5 +57,5 @@ export const COLLABORATION = {
   message: ENTRY.peerMessage,
   reply: ENTRY.peerReply,
   note: ENTRY.ownerNote,
-  turnInputs: new Set<string>(['pi.user', ENTRY.routineRun, REPLY.entryKind, ATTACHMENT.entryKind, ENTRY.peerMessage, ENTRY.peerReply, ENTRY.ownerNote]),
+  turnInputs: new Set<string>(['pi.user', ENTRY.routineRun, REPLY.entryKind, ATTACHMENT.entryKind, ENTRY.peerMessage, ENTRY.peerReply, ENTRY.ownerNote, ENTRY.callRequest]),
 } as const;

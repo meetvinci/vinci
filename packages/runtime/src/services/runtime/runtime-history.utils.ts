@@ -26,7 +26,9 @@ export function runtimeHistoryPage(page: PiDurableTypes.Page<PiDurableTypes.Entr
 
 function runtimeHistoryMessage(entry: PiDurableTypes.EntryRecord): ConversationHistoryMessage | undefined {
   return match(entry)
-    .with({ kind: P.union(UserEntry.kind, AssistantEntry.kind, ENTRY.routineRun, COLLABORATION.message, COLLABORATION.reply) }, (value) => (
+    .with({
+      kind: P.union(UserEntry.kind, AssistantEntry.kind, ENTRY.routineRun, ENTRY.callRequest, ENTRY.callNote, COLLABORATION.message, COLLABORATION.reply),
+    }, (value) => (
       match(value.model?.[0])
         .with({ role: P.union('user', 'assistant') }, (message) => {
           const text = match(message.content)

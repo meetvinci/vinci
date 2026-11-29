@@ -12,6 +12,7 @@ import { makeTodoExtensionService } from '../todo/todo-extension.service';
 import { runtimeActionAddAttachment } from './runtime-action.add-attachment';
 import { runtimeActionAnswerQuestion } from './runtime-action.answer-question';
 import { runtimeActionApprove } from './runtime-action.approve';
+import { runtimeActionAsk } from './runtime-action.ask';
 import { runtimeActionCarryOver } from './runtime-action.carry-over';
 import { runtimeActionConfigureBot } from './runtime-action.configure-bot';
 import { runtimeActionCreateArtifact } from './runtime-action.create-artifact';
@@ -35,6 +36,7 @@ import { runtimeActionUpdateArtifact } from './runtime-action.update-artifact';
 import { runtimeActionUpdateRoutine } from './runtime-action.update-routine';
 import { runtimeActionUpdateSubmission } from './runtime-action.update-submission';
 import { runtimeActionUpdateTodo } from './runtime-action.update-todo';
+import { runtimeActionWrite } from './runtime-action.write';
 import { runtimeBotCall, runtimeBotOpen } from './runtime-bot.utils';
 import { runtimeChatToolsExtension } from './runtime-chat-tools.extension';
 import { runtimeClockExtension } from './runtime-clock.extension';
@@ -199,6 +201,8 @@ export function makeRuntimeService({
         await directory.close(botId, () => storage.reset({ botId }));
       },
       submit: runtimeBotCall<RuntimeTypes.RuntimeSubmitParams, Awaited<ReturnType<typeof runtimeActionSubmit>>>(directory, runtimeActionSubmit),
+      ask: runtimeBotCall(directory, runtimeActionAsk),
+      write: runtimeBotCall(directory, runtimeActionWrite),
       updateSubmission: runtimeBotCall(directory, runtimeActionUpdateSubmission),
       addAttachment: runtimeBotCall(directory, runtimeActionAddAttachment),
       removeAttachment: runtimeBotCall(directory, runtimeActionRemoveAttachment),

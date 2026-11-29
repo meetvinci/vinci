@@ -11,5 +11,7 @@ export const PROVIDER = {
   classifyChatTimeoutMs: 15_000,
   classifyChatMaxTokens: 2000,
   classifyChatThinking: 'low',
+  generateMaxTokens: 4000,
+  generateTimeoutMs: 120_000,
   classifyReply: /\{[^{}]*\}(?![\s\S]*\{)/u,
 } as const;

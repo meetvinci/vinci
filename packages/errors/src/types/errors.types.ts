@@ -67,6 +67,15 @@ export const errorSchemas = {
     data: z.object({ reason: z.enum(['unavailable', 'rejected', 'tooLong', 'failed']) }),
     reportable: false,
   },
+  CALL_NOT_AVAILABLE: { message: 'Calls are not available', status: 409, reportable: false },
+  CALL_BUSY: { message: 'Already in a call', status: 409, reportable: false },
+  CALL_LIMIT_REACHED: { message: 'No call minutes left today', status: 403, reportable: false },
+  CALL_FAILED: {
+    message: "Couldn't start the call",
+    status: 502,
+    data: z.object({ reason: z.enum(['rejected', 'failed']) }),
+    reportable: false,
+  },
 
   NOT_FOUND: { message: 'Resource not found', status: 404, data: z.object({ resource: z.string().optional(), resourceId: z.union([z.string(), z.number()]).optional() }), reportable: false },
   VALIDATION_ERROR: {
