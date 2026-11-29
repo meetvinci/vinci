@@ -69,16 +69,14 @@ function AdminConversationArtifactPane({ artifact, onOpenChange }: AdminConversa
         <PaneBody size="wide">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <DropdownMenu.DropdownMenu>
-              <DropdownMenu.DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
-                  <IconHistory />
-                  {m.artifacts_versions({ version })}
-                  <IconChevronDown />
-                </Button>
+              <DropdownMenu.DropdownMenuTrigger render={<Button size="sm" variant="outline" />}>
+                <IconHistory />
+                {m.artifacts_versions({ version })}
+                <IconChevronDown />
               </DropdownMenu.DropdownMenuTrigger>
               <DropdownMenu.DropdownMenuContent align="start">
                 {versions.map((item) => (
-                  <DropdownMenu.DropdownMenuItem key={item.version} onSelect={() => setVersion(item.version)}>
+                  <DropdownMenu.DropdownMenuItem key={item.version} onClick={() => setVersion(item.version)}>
                     {item.version === version ? <IconCheck className="size-4" /> : <IconHistory className="size-4" />}
                     <span className="flex-1">{m.artifacts_version_item({ version: item.version, date: dates.format(new Date(item.createdAt)) })}</span>
                     {item.version === artifact.version ? <span className="text-xs text-muted-foreground">{m.admin_conversations_artifact_this_message()}</span> : null}

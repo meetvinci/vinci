@@ -125,14 +125,12 @@ function BotDialogCreate() {
         activeKey=""
         footer={(
           <Button
-            asChild
+            render={<Link {...scope.bots.list} />}
             size="sm"
             variant="ghost"
           >
-            <Link {...scope.bots.list}>
-              <IconChevronLeft />
-              {m.bots_back()}
-            </Link>
+            <IconChevronLeft />
+            {m.bots_back()}
           </Button>
         )}
         header={(

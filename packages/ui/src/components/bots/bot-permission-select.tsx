@@ -15,6 +15,7 @@ export function BotPermissionSelect({ value, disabled, onChange }: BotPermission
     <div className="flex flex-col gap-1">
       <Select
         disabled={disabled}
+        items={botFields.shape.permission.options.map((option) => ({ value: option, label: BOT_PERMISSION_LABELS[option]() }))}
         value={value}
         onValueChange={(next) => onChange(botFields.shape.permission.parse(next))}
       >

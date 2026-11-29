@@ -1,8 +1,7 @@
+import { useRender } from '@base-ui/react/use-render';
 import { cva } from 'cva';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import { cn } from '../lib/cn';
 import type { VariantProps } from 'cva';
-import type { ComponentProps } from 'react';
 
 export const buttonGlossyEffects = [
   'before:pointer-events-none before:absolute before:inset-0 before:z-10 before:rounded-[inherit]',
@@ -107,24 +106,25 @@ function Button({
   variant,
   size,
   className,
-  asChild = false,
+  render,
   type = 'button',
   ref,
   ...props
-}: ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'button';
-  return (
-    <Comp
-      className={cn(buttonVariants({
+}: useRender.ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: {
+      className: cn(buttonVariants({
         variant,
         size,
-      }), className)}
-      data-slot="button"
-      ref={ref}
-      type={type}
-      {...props}
-    />
-  );
+      }), className),
+      'data-slot': 'button',
+      type,
+      ...props,
+    },
+  });
 }
 
 export { Button, buttonVariants };

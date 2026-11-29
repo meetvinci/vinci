@@ -152,15 +152,17 @@ function AdminConversationsChat({ userId, entry, isCurrent }: AdminConversations
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full justify-between">
-          <ItemLink asChild>
-            <Link
-              aria-current={isCurrent ? 'page' : undefined}
-              params={{ userId, botId: chat.botId }}
-              search={{}}
-              to="/admin/users/$userId/conversations/$botId"
-            >
-              {entry.title}
-            </Link>
+          <ItemLink
+            render={(
+              <Link
+                aria-current={isCurrent ? 'page' : undefined}
+                params={{ userId, botId: chat.botId }}
+                search={{}}
+                to="/admin/users/$userId/conversations/$botId"
+              />
+            )}
+          >
+            {entry.title}
           </ItemLink>
           {chat.lastMessage ? <AdminConversationsTime at={chat.lastMessage.createdAt} /> : null}
         </ItemTitle>
@@ -184,14 +186,16 @@ function AdminConversationsHit({ userId, botId, name, person, hit, query }: Admi
     <Item size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full justify-between">
-          <ItemLink asChild>
-            <Link
-              params={{ userId, botId }}
-              search={{ message: hit.entryId }}
-              to="/admin/users/$userId/conversations/$botId"
-            >
-              {hit.role === 'user' ? person : name}
-            </Link>
+          <ItemLink
+            render={(
+              <Link
+                params={{ userId, botId }}
+                search={{ message: hit.entryId }}
+                to="/admin/users/$userId/conversations/$botId"
+              />
+            )}
+          >
+            {hit.role === 'user' ? person : name}
           </ItemLink>
           <AdminConversationsTime at={hit.createdAt} />
         </ItemTitle>

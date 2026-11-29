@@ -1,6 +1,6 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useChatAttachmentUrl } from '@repo/client/web';
 import { m } from '@repo/i18n/client';
-import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import IconLucideChevronLeft from '~icons/lucide/chevron-left';
@@ -116,20 +116,22 @@ export function RoomsChatViewer({ botId, images, index, caption, onIndexChange, 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/95 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex flex-col text-white outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none"
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/95 data-open:animate-in data-open:fade-in-0" />
+        <DialogPrimitive.Popup
+          className="fixed inset-0 z-50 flex flex-col text-white outline-none motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
           onKeyDown={handleKeyDown}
         >
           <DialogPrimitive.Title className="sr-only">{name}</DialogPrimitive.Title>
           <div className="flex items-center justify-between gap-2 p-3">
             <span className="px-2 text-sm text-white/70 tabular-nums">{m.rooms_media_viewer_count({ index: index + 1, total: images.length })}</span>
             <div className="flex items-center gap-1">
-              <Button asChild className="text-white hover:bg-white/10 hover:text-white" size="icon-sm" variant="ghost">
-                <a aria-label={m.rooms_media_viewer_download()} download={name} href={url}>
-                  <IconLucideDownload className="size-4" />
-                </a>
+              <Button
+                className="text-white hover:bg-white/10 hover:text-white"
+                size="icon-sm"
+                variant="ghost"
+                render={<a aria-label={m.rooms_media_viewer_download()} download={name} href={url} />}
+              >
+                <IconLucideDownload className="size-4" />
               </Button>
               <Button aria-label={m.rooms_media_viewer_zoom_out()} className="text-white hover:bg-white/10 hover:text-white" disabled={zoom === 1} size="icon-sm" variant="ghost" onClick={() => zoomBy(-VIEWER.zoomStep)}>
                 <IconLucideZoomOut className="size-4" />
@@ -137,10 +139,10 @@ export function RoomsChatViewer({ botId, images, index, caption, onIndexChange, 
               <Button aria-label={m.rooms_media_viewer_zoom_in()} className="text-white hover:bg-white/10 hover:text-white" disabled={zoom === VIEWER.zoomMax} size="icon-sm" variant="ghost" onClick={() => zoomBy(VIEWER.zoomStep)}>
                 <IconLucideZoomIn className="size-4" />
               </Button>
-              <DialogPrimitive.Close asChild>
-                <Button aria-label={m.ui_close()} className="text-white hover:bg-white/10 hover:text-white" size="icon-sm" variant="ghost">
-                  <IconLucideX className="size-4" />
-                </Button>
+              <DialogPrimitive.Close
+                render={<Button aria-label={m.ui_close()} className="text-white hover:bg-white/10 hover:text-white" size="icon-sm" variant="ghost" />}
+              >
+                <IconLucideX className="size-4" />
               </DialogPrimitive.Close>
             </div>
           </div>
@@ -186,7 +188,7 @@ export function RoomsChatViewer({ botId, images, index, caption, onIndexChange, 
               </div>
             ) : null}
           </div>
-        </DialogPrimitive.Content>
+        </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

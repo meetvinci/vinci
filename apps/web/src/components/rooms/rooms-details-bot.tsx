@@ -49,6 +49,10 @@ export function RoomsDetailsBot({ bot, chat }: RoomsDetailsBotProps) {
           <ItemActions>
             <Select
               disabled={settings.isSendModePending}
+              items={[
+                { value: ROOMS_SEND_MODE_DEFAULT, label: settings.defaultSendModeLabel },
+                ...conversationWhenBusy.options.map((mode) => ({ value: mode, label: ROOMS_SEND_MODES[mode]() })),
+              ]}
               value={chat.whenBusy ?? ROOMS_SEND_MODE_DEFAULT}
               onValueChange={(value) => settings.setSendMode(value === ROOMS_SEND_MODE_DEFAULT ? null : conversationWhenBusy.parse(value))}
             >
@@ -74,9 +78,7 @@ export function RoomsDetailsBot({ bot, chat }: RoomsDetailsBotProps) {
           </ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle>
-              <ItemLink asChild>
-                <Link params={{ botId: bot.id }} to="/bots/$botId">{m.rooms_details_more()}</Link>
-              </ItemLink>
+              <ItemLink render={<Link params={{ botId: bot.id }} to="/bots/$botId" />}>{m.rooms_details_more()}</ItemLink>
             </ItemTitle>
           </ItemContent>
           <ItemActions>

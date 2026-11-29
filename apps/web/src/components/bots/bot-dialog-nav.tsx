@@ -24,15 +24,13 @@ export function BotDialogNav({ bots, bot, section }: BotDialogNavProps) {
       activeKey={section ?? ''}
       footer={(
         <Button
-          asChild
           className="w-full justify-start"
+          render={<Link {...scope.bots.create} />}
           size="sm"
           variant="ghost"
         >
-          <Link {...scope.bots.create}>
-            <IconPlus />
-            {m.bots_create()}
-          </Link>
+          <IconPlus />
+          {m.bots_create()}
         </Button>
       )}
       header={(
@@ -57,16 +55,14 @@ export function BotDialogNav({ bots, bot, section }: BotDialogNavProps) {
             onValueChange={(botId) => void navigate(scope.bots.section(botId, section ?? 'profile'))}
           />
           <Button
-            asChild
             aria-label={m.bots_create()}
             className="@min-[720px]/section-dialog:hidden"
+            render={<Link {...scope.bots.create} />}
             size="icon"
             title={m.bots_create()}
             variant="ghost"
           >
-            <Link {...scope.bots.create}>
-              <IconPlus />
-            </Link>
+            <IconPlus />
           </Button>
         </div>
       )}

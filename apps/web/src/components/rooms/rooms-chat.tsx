@@ -137,20 +137,20 @@ function RoomsChatView({ bot, bots, chat, view }: RoomsChatViewProps) {
           <RoomsChatPill activity={activity} bot={bot} />
           {canCall ? (
             <Button
-              asChild
               className="absolute top-1.5 right-2 md:top-3 md:right-3"
+              render={(
+                <Link
+                  aria-label={m.rooms_call()}
+                  params={{ handle: bot.handle }}
+                  to="/rooms/direct/$handle/call"
+                  onClick={speech.stop}
+                />
+              )}
               size="icon"
               title={m.rooms_call()}
               variant="floating"
             >
-              <Link
-                aria-label={m.rooms_call()}
-                params={{ handle: bot.handle }}
-                to="/rooms/direct/$handle/call"
-                onClick={speech.stop}
-              >
-                <IconPhone className="size-4" />
-              </Link>
+              <IconPhone className="size-4" />
             </Button>
           ) : null}
         </div>

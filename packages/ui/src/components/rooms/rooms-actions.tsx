@@ -25,45 +25,40 @@ export function RoomsActions({ chat }: RoomsActionsProps) {
 
   return (
     <>
-      <DropdownMenuItem asChild>
-        <Link params={{ botId: chat.botId }} to="/bots/$botId">
-          <IconPencilLine className="size-4" />
-          {m.rooms_action_edit_bot()}
-        </Link>
+      <DropdownMenuItem render={<Link params={{ botId: chat.botId }} to="/bots/$botId" />}>
+        <IconPencilLine className="size-4" />
+        {m.rooms_action_edit_bot()}
       </DropdownMenuItem>
       {chat.isHidden ? null : (
-        <DropdownMenuItem onSelect={togglePin}>
+        <DropdownMenuItem onClick={togglePin}>
           {chat.isPinned ? <IconPinOff className="size-4" /> : <IconPin className="size-4" />}
           {chat.isPinned ? m.rooms_action_unpin() : m.rooms_action_pin()}
         </DropdownMenuItem>
       )}
       {chat.isHidden ? null : <RoomsSectionMenu chat={chat} />}
-      <DropdownMenuItem onSelect={() => settings.hide(!chat.isHidden)}>
+      <DropdownMenuItem onClick={() => settings.hide(!chat.isHidden)}>
         {chat.isHidden ? <IconEye className="size-4" /> : <IconEyeOff className="size-4" />}
         {chat.isHidden ? m.rooms_action_unhide() : m.rooms_action_hide()}
       </DropdownMenuItem>
       <RoomsMuteMenu chat={chat} settings={settings} />
       <RoomsSendModeMenu chat={chat} settings={settings} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link
-          params={{ handle: chat.handle }}
+      <DropdownMenuItem
+        render={<Link params={{ handle: chat.handle }}
           resetScroll={false}
-          to="/rooms/direct/$handle/reset"
-        >
-          <IconRotateCcw className="size-4" />
-          {m.rooms_member_reset()}
-        </Link>
+          to="/rooms/direct/$handle/reset" />}
+      >
+        <IconRotateCcw className="size-4" />
+        {m.rooms_member_reset()}
       </DropdownMenuItem>
-      <DropdownMenuItem asChild variant="destructive">
-        <Link
-          params={{ botId: chat.botId }}
+      <DropdownMenuItem
+        variant="destructive"
+        render={<Link params={{ botId: chat.botId }}
           resetScroll={false}
-          to="/bots/$botId/delete"
-        >
-          <IconTrash2 className="size-4" />
-          {m.rooms_bot_delete()}
-        </Link>
+          to="/bots/$botId/delete" />}
+      >
+        <IconTrash2 className="size-4" />
+        {m.rooms_bot_delete()}
       </DropdownMenuItem>
     </>
   );

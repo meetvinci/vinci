@@ -78,6 +78,10 @@ export function SettingsTools({ isReadOnly }: SettingsToolsProps) {
                     render={({ field }) => (
                       <Select
                         disabled={save.isPending}
+                        items={TOOL_APPROVAL.timeoutMinutes.map((minutes) => ({
+                          value: String(minutes),
+                          label: m.settings_tools_timeout_minutes({ count: minutes }),
+                        }))}
                         value={String(field.value)}
                         onValueChange={(value) => field.onChange(Number(value))}
                       >

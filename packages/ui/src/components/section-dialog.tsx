@@ -1,5 +1,5 @@
+import { useRender } from '@base-ui/react/use-render';
 import { m } from '@repo/i18n/client';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import IconX from '~icons/lucide/x';
 import { cn } from '../lib/cn';
@@ -7,7 +7,7 @@ import { Button } from './button';
 import { ButtonLoading } from './button-loading';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from './dialog';
 import { ScrollArea } from './scroll-area';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 
 interface SectionDialogProps {
   title: string
@@ -29,6 +29,8 @@ const SECTION_DIALOG_FRAME = 'flex min-h-0 min-w-0 flex-1 flex-col bg-card ring-
  * Escape inside an element marked `data-escape="local"` stays with that element.
  */
 export function SectionDialog({ title, description, variant = 'dialog', isExpanded = false, isBusy = false, onClose, children }: SectionDialogProps) {
+  const popup = useRef<HTMLDivElement>(null);
+
   if (variant === 'page') {
     return (
       <section aria-label={title} className="@container/section-dialog flex h-[min(44rem,calc(100svh-12rem))] min-h-96 flex-col">
@@ -38,7 +40,21 @@ export function SectionDialog({ title, description, variant = 'dialog', isExpand
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open, details) => {
+        // Escape inside an element marked `data-escape="local"` stays with that element.
+        if (details.reason === 'escape-key' && details.event.target instanceof Element && details.event.target.closest('[data-escape=local]')) {
+          details.cancel();
+
+          return;
+        }
+
+        if (!open && !isBusy) {
+          onClose();
+        }
+      }}
+    >
       <DialogContent
         flush
         close={false}
@@ -46,31 +62,28 @@ export function SectionDialog({ title, description, variant = 'dialog', isExpand
           '@container/section-dialog flex flex-col overflow-hidden max-sm:-m-4 max-sm:h-svh max-sm:w-screen max-sm:max-w-none',
           isExpanded ? '-m-4 h-svh w-screen max-w-none' : 'h-[min(40rem,calc(100svh-2rem))] max-w-4xl',
         )}
-        onEscapeKeyDown={(event) => event.target instanceof Element && event.target.closest('[data-escape=local]') && event.preventDefault()}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          if (event.currentTarget instanceof HTMLElement) {
-            event.currentTarget.focus();
-          }
-        }}
+        initialFocus={popup}
+        ref={popup}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
         <div className={SECTION_DIALOG_FRAME}>
           {children}
         </div>
-        <DialogClose asChild>
-          <Button
-            aria-label={m.ui_close()}
-            disabled={isBusy}
-            className="absolute top-3 right-3 @min-[720px]/section-dialog:top-6 @min-[720px]/section-dialog:right-6"
-            size="icon-sm"
-            title={m.ui_close()}
-            type="button"
-            variant="ghost"
-          >
-            <IconX className="opacity-70" />
-          </Button>
+        <DialogClose
+          render={(
+            <Button
+              aria-label={m.ui_close()}
+              disabled={isBusy}
+              className="absolute top-3 right-3 @min-[720px]/section-dialog:top-6 @min-[720px]/section-dialog:right-6"
+              size="icon-sm"
+              title={m.ui_close()}
+              type="button"
+              variant="ghost"
+            />
+          )}
+        >
+          <IconX className="opacity-70" />
         </DialogClose>
       </DialogContent>
     </Dialog>
@@ -120,25 +133,24 @@ export function SectionDialogNavLabel({ className, ...props }: ComponentProps<'l
 interface SectionDialogNavItemProps {
   isActive: boolean
   className?: string
-  children: ReactNode
+  children: ReactElement
 }
 
 /** Wraps one link; the link gets the item styles and `aria-current` when active. */
 export function SectionDialogNavItem({ isActive, className, children }: SectionDialogNavItemProps) {
-  return (
-    <li className={cn('shrink-0 snap-start', className)}>
-      <SlotPrimitive.Slot
-        aria-current={isActive ? 'page' : undefined}
-        className={cn(
-          'flex min-h-8 items-center gap-2.5 rounded-lg border border-transparent px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:bg-muted/70 focus-visible:text-foreground',
-          '[&_svg]:hidden [&_svg]:size-4 [&_svg]:shrink-0 @min-[720px]/section-dialog:[&_svg]:block',
-          isActive ? 'border-border bg-card text-foreground shadow-xs' : 'hover:bg-muted/70 hover:text-foreground',
-        )}
-      >
-        {children}
-      </SlotPrimitive.Slot>
-    </li>
-  );
+  const link = useRender({
+    render: children,
+    props: {
+      'aria-current': isActive ? 'page' : undefined,
+      className: cn(
+        'flex min-h-8 items-center gap-2.5 rounded-lg border border-transparent px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:bg-muted/70 focus-visible:text-foreground',
+        '[&_svg]:hidden [&_svg]:size-4 [&_svg]:shrink-0 @min-[720px]/section-dialog:[&_svg]:block',
+        isActive ? 'border-border bg-card text-foreground shadow-xs' : 'hover:bg-muted/70 hover:text-foreground',
+      ),
+    },
+  });
+
+  return <li className={cn('shrink-0 snap-start', className)}>{link}</li>;
 }
 
 interface SectionDialogBodyProps {

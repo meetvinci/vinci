@@ -46,12 +46,10 @@ export function RoomsChatExchangeOpen({ senderId, recipientId, conversationId, d
         >{m.rooms_exchange_open()}</Button>
       ) : (
         <Button
-          asChild
+          render={<Link {...link} />}
           size="xs"
           variant="link"
-        >
-          <Link {...link}>{m.rooms_exchange_open()}</Link>
-        </Button>
+        >{m.rooms_exchange_open()}</Button>
       )}
       {isOpen ? (
         <RoomsHistoryPane

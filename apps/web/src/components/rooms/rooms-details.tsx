@@ -60,15 +60,13 @@ function RoomsDetailsPanel({ botId }: RoomsDetailsPanelProps) {
             <span className="electrobun-webkit-app-region-no-drag">
               {page ? (
                 <Button
-                  asChild
                   aria-label={m.rooms_details_back()}
+                  render={<Link params={{ handle: bot.handle }} to="/rooms/direct/$handle" />}
                   size="icon-sm"
                   title={m.rooms_details_back()}
                   variant="outline"
                 >
-                  <Link params={{ handle: bot.handle }} to="/rooms/direct/$handle">
-                    <IconChevronLeft className="size-4" />
-                  </Link>
+                  <IconChevronLeft className="size-4" />
                 </Button>
               ) : null}
             </span>
@@ -173,9 +171,7 @@ function RoomsDetailsContent({ bot, chat, page }: RoomsDetailsContentProps) {
               <ItemMedia>{item.icon}</ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle>
-                  <ItemLink asChild>
-                    <Link params={{ handle }} to={item.to}>{item.title}</Link>
-                  </ItemLink>
+                  <ItemLink render={<Link params={{ handle }} to={item.to} />}>{item.title}</ItemLink>
                 </ItemTitle>
               </ItemContent>
               <ItemActions>

@@ -71,7 +71,7 @@ export function SettingsDesktop() {
       {addresses.length > 0 ? (
         <PanelRow className="items-start">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <PanelTitle asChild><h3>{m.desktop_connection_share({ name: env.VITE_APP_NAME })}</h3></PanelTitle>
+            <PanelTitle render={<h3>{m.desktop_connection_share({ name: env.VITE_APP_NAME })}</h3>} />
             {addresses.map((address) => (
               <div className="flex items-center justify-between gap-4" key={address}>
                 <span className="truncate font-mono text-xs">{address}</span>

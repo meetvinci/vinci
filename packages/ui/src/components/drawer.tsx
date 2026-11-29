@@ -1,9 +1,12 @@
-import { Drawer as DrawerPrimitive } from 'vaul';
+import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { cn } from '../lib/cn';
 import type { ComponentProps } from 'react';
 
-function Drawer({ ...props }: ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" {...props} />;
+const swipeDirections = { top: 'up', bottom: 'down', left: 'left', right: 'right' } as const;
+
+/** `direction` is the edge the drawer slides in from; swiping back towards it closes the drawer. */
+function Drawer({ direction = 'bottom', ...props }: Omit<ComponentProps<typeof DrawerPrimitive.Root>, 'swipeDirection'> & { direction?: keyof typeof swipeDirections }) {
+  return <DrawerPrimitive.Root data-slot="drawer" swipeDirection={swipeDirections[direction]} {...props} />;
 }
 
 function DrawerTrigger({ ...props }: ComponentProps<typeof DrawerPrimitive.Trigger>) {
@@ -14,11 +17,11 @@ function DrawerPortal({ ...props }: ComponentProps<typeof DrawerPrimitive.Portal
   return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
 }
 
-function DrawerOverlay({ className, ...props }: ComponentProps<typeof DrawerPrimitive.Overlay>) {
+function DrawerOverlay({ className, ...props }: ComponentProps<typeof DrawerPrimitive.Backdrop>) {
   return (
-    <DrawerPrimitive.Overlay
+    <DrawerPrimitive.Backdrop
       className={cn(
-        'fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+        'fixed inset-0 z-50 bg-black/50 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
         className,
       )}
       data-slot="drawer-overlay"
@@ -27,25 +30,29 @@ function DrawerOverlay({ className, ...props }: ComponentProps<typeof DrawerPrim
   );
 }
 
-function DrawerContent({ className, children, ...props }: ComponentProps<typeof DrawerPrimitive.Content>) {
+/** The slide and swipe motion comes from the `[data-drawer-content]` rules in styles.css; callers such as the sidebar replace `data-slot`, so the rules key on their own attribute. */
+function DrawerContent({ className, children, ...props }: ComponentProps<typeof DrawerPrimitive.Popup>) {
   return (
     <DrawerPortal>
       <DrawerOverlay />
-      <DrawerPrimitive.Content
-        className={cn(
-          'group/drawer-content fixed z-50 flex h-auto flex-col bg-background',
-          'data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=bottom]:rounded-t-lg data-[vaul-drawer-direction=bottom]:border-t',
-          'data-[vaul-drawer-direction=top]:inset-x-0 data-[vaul-drawer-direction=top]:top-0 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=top]:rounded-b-lg data-[vaul-drawer-direction=top]:border-b',
-          'data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=right]:border-l data-[vaul-drawer-direction=right]:sm:max-w-sm',
-          'data-[vaul-drawer-direction=left]:inset-y-0 data-[vaul-drawer-direction=left]:left-0 data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=left]:border-r data-[vaul-drawer-direction=left]:sm:max-w-sm',
-          className,
-        )}
-        data-slot="drawer-content"
-        {...props}
-      >
-        <div className="mx-auto mt-2 hidden h-1.5 w-15 shrink-0 rounded-full bg-foreground/20 group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
-        {children}
-      </DrawerPrimitive.Content>
+      <DrawerPrimitive.Viewport className="fixed inset-0 z-50">
+        <DrawerPrimitive.Popup
+          className={cn(
+            'group/drawer-content fixed z-50 flex h-auto flex-col bg-background outline-none',
+            'data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:mt-24 data-[swipe-direction=down]:max-h-[80vh] data-[swipe-direction=down]:rounded-t-lg data-[swipe-direction=down]:border-t',
+            'data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:mb-24 data-[swipe-direction=up]:max-h-[80vh] data-[swipe-direction=up]:rounded-b-lg data-[swipe-direction=up]:border-b',
+            'data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:w-3/4 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:sm:max-w-sm',
+            'data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:w-3/4 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:sm:max-w-sm',
+            className,
+          )}
+          data-drawer-content=""
+          data-slot="drawer-content"
+          {...props}
+        >
+          <div className="mx-auto mt-2 hidden h-1.5 w-15 shrink-0 rounded-full bg-foreground/20 group-data-[swipe-direction=down]/drawer-content:block" />
+          {children}
+        </DrawerPrimitive.Popup>
+      </DrawerPrimitive.Viewport>
     </DrawerPortal>
   );
 }

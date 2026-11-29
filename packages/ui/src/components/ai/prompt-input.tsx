@@ -191,9 +191,9 @@ export function PromptInputActionMenu(props: ReactTypes.ComponentProps<typeof Dr
 
 export function PromptInputActionMenuTrigger({ children, className, ...props }: ReactTypes.ComponentProps<typeof PromptInputButton>) {
   return (
-    <DropdownMenuTrigger asChild>
-      <PromptInputButton className={cn('border border-black/8 dark:border-white/12', className)} {...props}>{children ?? <IconLucidePlus className="size-4" />}</PromptInputButton>
-    </DropdownMenuTrigger>
+    <DropdownMenuTrigger
+      render={<PromptInputButton className={cn('border border-black/8 dark:border-white/12', className)} {...props} />}
+    >{children ?? <IconLucidePlus className="size-4" />}</DropdownMenuTrigger>
   );
 }
 

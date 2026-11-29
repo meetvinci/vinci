@@ -32,15 +32,15 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-4 py-3 md:px-6">
         {hasWorkspace ? (
           <Button
-            asChild
+            render={(
+              <a href="/rooms">
+                <IconArrowLeft />
+                {m.admin_back_to_app()}
+              </a>
+            )}
             size="sm"
             variant="ghost"
-          >
-            <a href="/rooms">
-              <IconArrowLeft />
-              {m.admin_back_to_app()}
-            </a>
-          </Button>
+          />
         ) : null}
         <p className="text-base font-semibold tracking-tight">{m.admin_title()}</p>
         <nav aria-label={m.admin_nav()} className="flex items-center gap-1">
@@ -104,12 +104,8 @@ function AdminLayoutNoWorkspace({ email }: AdminLayoutNoWorkspaceProps) {
       <AlertDescription>
         <p>{own ? m.admin_no_workspace_login_off_hint({ email }) : m.admin_no_workspace_hint({ email })}</p>
         <Button
-          asChild
           className="mt-2"
-          size="sm"
-          variant="outline"
-        >
-          {own ? (
+          render={own ? (
             <Link params={{ userId: own.id }} to="/admin/users/$userId">{m.admin_no_workspace_open()}</Link>
           ) : (
             <Link search={{ email }} to="/admin/users/create">
@@ -117,7 +113,9 @@ function AdminLayoutNoWorkspace({ email }: AdminLayoutNoWorkspaceProps) {
               {m.admin_no_workspace_add()}
             </Link>
           )}
-        </Button>
+          size="sm"
+          variant="outline"
+        />
       </AlertDescription>
     </Alert>
   );

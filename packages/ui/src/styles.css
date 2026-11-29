@@ -345,13 +345,13 @@ button {
       height: 0;
     }
     to {
-      height: var(--radix-collapsible-content-height);
+      height: var(--collapsible-panel-height);
     }
   }
 
   @keyframes collapsible-up {
     from {
-      height: var(--radix-collapsible-content-height);
+      height: var(--collapsible-panel-height);
     }
     to {
       height: 0;
@@ -505,9 +505,188 @@ html.dark .shiki span {
     background-color: var(--primary);
     color: var(--primary-foreground);
   }
+}
 
-  /* Fixes Radix popover arrow visibility issue on mobile */
-  div[data-radix-menu-content] > span {
-    visibility: visible !important;
+/* Drawer motion: slides in from its edge, follows a swipe, and fills the overscroll gap behind it. Unlayered, so it outranks the utility animations on the same elements. */
+[data-drawer-content] {
+  touch-action: none;
+  will-change: transform;
+  transform: translate3d(var(--drawer-swipe-movement-x, 0px), var(--drawer-swipe-movement-y, 0px), 0);
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-drawer-content][data-swiping] {
+  transition: none;
+}
+
+[data-drawer-content][data-swipe-direction='down'][data-open] {
+  animation-name: drawer-slide-from-bottom;
+}
+
+[data-drawer-content][data-swipe-direction='down'][data-closed] {
+  animation-name: drawer-slide-to-bottom;
+}
+
+[data-drawer-content][data-swipe-direction='up'][data-open] {
+  animation-name: drawer-slide-from-top;
+}
+
+[data-drawer-content][data-swipe-direction='up'][data-closed] {
+  animation-name: drawer-slide-to-top;
+}
+
+[data-drawer-content][data-swipe-direction='left'][data-open] {
+  animation-name: drawer-slide-from-left;
+}
+
+[data-drawer-content][data-swipe-direction='left'][data-closed] {
+  animation-name: drawer-slide-to-left;
+}
+
+[data-drawer-content][data-swipe-direction='right'][data-open] {
+  animation-name: drawer-slide-from-right;
+}
+
+[data-drawer-content][data-swipe-direction='right'][data-closed] {
+  animation-name: drawer-slide-to-right;
+}
+
+[data-drawer-content]::after {
+  content: '';
+  position: absolute;
+  background: inherit;
+}
+
+[data-drawer-content][data-swipe-direction='up']::after {
+  top: initial;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 200%;
+}
+
+[data-drawer-content][data-swipe-direction='down']::after {
+  top: 100%;
+  bottom: initial;
+  left: 0;
+  right: 0;
+  height: 200%;
+}
+
+[data-drawer-content][data-swipe-direction='left']::after {
+  left: initial;
+  right: 100%;
+  top: 0;
+  bottom: 0;
+  width: 200%;
+}
+
+[data-drawer-content][data-swipe-direction='right']::after {
+  left: 100%;
+  right: initial;
+  top: 0;
+  bottom: 0;
+  width: 200%;
+}
+
+[data-slot='drawer-overlay'] {
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-slot='drawer-overlay'][data-open] {
+  animation-name: drawer-fade-in;
+}
+
+[data-slot='drawer-overlay'][data-closed] {
+  animation-name: drawer-fade-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-drawer-content] {
+    user-select: none;
+  }
+}
+
+@keyframes drawer-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-slide-from-bottom {
+  from {
+    transform: translate3d(0, var(--initial-transform, 100%), 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawer-slide-to-bottom {
+  to {
+    transform: translate3d(0, var(--initial-transform, 100%), 0);
+  }
+}
+
+@keyframes drawer-slide-from-top {
+  from {
+    transform: translate3d(0, calc(var(--initial-transform, 100%) * -1), 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawer-slide-to-top {
+  to {
+    transform: translate3d(0, calc(var(--initial-transform, 100%) * -1), 0);
+  }
+}
+
+@keyframes drawer-slide-from-left {
+  from {
+    transform: translate3d(calc(var(--initial-transform, 100%) * -1), 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawer-slide-to-left {
+  to {
+    transform: translate3d(calc(var(--initial-transform, 100%) * -1), 0, 0);
+  }
+}
+
+@keyframes drawer-slide-from-right {
+  from {
+    transform: translate3d(var(--initial-transform, 100%), 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawer-slide-to-right {
+  to {
+    transform: translate3d(var(--initial-transform, 100%), 0, 0);
   }
 }

@@ -132,19 +132,15 @@ function SettingsDialogNav({ section, sections }: SettingsDialogNavProps) {
       footer={scope.isAdmin || !import.meta.env.DEV ? undefined : (
         <>
           <Button
-            asChild
+            render={<Link to="/lab/avatars" />}
             size="xs"
             variant="link-muted"
-          >
-            <Link to="/lab/avatars">{m.layout_avatar_lab()}</Link>
-          </Button>
+          >{m.layout_avatar_lab()}</Button>
           <Button
-            asChild
+            render={<Link to="/lab/chat" />}
             size="xs"
             variant="link-muted"
-          >
-            <Link to="/lab/chat">{m.layout_lab_chat()}</Link>
-          </Button>
+          >{m.layout_lab_chat()}</Button>
         </>
       )}
       header={<SectionDialogNavTitle>{m.settings_title()}</SectionDialogNavTitle>}

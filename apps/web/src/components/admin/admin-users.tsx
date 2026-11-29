@@ -20,11 +20,9 @@ export function AdminUsers() {
     <>
       <AdminPageHeader
         actions={(
-          <Button asChild size="sm">
-            <Link to="/admin/users/create">
-              <IconPlus />
-              {m.admin_users_add()}
-            </Link>
+          <Button render={<Link to="/admin/users/create" />} size="sm">
+            <IconPlus />
+            {m.admin_users_add()}
           </Button>
         )}
         description={m.admin_users_hint()}
@@ -37,12 +35,10 @@ export function AdminUsers() {
           title={m.admin_users_empty()}
         >
           <Button
-            asChild
+            render={<Link to="/admin/users/create" />}
             size="sm"
             variant="outline"
-          >
-            <Link to="/admin/users/create">{m.admin_users_add()}</Link>
-          </Button>
+          >{m.admin_users_add()}</Button>
         </EmptyCompact>
       ) : (
         <Panel>
@@ -74,12 +70,10 @@ function AdminUsersRow({ user }: AdminUsersRowProps) {
         </span>
       </div>
       <Button
-        asChild
+        render={<Link params={{ userId: user.id }} to="/admin/users/$userId" />}
         size="sm"
         variant="outline"
-      >
-        <Link params={{ userId: user.id }} to="/admin/users/$userId">{m.admin_users_open()}</Link>
-      </Button>
+      >{m.admin_users_open()}</Button>
     </PanelRow>
   );
 }

@@ -19,6 +19,7 @@ export function RoutinesScheduleFields() {
           <FormLabel>{m.rooms_routines_schedule()}</FormLabel>
           <div className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]">
             <Select
+              items={Object.entries(ROUTINES_SCHEDULE_KINDS).map(([kind, label]) => ({ value: kind, label: label() }))}
               value={field.value.kind}
               onValueChange={(kind) => field.onChange(routinesScheduleDefault(kind))}
             >

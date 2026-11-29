@@ -241,7 +241,7 @@ export function RoomsChatComposer({
               variant="secondary"
             />
             <PromptInputActionMenuContent>
-              <PromptInputActionMenuItem disabled={files.attachments.length >= ATTACHMENT.maxPerMessage} onSelect={() => fileInput.current?.click()}>
+              <PromptInputActionMenuItem disabled={files.attachments.length >= ATTACHMENT.maxPerMessage} onClick={() => fileInput.current?.click()}>
                 <IconPaperclip />
                 {m.rooms_chat_attach()}
               </PromptInputActionMenuItem>

@@ -32,6 +32,22 @@ function SettingsGeneralLanguage() {
         <Label htmlFor={id}>{m.settings_language()}</Label>
       </PanelContent>
       <Select
+        items={[
+          { value: 'system', label: m.settings_language_system({ language: languageName(localeSystem()) }) },
+          ...locales.map((locale) => {
+            const Flag = LOCALE_FLAGS[locale];
+
+            return {
+              value: locale,
+              label: (
+                <span className="flex items-center gap-2">
+                  <Flag aria-hidden="true" className="size-4" />
+                  {languageName(locale)}
+                </span>
+              ),
+            };
+          }),
+        ]}
         value={localeChoice()}
         onValueChange={(value) => {
           const choice = value === 'system' ? value : locales.find((locale) => locale === value);
@@ -52,8 +68,8 @@ function SettingsGeneralLanguage() {
             return (
               <SelectItem
                 key={locale}
+                label={languageName(locale)}
                 lang={locale}
-                textValue={languageName(locale)}
                 value={locale}
               >
                 <span className="flex items-center gap-2">
@@ -120,7 +136,8 @@ export function SettingsGeneral() {
         </PanelContent>
         <Select
           disabled={notify.isPending || !notify.prefer}
-          value={notify.prefer ?? ''}
+          items={notificationPlatform.options.map((platform) => ({ value: platform, label: SETTINGS_NOTIFY_PREFER[platform]() }))}
+          value={notify.prefer ?? null}
           onValueChange={(value) => notify.setPrefer(notificationPlatform.parse(value))}
         >
           <SelectTrigger aria-label={m.settings_notify_prefer()} className="w-auto">

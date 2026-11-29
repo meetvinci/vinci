@@ -74,7 +74,7 @@ export function SettingsModelSwap({ usage, onClose }: SettingsModelSwapProps) {
                   checked={field.value}
                   disabled={swap.isPending || usage.fallbacks.length === 0}
                   id="swap-fallbacks"
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
+                  onCheckedChange={(checked) => field.onChange(checked)}
                 />
                 <FormLabel htmlFor="swap-fallbacks">{m.settings_models_include_fallbacks()}</FormLabel>
               </FormItem>

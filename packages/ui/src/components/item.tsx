@@ -1,5 +1,5 @@
+import { useRender } from '@base-ui/react/use-render';
 import { cva } from 'cva';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import { cn } from '../lib/cn';
 import type { VariantProps } from 'cva';
 import type { ComponentProps } from 'react';
@@ -102,10 +102,13 @@ function ItemValue({ className, ...props }: ComponentProps<'span'>) {
   );
 }
 
-function ItemLink({ className, asChild = false, ...props }: ComponentProps<'a'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'a';
-
-  return <Comp className={cn('truncate outline-none after:absolute after:inset-0', className)} data-slot="item-link" {...props} />;
+function ItemLink({ className, render, ref, ...props }: useRender.ComponentProps<'a'>) {
+  return useRender({
+    defaultTagName: 'a',
+    render,
+    ref,
+    props: { className: cn('truncate outline-none after:absolute after:inset-0', className), 'data-slot': 'item-link', ...props },
+  });
 }
 
 export { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemLink, ItemMedia, ItemTitle, ItemValue };

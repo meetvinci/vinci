@@ -55,15 +55,13 @@ export function AdminConversation({ userId, botId, entryId }: AdminConversationP
   const header = (
     <header className="flex items-center gap-3 border-b px-3 py-2 md:px-4">
       <Button
-        asChild
         aria-label={m.admin_conversations_back()}
         className="md:hidden"
+        render={<Link params={{ userId }} to="/admin/users/$userId/conversations" />}
         size="icon-sm"
         variant="ghost"
       >
-        <Link params={{ userId }} to="/admin/users/$userId/conversations">
-          <IconArrowLeft />
-        </Link>
+        <IconArrowLeft />
       </Button>
       {bot ? (
         <span className="flex min-w-0 flex-1 items-center gap-2.5">

@@ -1,5 +1,5 @@
+import { Separator as SeparatorPrimitive } from '@base-ui/react/separator';
 import { cva } from 'cva';
-import { Separator as SeparatorPrimitive } from 'radix-ui';
 import { cn } from '../lib/cn';
 import type { VariantProps } from 'cva';
 import type * as React from 'react';
@@ -44,14 +44,13 @@ const separatorVariants = cva({
   },
 });
 
-interface SeparatorProps extends Omit<React.ComponentProps<typeof SeparatorPrimitive.Root>, 'orientation'>, VariantProps<typeof separatorVariants> {}
+interface SeparatorProps extends Omit<React.ComponentProps<typeof SeparatorPrimitive>, 'orientation'>, VariantProps<typeof separatorVariants> {}
 
-function Separator({ className, variant = 'solid', orientation = 'horizontal', decorative = true, ...props }: SeparatorProps) {
+function Separator({ className, variant = 'solid', orientation = 'horizontal', ...props }: SeparatorProps) {
   return (
-    <SeparatorPrimitive.Root
+    <SeparatorPrimitive
       className={cn(separatorVariants({ variant, orientation }), className)}
       data-slot="separator"
-      decorative={decorative}
       orientation={orientation}
       {...props}
     />

@@ -9,7 +9,7 @@ export const LAYOUT_INSTALL_DISMISSED_KEY = 'bots.install-dismissed';
 export const LAYOUT_PULL_REFRESH = {
   threshold: 96,
   topEdge: 112,
-  ignore: 'button, a, input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [data-vaul-overlay], pre, table',
+  ignore: 'button, a, input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [data-slot="drawer-overlay"], pre, table',
 } as const;
 
 export const LAYOUT_SHORTCUTS = {

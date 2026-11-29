@@ -1,8 +1,8 @@
-import { useIsMobile, useIsStandalone, useSidebarSwipe } from '@repo/client/web';
+import { useRender } from '@base-ui/react/use-render';
+import { useIsMobile, useSidebarSwipe } from '@repo/client/web';
 import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { cva } from 'cva';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from 'react';
 import LucidePanelLeft from '~icons/lucide/panel-left';
 import { cn } from '../lib/cn';
@@ -152,7 +152,7 @@ function SidebarProvider({
 
   return (
     <SidebarContext value={contextValue}>
-      <TooltipProvider delayDuration={0}>
+      <TooltipProvider delay={0}>
         <div
           className={cn(
             'group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar',
@@ -183,7 +183,6 @@ function Sidebar({
   collapsible?: 'offcanvas' | 'icon' | 'none'
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
-  const standalone = useIsStandalone();
   const sidebarInert = !isMobile && state === 'collapsed' && collapsible === 'offcanvas';
 
   const mobileContent = useRef<HTMLDivElement | null>(null);
@@ -251,7 +250,7 @@ function Sidebar({
     const mobileStyle: SidebarCSSProperties = { '--sidebar-width': SIDEBAR_WIDTH_MOBILE };
 
     return (
-      <Drawer direction={side} open={openMobile} repositionInputs={!standalone} onOpenChange={setOpenMobile}>
+      <Drawer direction={side} open={openMobile} onOpenChange={setOpenMobile}>
         <DrawerContent
           className="top-(--app-top)! bottom-auto! h-(--app-height)! bg-background p-2 pb-[calc(0.5rem+var(--app-inset-bottom))] text-sidebar-foreground"
           data-mobile="true"
@@ -501,39 +500,41 @@ function SidebarGroup({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn('relative flex w-full min-w-0 flex-col p-2', className)} data-sidebar="group" data-slot="sidebar-group" {...props} />;
 }
 
-function SidebarGroupLabel({ className, asChild = false, ...props }: ComponentProps<'div'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'div';
-
-  return (
-    <Comp
-      className={cn(
+function SidebarGroupLabel({ className, render, ref, ...props }: useRender.ComponentProps<'div'>) {
+  return useRender({
+    defaultTagName: 'div',
+    render,
+    ref,
+    props: {
+      className: cn(
         'mb-2 flex shrink-0 items-center rounded-md px-2 text-xs leading-none font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-240 ease-panel focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
         'group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
         className,
-      )}
-      data-sidebar="group-label"
-      data-slot="sidebar-group-label"
-      {...props}
-    />
-  );
+      ),
+      'data-sidebar': 'group-label',
+      'data-slot': 'sidebar-group-label',
+      ...props,
+    },
+  });
 }
 
-function SidebarGroupAction({ className, asChild = false, ...props }: ComponentProps<'button'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'button';
-
-  return (
-    <Comp
-      className={cn(
+function SidebarGroupAction({ className, render, ref, ...props }: useRender.ComponentProps<'button'>) {
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: {
+      className: cn(
         'absolute top-3.5 right-3 flex-center aspect-square w-5 rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
         'after:absolute after:-inset-2 md:after:hidden',
         'group-data-[collapsible=icon]:hidden',
         className,
-      )}
-      data-sidebar="group-action"
-      data-slot="sidebar-group-action"
-      {...props}
-    />
-  );
+      ),
+      'data-sidebar': 'group-action',
+      'data-slot': 'sidebar-group-action',
+      ...props,
+    },
+  });
 }
 
 function SidebarGroupContent({ className, ...props }: ComponentProps<'div'>) {
@@ -549,7 +550,7 @@ function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva({
-  base: 'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-240 ease-panel group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+  base: 'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-240 ease-panel group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
   variants: {
     variant: {
       default: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -569,31 +570,33 @@ const sidebarMenuButtonVariants = cva({
 });
 
 function SidebarMenuButton({
-  asChild = false,
+  render,
+  ref,
   isActive = false,
   variant = 'default',
   size = 'default',
   tooltip,
   className,
   ...props
-}: ComponentProps<'button'> & {
-  asChild?: boolean
+}: useRender.ComponentProps<'button'> & {
   isActive?: boolean
   tooltip?: string | ComponentProps<typeof TooltipContent>
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'button';
   const { isMobile, state } = useSidebar();
 
-  const button = (
-    <Comp
-      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
-      data-active={isActive}
-      data-sidebar="menu-button"
-      data-size={size}
-      data-slot="sidebar-menu-button"
-      {...props}
-    />
-  );
+  const button = useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: {
+      className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+      'data-active': isActive,
+      'data-sidebar': 'menu-button',
+      'data-size': size,
+      'data-slot': 'sidebar-menu-button',
+      ...props,
+    },
+  });
 
   let tooltipLocal = tooltip;
 
@@ -609,7 +612,7 @@ function SidebarMenuButton({
 
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipTrigger render={button} />
       <TooltipContent align="center" hidden={state !== 'collapsed' || isMobile} side="right" {...tooltipLocal} />
     </Tooltip>
   );
@@ -617,19 +620,20 @@ function SidebarMenuButton({
 
 function SidebarMenuAction({
   className,
-  asChild = false,
+  render,
+  ref,
   showOnHover = false,
   ...props
-}: ComponentProps<'button'> & {
-  asChild?: boolean
+}: useRender.ComponentProps<'button'> & {
   showOnHover?: boolean
 }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'button';
-
-  return (
-    <Comp
-      className={cn(
-        'absolute top-1.5 right-1 flex-center aspect-square w-5 rounded-md p-0 text-muted-foreground/70 ring-sidebar-ring outline-hidden transition-[color,opacity] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:text-sidebar-accent-foreground focus-visible:ring-2 data-[state=open]:text-sidebar-accent-foreground [&>svg]:size-3.5 [&>svg]:shrink-0',
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: {
+      className: cn(
+        'absolute top-1.5 right-1 flex-center aspect-square w-5 rounded-md p-0 text-muted-foreground/70 ring-sidebar-ring outline-hidden transition-[color,opacity] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:text-sidebar-accent-foreground focus-visible:ring-2 aria-expanded:text-sidebar-accent-foreground [&>svg]:size-3.5 [&>svg]:shrink-0',
         'after:absolute after:-inset-2 md:after:hidden',
         'peer-data-[size=sm]/menu-button:top-1',
         'peer-data-[size=default]/menu-button:top-1.5',
@@ -637,14 +641,14 @@ function SidebarMenuAction({
         'peer-data-[size=chat]/menu-button:top-1/2 peer-data-[size=chat]/menu-button:-translate-y-1/2',
         'group-data-[collapsible=icon]:hidden',
         showOnHover &&
-          'group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:opacity-100 md:opacity-0',
+          'group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 aria-expanded:opacity-100 md:opacity-0',
         className,
-      )}
-      data-sidebar="menu-action"
-      data-slot="sidebar-menu-action"
-      {...props}
-    />
-  );
+      ),
+      'data-sidebar': 'menu-action',
+      'data-slot': 'sidebar-menu-action',
+      ...props,
+    },
+  });
 }
 
 function SidebarMenuSkeleton({
@@ -688,21 +692,22 @@ function SidebarMenuSubItem({ className, ...props }: ComponentProps<'li'>) {
 }
 
 function SidebarMenuSubButton({
-  asChild = false,
+  render,
+  ref,
   size = 'md',
   isActive = false,
   className,
   ...props
-}: ComponentProps<'a'> & {
-  asChild?: boolean
+}: useRender.ComponentProps<'a'> & {
   size?: 'sm' | 'md'
   isActive?: boolean
 }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'a';
-
-  return (
-    <Comp
-      className={cn(
+  return useRender({
+    defaultTagName: 'a',
+    render,
+    ref,
+    props: {
+      className: cn(
         'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
         'data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground',
         size === 'sm' && 'text-xs',
@@ -710,14 +715,14 @@ function SidebarMenuSubButton({
         'group-data-[collapsible=icon]:hidden',
         'cursor-pointer',
         className,
-      )}
-      data-active={isActive}
-      data-sidebar="menu-sub-button"
-      data-size={size}
-      data-slot="sidebar-menu-sub-button"
-      {...props}
-    />
-  );
+      ),
+      'data-active': isActive,
+      'data-sidebar': 'menu-sub-button',
+      'data-size': size,
+      'data-slot': 'sidebar-menu-sub-button',
+      ...props,
+    },
+  });
 }
 
 export {

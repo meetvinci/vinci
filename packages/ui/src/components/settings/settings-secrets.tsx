@@ -47,7 +47,8 @@ export function SettingsSecrets({ isModeVisible, isModeLocked, canRemoveGlobal }
           </PanelContent>
           <Select
             disabled={isModeLocked || secrets.isPending || !secrets.mode}
-            value={secrets.mode ?? ''}
+            items={secretMode.options.map((mode) => ({ value: mode, label: SETTINGS_SECRETS_MODE[mode]() }))}
+            value={secrets.mode ?? null}
             onValueChange={(value) => secrets.configure(secretMode.parse(value))}
           >
             <SelectTrigger aria-label={m.settings_secrets_mode()} className="w-auto">

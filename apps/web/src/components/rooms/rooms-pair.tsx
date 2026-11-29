@@ -68,9 +68,7 @@ function RoomsPairView({ chat, sender, peer, bots, view, deliveryId }: RoomsPair
       />
       {exchange.messages.length === 0 && !exchange.isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">{m.rooms_exchange_missing()}</p> : null}
       <PaneFooter>
-        <Button asChild variant="outline">
-          <Link {...roomsLink(chat)}>{m.rooms_pair_close()}</Link>
-        </Button>
+        <Button render={<Link {...roomsLink(chat)} />} variant="outline">{m.rooms_pair_close()}</Button>
       </PaneFooter>
     </div>
   );

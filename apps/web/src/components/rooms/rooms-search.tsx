@@ -35,13 +35,13 @@ export function RoomsSearch() {
     <CommandDialog
       description={m.rooms_search_hint()}
       open={find === true}
-      shouldFilter={false}
       title={m.rooms_search()}
+      value={query}
       onOpenChange={(open) => !open && close()}
+      onValueChange={setQuery}
     >
       <CommandInput
         placeholder={m.rooms_search_placeholder()}
-        value={query}
         onKeyDown={(event) => {
           const index = Number(event.key) - 1;
           const entry = index >= 0 && index < ROOMS.searchShortcuts ? results.chats.at(index) : undefined;
@@ -51,7 +51,6 @@ export function RoomsSearch() {
             openChat(entry);
           }
         }}
-        onValueChange={setQuery}
       />
       <CommandList>
         {pending && results.groups.length === 0 ? (
@@ -64,14 +63,14 @@ export function RoomsSearch() {
             ))}
           </div>
         ) : null}
-        {typed && !pending ? <CommandEmpty>{m.rooms_search_empty()}</CommandEmpty> : null}
+        {typed && !pending && results.chats.length === 0 && results.groups.length === 0 ? <CommandEmpty>{m.rooms_search_empty()}</CommandEmpty> : null}
         {results.chats.length > 0 ? (
           <CommandGroup heading={typed ? m.rooms_search_conversations() : undefined}>
             {results.chats.map((entry, index) => (
               <CommandItem
                 key={entry.chat.botId}
                 value={`chat:${entry.chat.botId}`}
-                onSelect={() => openChat(entry)}
+                onClick={() => openChat(entry)}
               >
                 <BotAvatar
                   animate={false}
@@ -93,7 +92,7 @@ export function RoomsSearch() {
               <CommandItem
                 key={hit.entryId}
                 value={`entry:${group.chat.botId}:${hit.entryId}`}
-                onSelect={() => openChat(group, hit.entryId)}
+                onClick={() => openChat(group, hit.entryId)}
               >
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="flex min-w-0 items-baseline justify-between gap-2 text-xs text-muted-foreground">
