@@ -194,6 +194,7 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 
 - `bun run dev:web` (`scripts/hub.ts dev`) starts a dev door that plays the API's login for `dev@example.com`, the daemon, a hub and Vite in hub mode, and prints a login link.
   The dev identity lives only in that script. Open the stack at its public address: the hub checks the Origin of admin changes against `HUB_PUBLIC_URL`.
+  `--built` serves the built web app instead of Vite, with no hot reload. It is for checking what installs serve; an admin without a workspace (the printed `&as=admin` link) sees the panel only in this mode.
 - Hub tests (`bun run test` in `apps/hub`) run under Node, so Bun's `fetch(url, { unix })` silently ignores `unix`. Use `node:http` `request({ socketPath })`.
 
 ## Decisions
