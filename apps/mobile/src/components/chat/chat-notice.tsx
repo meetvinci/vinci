@@ -15,6 +15,7 @@ interface ChatNoticeLine {
   label: string;
   name?: ReactNode;
   status?: EventStatus;
+  hasPreview?: boolean;
 }
 
 interface ChatNoticeProps {
@@ -33,11 +34,13 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
     }))
     .with({ type: 'data-ownerNote', data: { peerName: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_owner_note(),
+      hasPreview: true,
       name: <BotMention bot={bots.find((item) => item.id === data.peerBotId) ?? { name: data.peerName }} />,
     }))
-    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown() }))
+    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown(), hasPreview: true }))
     .with({ type: 'data-peerMessage' }, ({ data }) => ({
       label: m.rooms_event_peer_message(),
+      hasPreview: true,
       name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
     }))
     .with({ type: 'data-routineRun', data: { name: P.string.minLength(1) } }, ({ data }) => ({
@@ -60,7 +63,7 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
   return (
     <EventList className="my-1">
       {text ? (
-        <Event>
+        <Event hasPreview={line.hasPreview}>
           <EventTrigger status={line.status}>{content}</EventTrigger>
           <EventContent>
             <EventBody>
