@@ -88,4 +88,4 @@ It does not protect against:
 - **A compromised signing key or build Mac.** Whatever the owner's Developer ID signs and Apple notarizes passes.
 - **Reading.** Anyone with the address can download the app. A key in the path (the later gateway) is what limits that.
 
-Electrobun itself checks no checksum or signature of the bundle; this app's own check above is the protection. Electrobun 2.0.6 changes the prepared-update format and that check would stop working, so the app stays on 2.0.5 (see gotcha 155 in `.agents/references/team-workspace.md`).
+Electrobun itself checks no checksum or signature of the bundle; this app's own check above is the protection. Electrobun 2.0.6 changes the prepared-update format and that check would stop working, so the app stays on 2.0.5 (see the Electrobun gotcha in `.agents/references/team-workspace.md`).

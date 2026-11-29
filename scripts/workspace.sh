@@ -1,22 +1,13 @@
 #!/bin/bash
-# Worktree lifecycle for Paseo, Orca, Conductor and T3 Code: setup and run.
-# The orchestrator configs next to this file call it; `bun run agents:sync` links them to the repo root.
+# Worktree lifecycle for Orca: setup and run.
+# orca.yaml at the repo root calls it.
 set -e
 
 # ─── Tool detection ──────────────────────────────────
 # Only the source checkout path is needed: it holds the .env to copy.
-if [ -n "${PASEO_SOURCE_CHECKOUT_PATH:-}" ]; then
-  TOOL="paseo"
-  SOURCE_PATH="$PASEO_SOURCE_CHECKOUT_PATH"
-elif [ -n "${ORCA_ROOT_PATH:-}" ]; then
+if [ -n "${ORCA_ROOT_PATH:-}" ]; then
   TOOL="orca"
   SOURCE_PATH="$ORCA_ROOT_PATH"
-elif [ -n "${CONDUCTOR_ROOT_PATH:-}" ]; then
-  TOOL="conductor"
-  SOURCE_PATH="$CONDUCTOR_ROOT_PATH"
-elif [ -n "${T3CODE_PROJECT_ROOT:-}" ]; then
-  TOOL="t3code"
-  SOURCE_PATH="$T3CODE_PROJECT_ROOT"
 else
   TOOL="manual"
   SOURCE_PATH=""
@@ -81,11 +72,11 @@ EOF
 
   # 5. Orca has no terminal config: open the dev terminal through its CLI
   if [ "$TOOL" = "orca" ] && command -v orca >/dev/null 2>&1; then
-    orca terminal create --worktree current --title "dev" --command "./.agents/orchestrators/workspace.sh run" >/dev/null 2>&1 || warn "Failed to create the dev terminal"
+    orca terminal create --worktree current --title "dev" --command "./scripts/workspace.sh run" >/dev/null 2>&1 || warn "Failed to create the dev terminal"
   fi
 
   echo ""
-  echo "Workspace ready. Run: ./.agents/orchestrators/workspace.sh run"
+  echo "Workspace ready. Run: ./scripts/workspace.sh run"
 }
 
 # ─── Run ─────────────────────────────────────────────

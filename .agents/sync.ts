@@ -26,8 +26,4 @@ link(join(root, 'AGENTS.md'), join(root, 'CLAUDE.md'));
 linkEach(join(agentsRoot, 'skills'), join(root, '.claude/skills'));
 linkEach(join(agentsRoot, 'agents'), join(root, '.claude/agents'));
 
-for (const config of ['paseo.json', 'orca.yaml', 'conductor.json', 't3.json']) {
-  link(join(agentsRoot, 'orchestrators', config), join(root, config));
-}
-
-console.log('Linked CLAUDE.md, .claude/ and the orchestrator configs');
+console.log('Linked CLAUDE.md and .claude/');
