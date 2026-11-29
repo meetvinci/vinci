@@ -83,6 +83,32 @@ export async function coreNativeRun(): Promise<void> {
 
   const server = coreServer(services, publicUrl);
 
+  const dataServer = env.HUB_DATA_MCP ? Bun.serve({
+    hostname: env.HUB_HOST,
+    port: 47191,
+    routes: {
+      '/mcp': { POST: (request) => {
+        const headers = new Headers();
+
+        for (const name of ['authorization', 'accept', 'content-type', 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'origin']) {
+          const value = request.headers.get(name);
+
+          if (value !== null) {
+            headers.set(name, value);
+          }
+        }
+
+        return fetch(new URL('/internal/mcp', accountsConfig.url), {
+          method: 'POST',
+          headers,
+          body: request.body,
+          redirect: 'error',
+        });
+      } },
+    },
+    fetch: () => new Response(null, { status: 405 }),
+  }) : undefined;
+
   const adopting = setInterval(() => void coreNativeGlobalAdopt(services), ADOPT_CHECK_MS);
 
   void coreNativeGlobalAdopt(services);
@@ -101,6 +127,7 @@ export async function coreNativeRun(): Promise<void> {
 
   await stopped;
   clearInterval(adopting);
+  await dataServer?.stop(true);
   await server.stop(true);
   services.audit.actions.close();
   log.info({ tag: 'hub', message: 'Hub stopped' });

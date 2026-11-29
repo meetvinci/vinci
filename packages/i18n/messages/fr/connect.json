@@ -46,5 +46,14 @@
   "mobile_scan_permission_description": "{name} a besoin de l’appareil photo pour lire le code d’appairage.",
   "mobile_scan_permission_allow": "Autoriser l’appareil photo",
   "mobile_scan_permission_settings": "Ouvrir les Réglages",
-  "mobile_scan_pairing": "Appairage avec le serveur..."
+  "mobile_scan_pairing": "Appairage avec le serveur...",
+  "mcp_oauth_connect": "Se connecter à Vinci",
+  "mcp_oauth_consent": "Connecter {app} ?",
+  "mcp_oauth_signed_in": "Compte connecté : {email}.",
+  "mcp_oauth_access": "Cette application peut lire, créer, modifier et supprimer les enregistrements, relations, modèles et attributs de cette installation Vinci.",
+  "mcp_oauth_allow": "Autoriser l’accès complet aux données",
+  "mcp_oauth_deny": "Refuser",
+  "mcp_oauth_apps": "Applications connectées",
+  "mcp_oauth_disconnect": "Déconnecter",
+  "mcp_oauth_empty": "Aucune application connectée."
 }

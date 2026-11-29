@@ -177,3 +177,9 @@ With `--env-out <file>` it writes `VINCI_PUBLIC_HOST` and `TUNNEL_TOKEN` (secret
 bun scripts/deploy.ts cloudflare destroy --zone <domain> --hostname <team>.<domain> --name vinci-<team>
 # lists what it would delete; add --yes to delete exactly those
 ```
+
+### Connecting an MCP client
+
+Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Approving gives it access to all models, attributes, entities and relations. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
+
+Applying the updated deployment provisions the data server for every person's daemon. Existing and new bots discover its tools as `vinci-data`.

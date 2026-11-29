@@ -24,7 +24,7 @@ class Relations extends KnowledgeController
         if (isset($data['label'])) {
             $links->where('r.label', $data['label']);
         }
-        return $links->orderBy('r.id')->simplePaginate(50)->through($this->present(...))->withQueryString();
+        return $links->orderBy('r.id')->simplePaginate(50, page: (int) ($data['page'] ?? 1))->through($this->present(...))->withQueryString();
     }
 
     public function show(string $relation)

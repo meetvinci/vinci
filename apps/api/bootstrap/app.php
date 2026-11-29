@@ -26,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware) {
-        $entityApi = fn (Request $request) => $request->is('api/*');
+        $entityApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp');
         $middleware->trimStrings(except: [$entityApi]);
         $middleware->convertEmptyStringsToNull(except: [$entityApi]);
         // Sanctum reads the login token as is, also on the routes without the cookie middleware.
@@ -36,7 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Reached only through the edge (Caddy), which sets X-Forwarded-For, and from the hub: the login rate limit
         // counts the visitor's address, not Caddy's.
         $middleware->trustProxies(at: '*');
-        $middleware->web(replace: [PreventRequestForgery::class => FormToken::class]);
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\OAuthLogin::class);
+        $middleware->web(append: [\App\Http\Middleware\OAuthLogin::class], replace: [PreventRequestForgery::class => FormToken::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));

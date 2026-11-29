@@ -86,3 +86,7 @@ ORDER BY i.amount DESC;
 The shared `entities` row holds identity, type, name, deletion state and extra JSON properties. Each type row references an entity of that type. Declared scalar fields use native columns, multi-select uses `text[]`, and relation fields use the shared `relations` table. A type row retains enough formatting information to return supplied timestamp spellings and distinguish an explicit null from an omitted property.
 
 Adding a field validates and moves existing extra values into its column. Removing the field moves those values back before dropping the column. Both operations include archived rows and commit atomically. Schema changes and writes take an exclusive application lock, so a large field conversion can delay other API requests. Each new type has at most 1,597 scalar field slots. PostgreSQL counts dropped columns toward that limit until the table is rebuilt. Relation fields use no column slots.
+
+## MCP
+
+Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. The same 20 tools run behind the private bot endpoint. For example, call `create_model` with `{"key":"contact"}`, then `create_entity` with `{"type":"contact","name":"Ada"}`. Use `get_model` to inspect available attributes before writing records.

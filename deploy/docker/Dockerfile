@@ -193,8 +193,10 @@ COPY apps/api/config ./config
 COPY apps/api/database ./database
 COPY apps/api/public ./public
 COPY apps/api/resources ./resources
+COPY packages/i18n/messages ./resources/messages
 COPY apps/api/routes ./routes
-RUN mkdir bootstrap/cache \
+RUN mkdir -p storage/oauth && chown www-data:www-data storage/oauth \
+ && mkdir bootstrap/cache \
  && php artisan package:discover --no-ansi \
  && sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
  && sed -i 's|\*:80>|*:8080>|; s|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|' /etc/apache2/sites-available/000-default.conf \
@@ -204,7 +206,7 @@ RUN mkdir bootstrap/cache \
  && printf 'expose_php = Off\n' > "$PHP_INI_DIR/conf.d/vinci-api.ini"
 # The login form's session lives in an encrypted cookie sent only to the login pages; the login rate limiter counts in
 # PostgreSQL (CACHE_STORE database), shared by every Apache worker. Nothing is written inside the read-only root.
-ENV APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
+ENV VIEW_COMPILED_PATH=/tmp/vinci-views APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
     SESSION_DRIVER=cookie SESSION_COOKIE=vinci_login SESSION_PATH=/auth SESSION_SECURE_COOKIE=true \
     APACHE_PID_FILE=/tmp/apache2.pid APACHE_RUN_DIR=/tmp APACHE_LOCK_DIR=/tmp
 USER www-data
@@ -212,4 +214,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=4s --start-period=10s --start-interval=1s \
   CMD ["php", "-r", "exit(file_get_contents('http://127.0.0.1:8080/') === 'ok' ? 0 : 1);"]
 # Migrations run at every start, before Apache serves anything.
-CMD ["sh", "-c", "php artisan migrate --force --no-interaction && exec apache2-foreground"]
+CMD ["sh", "-c", "mkdir -p -m 700 /tmp/vinci-oauth-sessions /tmp/vinci-views && (test -s storage/oauth/oauth-private.key && test -s storage/oauth/oauth-public.key || php artisan passport:keys --force) && php artisan migrate --force --no-interaction && exec apache2-foreground"]

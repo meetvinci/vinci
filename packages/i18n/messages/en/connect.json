@@ -46,5 +46,14 @@
   "mobile_scan_permission_description": "{name} needs the camera to read the pairing code.",
   "mobile_scan_permission_allow": "Allow camera",
   "mobile_scan_permission_settings": "Open Settings",
-  "mobile_scan_pairing": "Pairing with the server..."
+  "mobile_scan_pairing": "Pairing with the server...",
+  "mcp_oauth_connect": "Connect to Vinci",
+  "mcp_oauth_consent": "Connect {app}?",
+  "mcp_oauth_signed_in": "Signed in as {email}.",
+  "mcp_oauth_access": "This app can read, create, change and delete records, relations, models and attributes in this Vinci install.",
+  "mcp_oauth_allow": "Allow full data access",
+  "mcp_oauth_deny": "Deny",
+  "mcp_oauth_apps": "Connected apps",
+  "mcp_oauth_disconnect": "Disconnect",
+  "mcp_oauth_empty": "No connected apps."
 }

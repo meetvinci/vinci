@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { chmodSync, chownSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -400,9 +400,23 @@ const disksMoveScript = [
 // folders and the bots' home on their disk, the shared skills of that volume and, read only, the folder the daemon
 // shares with it. The
 // template workspace gets the same, with the id `template`.
-function renderCompose(ids: string[]): string {
+function renderCompose(ids: string[], current: Team): string {
+  function daemonEnvironment(id: string) {
+    const person = current.users.get(id);
+
+    if (!person) {
+      return {};
+    }
+
+    const encoded = Buffer.from(person.email).toString('base64');
+    const signingKey = envValue('API_INTERNAL_TOKEN') ?? fail('API_INTERNAL_TOKEN is required');
+    const signature = createHmac('sha256', signingKey).update(`mcp:${encoded}`).digest('hex');
+    return { VINCI_DATA_MCP_TOKEN: `daemon.${encoded}.${signature}` };
+  }
+
   const services = Object.fromEntries(ids.flatMap((id) => [[`daemon-${id}`, {
     extends: { file: 'daemon.yaml', service: 'daemon' },
+    environment: daemonEnvironment(id),
     depends_on: firewallFirst,
     networks: { [`user-${id}`]: {} },
     volumes: [
@@ -629,7 +643,7 @@ async function connectHub(ids: string[]) {
   const attached = Object.keys(JSON.parse(await docker(['inspect', '--format', '{{json .NetworkSettings.Networks}}', hub])));
   const stale = attached.filter((network) => network.startsWith(prefix) && !wanted.has(network));
 
-  await Promise.all([...wanted].filter((network) => !attached.includes(network)).map((network) => docker(['network', 'connect', network, hub])));
+  await Promise.all([...wanted].filter((network) => !attached.includes(network)).map((network) => docker(['network', 'connect', '--alias', 'hub', network, hub])));
 
   await Promise.all(stale.map(async (network) => {
     await docker(['network', 'disconnect', network, hub]);
@@ -765,7 +779,7 @@ async function applyTeam(waitFor?: string[]) {
   // A bad value would leave the firewall restarting while apply reports success. Bun reads it from /opt/vinci/.env.
   internalAllow();
   authCheck();
-  writeFileSync('users.compose.yaml', renderCompose(daemons));
+  writeAtomic('users.compose.yaml', renderCompose(daemons, current), 0o600);
   await firewallUp();
   await moveOldNetworks(daemons, waitFor === undefined);
   hubFolder();
@@ -1717,7 +1731,7 @@ async function restoreInstall(folder: string) {
   // enabling someone later does not meet a volume Compose did not create.
   const daemons = manifest.people.map(({ id }) => id);
 
-  writeFileSync('users.compose.yaml', renderCompose(daemons));
+  writeAtomic('users.compose.yaml', renderCompose(daemons, team()), 0o600);
   await disksJob(disksScript, [path.resolve(disksFolder), String(diskBytes()), ...daemons]);
   await docker(['compose', 'create', ...daemons.map((id) => `daemon-${id}`)]);
 
@@ -2544,8 +2558,7 @@ function firewallRules(allow: [string, string][]): Record<keyof typeof firewallC
 
   return {
     forward: [
-      // The hub opens the daemon's port on that person's own network; nothing else between containers there, so a
-      // daemon cannot open a connection to the hub.
+      // On each person's bridge the hub reaches the daemon, and the daemon reaches the hub's MCP-only listener.
       ['-p', 'tcp', '-m', 'physdev', '--physdev-is-bridged', '-m', 'tcp', '--dport', String(daemonPort), '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'ACCEPT'],
       ['-m', 'physdev', '--physdev-is-bridged', '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP'],
       // DNS needs no rule: Docker's resolver asks the host's resolvers from the host itself, not from the daemon bridge.

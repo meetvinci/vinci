@@ -13,6 +13,8 @@
 
 Vinci is a bot backend installed with Docker. One hub per install takes identity from the Laravel API's Sanctum sessions (it checks the `vinci_session` cookie with the API) and routes each person to their own daemon, in its own container next to their sandbox. Each daemon serves one owner and runs each bot as a persistent Pi Durable agent. Web, iOS and macOS apps are clients of the install.
 
+Laravel owns the data MCP server and its tools in `apps/api/app/Mcp/`. The hub relays installed bots to its private endpoint. External clients use OAuth at the public endpoint.
+
 ### System
 
 ```mermaid

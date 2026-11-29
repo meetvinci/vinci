@@ -109,7 +109,7 @@ class Entities extends KnowledgeController
         } else {
             $query->orderByRaw("(e.properties -> ?::text) $order NULLS LAST", [$sort]);
         }
-        $page = $query->orderBy('e.id')->simplePaginate(50)->withQueryString();
+        $page = $query->orderBy('e.id')->simplePaginate(50, page: (int) ($data['page'] ?? 1))->withQueryString();
         return [
             'data' => $this->present($page->getCollection()),
             'page' => $page->currentPage(),
