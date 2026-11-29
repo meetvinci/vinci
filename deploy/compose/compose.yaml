@@ -168,6 +168,8 @@ services:
       DB_PASSWORD: ${VINCI_DB_PASSWORD:?set VINCI_DB_PASSWORD in .env}
     networks:
       api: {}
+    volumes:
+      - oauth-keys:/var/www/html/storage/oauth
 
   # The entrypoint starts as root to own the data and socket folders, then runs PostgreSQL as its own user: only the
   # capabilities for that. Compose cannot place a config file in a read-only container, so the first-start SQL comes in
@@ -221,3 +223,4 @@ volumes:
   # Each person's data/ipc folder, as ipc/<id>. Daemons mount only their own subfolder.
   ipc: {}
   postgres-data: {}
+  oauth-keys: {}

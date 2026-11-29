@@ -106,6 +106,15 @@ export async function mcpQueryConfig(
     }
   }
 
+  if (deps.hasDataServer) {
+    servers.set('vinci-data', {
+      name: 'vinci-data',
+      source: 'Vinci',
+      isBotLocal: false,
+      config: { url: 'http://hub:47191/mcp', headerCredentials: { Authorization: 'vinci-data-mcp' } },
+    });
+  }
+
   return { servers: [...servers.values()], diagnostics };
 
   async function mcpQueryConfigRead(source: string): Promise<McpSource> {

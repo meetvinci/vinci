@@ -65,9 +65,11 @@ Base a standalone PR or the first PR in a stack on the target. Base each success
 
 Write PR titles independently from commit titles. For a chain of two or more PRs, use `[n/N]` plus a short topic, such as `[5/9] Durable indexing`. Standalone PRs use the short topic alone.
 
-Lead with one sentence explaining what someone can now do. Show how it works through one concrete example. For a data model, a small table of actual columns can explain storage. For an API, show a real method, path, payload and the relevant part of the response. Use plain language and keep setup, risks and verification to the details reviewers need. Honor the repository template without repeating the same point across sections.
+Follow the [PR template](../../../.github/pull_request_template.md). In `Goal`, name the outcome in one sentence. In `Example`, take the perspective of whoever experiences the change: a user, operator, contributor, or caller. Show their prompt or action and the observable result. A bug fix can show the same input before and after. An internal refactor can show a caller diff and the behavior it preserves. A measured performance change can show the workload and its timings.
 
-Every PR needs a visual that answers its review question. For a new feature, illustrate the model, interaction or result directly. Use a before/after comparison or diff when both states exist and the difference explains the change. For example, one labeled relation between a person and a company explains a new data model; a diff of an existing endpoint's response explains a contract change.
+Use `Details` when the example leaves a practical question open. Choose the content to answer that question. A deployment change might need an upgrade command. A setting might need its default and override. Omit the section when the example stands alone. Keep routine checks in the handoff.
+
+For a creation workflow, start the example from an empty workspace. If storage matters, trace the write path and show the actual tables, fields, and relationships it creates. Label illustrative values. For an interface change, use Details to document each new or affected operation with its purpose and a valid call. For HTTP, show method, path and relevant response. For a tool, show its name and arguments. Use plain subheadings when a reference needs grouping.
 
 For a changelog entry, link to the Markdown on the PR branch and embed a screenshot of the **rendered docs page** in the description. Reviewers must be able to see it before merge. The preview can serve as the PR visual. Refresh it when the example, diagram or entry changes. If capture or upload fails, show a verified diagram, table or excerpt inline, retain the branch link, and disclose the preview gap.
 
@@ -79,7 +81,7 @@ For multi-PR chains, once URLs exist, put position, ordered links, dependencies,
 
 Read back every URL, base, head, body, and diff. Verify target/predecessor bases, remote heads against local branches, and that incremental diffs account for each batch exactly once. Resume partial publication from the missing step, retaining existing PRs.
 
-Assess the title, opening sentence, and visual together: do they explain this PR's purpose? Check accuracy, legibility, useful context, and actual rendering. Confirm required media verification from the reference is complete.
+Read the rendered body from the intended reader's perspective. Does the example demonstrate the goal? Can you trace its claims to the changed code, documentation or measurements? Check that Details answers a question the example leaves open. For an operation catalog, check coverage and inputs against the implementation. Confirm that each visual shows what its caption promises.
 
 **Done:** each PR has the correct base and a useful rendered visual. A stack also has review-order links.
 

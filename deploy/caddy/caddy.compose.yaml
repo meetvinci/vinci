@@ -89,8 +89,11 @@ services:
             respond 404
           }
 
-          handle /auth/* {
-            reverse_proxy api:8080
+          @apiPages path /auth/* /mcp /oauth/authorize /oauth/token /oauth/register /oauth/apps /oauth/apps/* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
+          handle @apiPages {
+            reverse_proxy api:8080 {
+              header_up X-Forwarded-Proto https
+            }
           }
 
           # No login cookie: the API answers with a redirect to the login page that returns here after login. The hub's
@@ -141,6 +144,7 @@ services:
     environment:
       # The hub checks each login and a person's own password change through the API's /internal/session routes, and the
       # admin panel adds, resets and removes accounts through /internal/users.
+      HUB_DATA_MCP: 'true'
       HUB_ACCOUNTS_URL: http://api:8080
       HUB_ACCOUNTS_TOKEN: ${API_INTERNAL_TOKEN:?set API_INTERNAL_TOKEN in .env}
     networks:
