@@ -32,6 +32,13 @@ class RelationValues
 
     public static function checkEntities(array $ids): void
     {
+        $deferred = request()->attributes->get('batch_relation_checks');
+        if ($deferred !== null) {
+            foreach ($ids as $id) {
+                $deferred[$id] = request()->attributes->get('batch_operation');
+            }
+            return;
+        }
         foreach (DB::table('entities')->whereIntegerInRaw('id', array_unique($ids))->get() as $entity) {
             foreach (EntityFields::definitions($entity->type)->where('kind', 'relation') as $field) {
                 self::check($entity->id, $field);

@@ -18,17 +18,21 @@ abstract class KnowledgeController extends Controller
             abort_if($id !== null && strlen($id) === 19 && strcmp($id, (string) PHP_INT_MAX) > 0, 404);
         }
 
-        return DB::transaction(function () use ($method, $parameters) {
-            if (in_array($method, ['index', 'show', 'query'], true)) {
-                // Read metadata and its physical columns under the same schema version.
-                DB::statement('SELECT pg_advisory_xact_lock_shared(hashtext(?))', [self::LOCK_NAME]);
-            } else {
-                // Schema edits, field patches and direct links share cross-table invariants.
-                DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [self::LOCK_NAME]);
-            }
+        try {
+            return DB::transaction(function () use ($method, $parameters) {
+                if (in_array($method, ['index', 'show', 'query', 'read', 'readEntity'], true)) {
+                    // Read metadata and its physical columns under the same schema version.
+                    DB::statement('SELECT pg_advisory_xact_lock_shared(hashtext(?))', [self::LOCK_NAME]);
+                } else {
+                    // Schema edits, field patches and direct links share cross-table invariants.
+                    DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', [self::LOCK_NAME]);
+                }
 
-            return parent::callAction($method, $parameters);
-        });
+                return parent::callAction($method, $parameters);
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            abort(409, 'Value conflicts with an existing unique key.');
+        }
     }
 
     protected function objectInput(\Illuminate\Http\Request $request, string $key): object

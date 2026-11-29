@@ -31,10 +31,46 @@ class Entities extends KnowledgeController
         return $rows;
     }
 
-    public function show(string $entity)
+    public function show(string $entity, bool $includeArchived = false)
     {
-        $row = DB::table('entities')->where('id', $entity)->whereNull('deleted_at')->firstOrFail();
+        $row = DB::table('entities')->where('id', $entity)->when(!$includeArchived, fn ($q) => $q->whereNull('deleted_at'))->firstOrFail();
         return $this->present(collect([$row]))->first();
+    }
+
+    public function readEntity(Request $request, string $entity)
+    {
+        $request->validate(['include_archived' => 'sometimes|boolean']);
+        return $this->show($entity, $request->boolean('include_archived'));
+    }
+
+    public function upsert(Request $request)
+    {
+        $data = $request->validate(['type' => ['required', self::KEY]]);
+        $type = $data['type'];
+        $match = (array) $this->objectInput($request, 'match');
+        abort_unless(count($match) === 1, 422, 'Supply one unique attribute in match.');
+        $key = array_key_first($match);
+        $value = $match[$key];
+        $field = EntityFields::definitions($type)->get($key);
+        abort_unless($field && $field->unique && $value !== null, 422, 'Match requires a non-null, declared unique attribute.');
+        EntityFields::checkValue($field, $value);
+        $props = $this->objectInput($request, 'properties');
+        abort_if(property_exists($props, $key) && $props->$key !== $value, 422, 'Match and properties disagree.');
+        $props->$key = $value;
+        $columns = DB::table(EntityStorage::table($type))->where(EntityStorage::column($key), '=', is_bool($value) ? (int) $value : $value);
+        $id = $columns->value('entity_id');
+        $payload = json_decode($request->getContent());
+        unset($payload->match);
+        $payload->properties = $props;
+        if ($id !== null) {
+            abort_if(DB::table('entities')->where('id', $id)->whereNotNull('deleted_at')->exists(), 409, 'The match is archived. Restore it explicitly.');
+            unset($payload->type);
+        }
+        $body = Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($payload, JSON_THROW_ON_ERROR));
+        if ($id !== null) {
+            return ['outcome' => 'updated', 'entity' => $this->update($body, $id)];
+        }
+        return ['outcome' => 'created', 'entity' => $this->store($body)->getData()];
     }
 
     public function index(Request $request)
@@ -46,6 +82,11 @@ class Entities extends KnowledgeController
     {
         $data = $request->validate([
             'type' => ['sometimes', self::KEY], 'page' => 'sometimes|integer|min:1',
+            'name' => 'sometimes|required|string', 'name_mode' => 'sometimes|in:exact,contains',
+            'state' => 'sometimes|in:active,archived,all', 'archived_after' => 'sometimes|date', 'archived_before' => 'sometimes|date',
+            'comparisons' => 'sometimes|array|list|max:20', 'comparisons.*' => 'required|array:field,op,value',
+            'comparisons.*.field' => ['required', self::KEY], 'comparisons.*.op' => 'required|in:lt,lte,gt,gte',
+            'comparisons.*.value' => 'required',
             'sort' => ['sometimes', self::KEY], 'order' => 'sometimes|in:asc,desc',
             'related' => 'sometimes|required|array:entity_id,label,direction', 'related.entity_id' => 'required_with:related|integer|min:1',
             'related.label' => ['sometimes', self::KEY], 'related.direction' => 'sometimes|in:incoming,outgoing',
@@ -85,7 +126,26 @@ class Entities extends KnowledgeController
                 $query->whereRaw('(e.properties -> ?::text) = ?::jsonb', [$key, json_encode($value, JSON_THROW_ON_ERROR)]);
             }
         }
-        $query->whereNull('e.deleted_at');
+        $state = $data['state'] ?? 'active';
+        if ($state !== 'all') {
+            $state === 'active' ? $query->whereNull('e.deleted_at') : $query->whereNotNull('e.deleted_at');
+        }
+        foreach (['archived_after' => '>=', 'archived_before' => '<'] as $key => $op) {
+            if (isset($data[$key])) {
+                $query->where('e.deleted_at', $op, $data[$key]);
+            }
+        }
+        if (isset($data['name'])) {
+            ($data['name_mode'] ?? 'exact') === 'exact' ? $query->where('e.name', $data['name'])
+                : $query->whereRaw('strpos(lower(e.name), lower(?)) > 0', [$data['name']]);
+        }
+        foreach ($data['comparisons'] ?? [] as $comparison) {
+            $field = isset($fields) ? $fields->get($comparison['field']) : null;
+            abort_unless($field && in_array($field->kind, ['number', 'date', 'datetime'], true), 422, 'Comparisons require a model and a number, date or datetime attribute.');
+            EntityFields::checkValue($field, $comparison['value']);
+            $operators = ['lt' => '<', 'lte' => '<=', 'gt' => '>', 'gte' => '>='];
+            $query->where('d.'.EntityStorage::column($field->key), $operators[$comparison['op']], $comparison['value']);
+        }
         if (isset($data['related'])) {
             $related = $data['related'];
             $links = RelationValues::visible();

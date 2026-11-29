@@ -24,7 +24,7 @@ class EntityFields extends KnowledgeController
         ]);
         $fields = self::definitions($type);
         abort_if($fields->has($data['key']), 409, 'Field already exists.');
-        $field = (object) ($data + ['type' => $type, 'label' => $data['key'], 'required' => false,
+        $field = (object) ($data + ['type' => $type, 'label' => $data['key'], 'required' => false, 'unique' => false,
             'settings' => (object) [], 'position' => 1 + ($fields->max('position') ?? 0)]);
         return response()->json($this->save($request, $field, true), 201);
     }
@@ -39,7 +39,7 @@ class EntityFields extends KnowledgeController
 
     private function save(Request $request, object $field, bool $create = false)
     {
-        $rules = ['label' => 'sometimes|required|string|max:255', 'required' => 'sometimes|boolean:strict'];
+        $rules = ['label' => 'sometimes|required|string|max:255', 'required' => 'sometimes|boolean:strict', 'unique' => 'sometimes|boolean:strict'];
         $rules += match ($field->kind) {
             'relation' => ['settings' => 'sometimes|required|array:label,direction,target_type,many',
                 'settings.label' => ['required_with:settings', self::KEY], 'settings.direction' => 'required_with:settings|in:incoming,outgoing',
@@ -51,6 +51,9 @@ class EntityFields extends KnowledgeController
         };
         $data = $request->validate($rules);
         $field->label = $data['label'] ?? $field->label;
+        $wasUnique = $field->unique;
+        $field->unique = $data['unique'] ?? $wasUnique;
+        abort_if($field->unique && in_array($field->kind, ['multi_select', 'relation'], true), 422, 'Unique keys require a scalar attribute.');
         $wasRequired = $field->required;
         $field->required = $data['required'] ?? $field->required;
         $field->settings = (object) ($data['settings'] ?? $field->settings);
@@ -71,7 +74,11 @@ class EntityFields extends KnowledgeController
             $properties = json_decode($entity->properties);
             if ($field->kind === 'relation') {
                 abort_if(property_exists($properties, $field->key), 409, 'An entity stores a property with this key.');
-                RelationValues::check($entity->id, $field);
+                if (request()->attributes->has('batch_relation_checks')) {
+                    RelationValues::checkEntities([$entity->id]);
+                } else {
+                    RelationValues::check($entity->id, $field);
+                }
             } else {
                 self::checkValue($field, $properties->{$field->key} ?? null);
             }
@@ -80,12 +87,18 @@ class EntityFields extends KnowledgeController
             if ($create) {
                 EntityStorage::promote($field);
             }
+            if ($field->unique !== $wasUnique) {
+                $index = 'uq_'.substr(hash('sha256', "$field->type:$field->key"), 0, 59);
+                $table = EntityStorage::sqlTable($field->type);
+                $column = EntityStorage::column($field->key);
+                DB::statement($field->unique ? "CREATE UNIQUE INDEX $index ON $table (\"$column\")" : "DROP INDEX entity.$index");
+            }
             if ($field->required !== $wasRequired || ($create && $field->required)) {
                 EntityStorage::required($field);
             }
         }
         DB::table('entity_fields')->updateOrInsert(['type' => $field->type, 'key' => $field->key],
-            ['label' => $field->label, 'required' => $field->required, 'kind' => $field->kind,
+            ['unique' => $field->unique, 'label' => $field->label, 'required' => $field->required, 'kind' => $field->kind,
                 'settings' => json_encode($field->settings, JSON_THROW_ON_ERROR), 'position' => $field->position]);
         return $field;
     }
