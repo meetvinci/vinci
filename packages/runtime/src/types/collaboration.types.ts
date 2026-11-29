@@ -114,6 +114,13 @@ export interface CollaborationDeliverParams extends CollaborationContextParams {
   isMain: boolean;
 }
 
+export interface CollaborationExchangeParams extends CollaborationContextParams {
+  taskId: number;
+  input: CollaborationDeliveryInput;
+  result: CollaborationResult;
+  mainConversationId: PiDurableTypes.ConversationId;
+}
+
 export interface CollaborationPrivateBinding extends PiDurableTypes.JsonObject {
   conversationId: PiDurableTypes.ConversationId | null;
 }

@@ -8,6 +8,7 @@ export const ENTRY = {
   compaction: 'pi.compaction',
   peerMessage: 'bots.bot-message',
   peerReply: 'bots.bot-reply',
+  peerExchange: 'bots.bot-exchange',
   subagentReport: 'bots.subagent-report',
   ownerNote: 'bots.owner-note',
   routineRun: 'bots.routine-run',
@@ -33,6 +34,16 @@ export const entryPeerReply = entryPeerMessage.extend({
     }),
     z.object({ status: z.literal('unanswered'), reason: z.string() }),
   ]),
+});
+
+export const entryPeerExchange = z.object({
+  fromBotId: z.uuid(),
+  toBotId: z.uuid(),
+  deliveryId: z.number().int().positive(),
+  conversationId: z.number().int().positive(),
+  request: z.string(),
+  answer: z.string().nullable(),
+  reason: z.string().optional(),
 });
 
 export const entrySubagentReport = z.object({
@@ -67,6 +78,7 @@ export const entryCallSummary = z.object({
 
 export type EntryPeerMessage = z.infer<typeof entryPeerMessage>;
 export type EntryPeerReply = z.infer<typeof entryPeerReply>;
+export type EntryPeerExchange = z.infer<typeof entryPeerExchange>;
 export type EntrySubagentReport = z.infer<typeof entrySubagentReport>;
 export type EntryOwnerNote = z.infer<typeof entryOwnerNote>;
 export type EntryRoutineRun = z.infer<typeof entryRoutineRun>;

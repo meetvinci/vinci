@@ -56,6 +56,8 @@ export const COLLABORATION = {
   delivery: 'bots.bot-delivery',
   message: ENTRY.peerMessage,
   reply: ENTRY.peerReply,
+  exchange: ENTRY.peerExchange,
+  exchangeTextChars: 2000,
   note: ENTRY.ownerNote,
   turnInputs: new Set<string>(['pi.user', ENTRY.routineRun, REPLY.entryKind, ATTACHMENT.entryKind, ENTRY.peerMessage, ENTRY.peerReply, ENTRY.ownerNote, ENTRY.callRequest]),
 } as const;
