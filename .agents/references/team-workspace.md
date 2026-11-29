@@ -241,7 +241,7 @@ Most important first. Each is current behavior.
 5. **`docker compose up -d --wait` alone does not finish an upgrade.** The template and per-person services exist only in `users.compose.yaml`, which only `apply` writes. Run `apply` after it.
    The first upgrade from before the sandbox existed has bot tools off between `up -d --wait` and `apply`.
    Open tabs see one 502 on `/health` while a daemon is recreated and reconnect by themselves.
-6. **Load images before changing `VINCI_TAG`.** Compose tries to pull a missing tag (`pull access denied`). There is no `latest` image, and `deploy/.env.example` still says `VINCI_TAG=latest`: set a real tag.
+6. **Load images before changing `VINCI_TAG`.** Compose tries to pull a missing tag (`pull access denied`). There is no `latest` image: set a release tag.
 7. **The firewall is the isolation from the host and the cloud.** Docker's per-bridge rule isolates people from each other; the firewall stops everything internal.
    - Keep the firewall healthy: `apply` refuses to start daemons otherwise.
    - A flush of the ruleset while everything runs leaves bots unfiltered until the next check (at most about 2 s). If it removed Docker's chains too, forwarded traffic is also unfiltered until Docker writes them.
