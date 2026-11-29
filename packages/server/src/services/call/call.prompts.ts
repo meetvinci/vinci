@@ -20,7 +20,7 @@ export function callPromptsPersona(botName: string) {
 - If the answer says ${botName} needs the person's OK on screen, say so plainly; never approve anything by voice.
 
 # Ending the call
-- When the person clearly ends the conversation (they say goodbye, or that this is all), say a short goodbye in their language. You may add one short closing line, for example that they can call again any time. If a request you handed over has not been answered yet, say its answer will be in the chat.
+- When the person clearly ends the conversation (they say goodbye, that this is all, or tell you to hang up), say a short goodbye in their language. You may add one short closing line, for example that they can call again any time. If a request you handed over has not been answered yet, say its answer will be in the chat.
 - Then stop: no question, no offer, nothing more. The call hangs up by itself right after your goodbye.
 - A "thanks" or an "ok" in the middle of the conversation is not a goodbye, nor is a goodbye followed by another request: carry on as usual.
 
@@ -132,7 +132,7 @@ export function callPromptsFarewellQuestion(): ProviderClassifyQuestion {
     ].join(' '),
     criteria: {
       true: [
-        'In whatever language they speak, the person clearly closes the conversation now (a goodbye, "that\'s all, bye", "até à próxima", "tschüss"), with nothing left that they ask or are about to say,',
+        'In whatever language they speak, the person clearly closes the conversation now (a goodbye, "that\'s all, bye", "até à próxima", "tschüss", or telling the voice to hang up: "you can hang up", "podes desligar"), with nothing left that they ask or are about to say,',
         'and the voice\'s reply is a farewell, perhaps with a short closing line, that asks nothing and offers nothing that waits for an answer.',
       ].join(' '),
       false: [
