@@ -254,5 +254,7 @@
   "admin_user_advanced_failed": "Impossible de modifier le paramètre avancé. Réessayez.",
   "admin_preview_setting_call_allowed": "Autoriser les appels",
   "admin_preview_setting_call_max_minutes": "Appel le plus long",
-  "admin_preview_setting_call_daily_minutes": "Minutes d’appel par personne et par jour"
+  "admin_preview_setting_call_daily_minutes": "Minutes d’appel par personne et par jour",
+  "admin_preview_setting_call_voice": "Voix des appels",
+  "admin_preview_setting_speech_voice": "Voix de lecture à voix haute"
 }

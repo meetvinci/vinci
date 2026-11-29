@@ -1,6 +1,6 @@
 import { match, P } from 'ts-pattern';
 import { RUNTIME_CLOCK } from '@repo/runtime/server';
-import { callStoredDailyMinutes, callStoredMaxMinutes, callStoredUsage } from '../../types/call.types';
+import { callStoredDailyMinutes, callStoredMaxMinutes, callStoredUsage, callStoredVoice } from '../../types/call.types';
 import { CALL_SERVICE } from './call.constants';
 import { callPromptsApproval } from './call.prompts';
 import type * as CallTypes from '../../types/call.types';
@@ -9,13 +9,14 @@ import type { CallEvent } from '@repo/contracts/universal';
 
 export async function callStoredSettings(settings: SettingsService) {
   const records = new Map((await settings.queries.get({
-    keys: [CALL_SERVICE.allowedSetting, CALL_SERVICE.maxMinutesSetting, CALL_SERVICE.dailyMinutesSetting],
+    keys: [CALL_SERVICE.allowedSetting, CALL_SERVICE.maxMinutesSetting, CALL_SERVICE.dailyMinutesSetting, CALL_SERVICE.voiceSetting],
   })).map(({ key, value }) => [key, value]));
 
   return {
     isAllowed: records.get(CALL_SERVICE.allowedSetting) === 'true',
     maxMinutes: callStoredMaxMinutes.parse(records.get(CALL_SERVICE.maxMinutesSetting)),
     dailyMinutes: callStoredDailyMinutes.parse(records.get(CALL_SERVICE.dailyMinutesSetting)),
+    voice: callStoredVoice.parse(records.get(CALL_SERVICE.voiceSetting)),
   };
 }
 

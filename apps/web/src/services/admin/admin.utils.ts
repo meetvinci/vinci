@@ -148,6 +148,8 @@ export function adminPreviewName({ kind, name }: UniversalTypes.AdminPreviewItem
     .with({ kind: 'toolSetting', name: 'callIsAllowed' }, () => m.admin_preview_setting_call_allowed())
     .with({ kind: 'toolSetting', name: 'callMaxMinutes' }, () => m.admin_preview_setting_call_max_minutes())
     .with({ kind: 'toolSetting', name: 'callDailyMinutes' }, () => m.admin_preview_setting_call_daily_minutes())
+    .with({ kind: 'toolSetting', name: 'callVoice' }, () => m.admin_preview_setting_call_voice())
+    .with({ kind: 'toolSetting', name: 'speechVoice' }, () => m.admin_preview_setting_speech_voice())
     .with({ kind: 'toolSetting', name: 'approvalDefaults' }, () => m.admin_preview_setting_approval_defaults())
     .with({ kind: 'secretSetting', name: 'mode' }, () => m.admin_preview_setting_secret_mode())
     .with({ kind: 'sourceSetting', name: 'skills' }, () => m.admin_preview_setting_skills())

@@ -142,7 +142,7 @@ In the admin panel: delete them. Their login account and every login of it go, t
 With the voice key set you can also let people **call** a bot: a spoken conversation in the web app, like a phone call. A voice model from OpenAI (GPT-Live) listens and talks; every real request goes to the bot itself, which answers with its own model, memory and tools, as in the chat. Calls are off until you switch them on:
 
 1. In the admin panel open **Global settings → Tools**.
-2. Under **Calls**, below the voice key, turn on **Allow calls**. Optionally change **Longest call** (30 min by default, up to 120) and **Call minutes per person per day** (120 by default).
+2. Under **Calls**, below the voice key, turn on **Allow calls**. Optionally change **Call voice** (Bossa by default; a language next to a name is the accent the voice was made for, and every voice speaks other languages too, so listen before you choose), **Longest call** (30 min by default, up to 120) and **Call minutes per person per day** (120 by default). A new voice is used from the next call on.
 3. Each change saves at once. Everyone whose Tools follow global gets it within seconds; the **Call** button appears in each bot's chat the next time their app checks.
 
 Turning **Allow calls** off, or removing the voice key, ends any call in progress. A person whose Tools you override keeps their own setting.
@@ -205,7 +205,7 @@ People can talk instead of typing in the web app's chat box, and hear the bots' 
 1. In the admin panel open **Global settings → Tools**.
 2. Paste the key in **Voice → OpenAI API key for voice** and press **Save**.
 
-Every person whose Tools follow global gets it within seconds, and the buttons appear the next time their app checks (within a minute, or on reload). Without a key nobody sees the microphone or the read-aloud buttons. **Remove key** takes them away again. The key is separate from the model keys: an install whose bots use Anthropic, xAI or any other provider can still offer voice, and an OpenAI model key in `/opt/vinci/.env` is not used for it. A key saved before reading aloud existed is the same key: nothing to do.
+Every person whose Tools follow global gets it within seconds, and the buttons appear the next time their app checks (within a minute, or on reload). Without a key nobody sees the microphone or the read-aloud buttons. **Remove key** takes them away again. Under **Read aloud**, **Read-aloud voice** picks the voice that reads replies (Cedar by default); it applies from the next reply read aloud. The key is separate from the model keys: an install whose bots use Anthropic, xAI or any other provider can still offer voice, and an OpenAI model key in `/opt/vinci/.env` is not used for it. A key saved before reading aloud existed is the same key: nothing to do.
 
 Who can see the key: nobody. Each person's Vinci keeps it encrypted with the other secrets; the apps only learn whether a key is set, and neither a person's device nor a bot can read or change it (a device that tries gets *Your admin manages this*). Only you set it, in the panel; to give one person a different key, override their Tools there and set it on their page.
 

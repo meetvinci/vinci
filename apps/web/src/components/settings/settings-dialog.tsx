@@ -26,6 +26,7 @@ import { SettingsManaged } from '@/components/settings/settings-managed';
 import { SettingsModelSwap } from '@/components/settings/settings-model-swap';
 import { SettingsModels } from '@/components/settings/settings-models';
 import { SettingsModelsDefault } from '@/components/settings/settings-models-default';
+import { SettingsSpeech } from '@/components/settings/settings-speech';
 import { SettingsTools } from '@/components/settings/settings-tools';
 import { SettingsTranscription } from '@/components/settings/settings-transcription';
 import { useMutationPending } from '@/hooks/use-mutation-pending';
@@ -220,6 +221,7 @@ function SettingsDialogSection({ connection, section, view, modelKey, deviceId, 
         <SettingsToolsPolicy />
         {scope.isAdmin || team.isAdvanced ? <SettingsManaged section="tools"><SettingsTools isReadOnly={isLocked} /></SettingsManaged> : null}
         {scope.isAdmin ? <SettingsManaged section="tools"><SettingsTranscription isReadOnly={isLocked} /></SettingsManaged> : null}
+        {scope.isAdmin ? <SettingsManaged section="tools"><SettingsSpeech isReadOnly={isLocked} /></SettingsManaged> : null}
         {scope.isAdmin ? <SettingsManaged section="tools"><SettingsCall isReadOnly={isLocked} /></SettingsManaged> : null}
       </div>
     ))

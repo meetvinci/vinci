@@ -1,4 +1,6 @@
 import { settingsSection } from '@repo/contracts/universal';
+import { m } from '@repo/i18n/client';
+import { getLocale } from '@repo/i18n/runtime';
 import { match, P } from 'ts-pattern';
 import { SETTINGS_TEAM_ADVANCED, SETTINGS_TEAM_HIDDEN } from '@/services/settings/settings.constants';
 import type { SettingsDialogState, SettingsDialogStateParams, SettingsTeamVisibleParams } from '@/types/settings.types';
@@ -22,4 +24,11 @@ export function settingsDialogState({ isTheme, tab, model, deviceId, providerId 
 
 export function settingsIsTeamVisible({ isTeam, isAdvanced, section }: SettingsTeamVisibleParams): boolean {
   return !isTeam || !(SETTINGS_TEAM_HIDDEN.includes(section) || (!isAdvanced && SETTINGS_TEAM_ADVANCED.includes(section)));
+}
+
+export function settingsVoiceLabel(voice: string, accent: string | undefined): string {
+  const name = `${voice.charAt(0).toUpperCase()}${voice.slice(1)}`;
+  const language = accent ? new Intl.DisplayNames([getLocale()], { type: 'language' }).of(accent) : undefined;
+
+  return language ? m.settings_voice_accent({ voice: name, language }) : name;
 }

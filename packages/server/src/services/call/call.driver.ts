@@ -5,7 +5,7 @@ import { callProviderMessage, callProviderSession } from '../../types/call.types
 import { CALL_SERVICE } from './call.constants';
 import type * as CallTypes from '../../types/call.types';
 
-export async function callDriverCreate({ apiKey, sdpOffer, instructions }: CallTypes.CallDriverCreateParams): Promise<CallTypes.CallDriverCreated> {
+export async function callDriverCreate({ apiKey, sdpOffer, instructions, voice }: CallTypes.CallDriverCreateParams): Promise<CallTypes.CallDriverCreated> {
   const response = await fetch(CALL_SERVICE.sessionsUrl, {
     method: 'POST',
     headers: { 'authorization': `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -13,7 +13,7 @@ export async function callDriverCreate({ apiKey, sdpOffer, instructions }: CallT
       session: {
         model: CALL_SERVICE.model,
         instructions,
-        audio: { output: { voice: CALL_SERVICE.voice } },
+        audio: { output: { voice } },
         delegation: { type: 'client', acknowledgement_delay_ms: CALL_SERVICE.acknowledgementDelayMs },
         store: false,
       },

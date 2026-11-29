@@ -1,4 +1,5 @@
 import { useRpc, useSettingsCall } from '@repo/client/react';
+import { CALL } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { Label } from '@repo/ui/label';
 import { PanelContent, PanelDescription, PanelRow, PanelTitle } from '@repo/ui/panel';
@@ -7,6 +8,7 @@ import { SettingsGroup } from '@repo/ui/settings/settings-group';
 import { Switch } from '@repo/ui/switch';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useId } from 'react';
+import { SettingsVoice } from '@/components/settings/settings-voice';
 import { SETTINGS_CALL } from '@/services/settings/settings.constants';
 
 interface SettingsCallProps {
@@ -35,6 +37,15 @@ export function SettingsCall({ isReadOnly }: SettingsCallProps) {
           onCheckedChange={(isAllowed) => save.save({ isAllowed })}
         />
       </PanelRow>
+      <SettingsVoice
+        accents={CALL.voiceAccents}
+        description={m.settings_call_voice_hint()}
+        disabled={isDisabled}
+        title={m.settings_call_voice()}
+        value={settings.voice}
+        voices={CALL.voices}
+        onChange={(voice) => save.save({ voice })}
+      />
       <SettingsCallMinutes
         description={m.settings_call_max_minutes_hint()}
         disabled={isDisabled}

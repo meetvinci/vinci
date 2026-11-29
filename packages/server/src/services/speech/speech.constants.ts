@@ -3,7 +3,7 @@ export const SPEECH_SERVICE = {
   model: 'gpt-realtime-2.1-mini',
   protocols: ['realtime'],
   keyProtocol: 'openai-insecure-api-key.',
-  voice: 'cedar',
+  voiceSetting: 'speech.voice',
   reasoningEffort: 'low',
   timeoutMs: 120_000,
   chunkBytes: 9600,

@@ -254,5 +254,7 @@
   "admin_user_advanced_failed": "Die erweiterte Einstellung konnte nicht geändert werden. Versuche es erneut.",
   "admin_preview_setting_call_allowed": "Anrufe erlauben",
   "admin_preview_setting_call_max_minutes": "Längster Anruf",
-  "admin_preview_setting_call_daily_minutes": "Anrufminuten pro Person und Tag"
+  "admin_preview_setting_call_daily_minutes": "Anrufminuten pro Person und Tag",
+  "admin_preview_setting_call_voice": "Stimme für Anrufe",
+  "admin_preview_setting_speech_voice": "Stimme zum Vorlesen"
 }

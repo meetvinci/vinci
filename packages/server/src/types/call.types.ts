@@ -1,11 +1,11 @@
-import { CALL } from '@repo/contracts/universal';
+import { CALL, callVoice } from '@repo/contracts/universal';
 import { z } from 'zod';
 import type { BotService } from '../services/bot/bot.service';
 import type { ConversationService } from '../services/conversation/conversation.service';
 import type { SettingsService } from '../services/settings/settings.service';
 import type { SpeechService } from '../services/speech/speech.service';
 import type { TranscriptionService } from '../services/transcription/transcription.service';
-import type { CallEndReason, CallEvent } from '@repo/contracts/universal';
+import type { CallEndReason, CallEvent, CallVoice } from '@repo/contracts/universal';
 import type { ProviderService, RuntimeService } from '@repo/runtime/server';
 
 export interface CallServiceDeps {
@@ -119,6 +119,7 @@ export interface CallDriverCreateParams {
   apiKey: string;
   sdpOffer: string;
   instructions: string;
+  voice: CallVoice;
 }
 
 export interface CallDriverCreated {
@@ -181,6 +182,8 @@ export const callProviderMessage = callJson.pipe(callProviderEvent);
 export const callStoredUsage = callJson.pipe(z.object({ day: z.string(), seconds: z.number().nonnegative() }));
 
 export const callStoredMaxMinutes = z.coerce.number().int().min(1).max(CALL.maxMinutes).catch(CALL.defaultMaxMinutes);
+
+export const callStoredVoice = callVoice.catch(CALL.defaultVoice);
 
 export const callStoredDailyMinutes = z.coerce.number().int().min(1).max(CALL.maxDailyMinutes).catch(CALL.defaultDailyMinutes);
 

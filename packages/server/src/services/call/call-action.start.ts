@@ -102,6 +102,7 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
       apiKey,
       sdpOffer,
       instructions: callPromptsPersona(bot.name),
+      voice: settings.voice,
     });
 
     const maxMs = settings.maxMinutes * 60_000;
@@ -164,6 +165,7 @@ export async function callActionStart(deps: CallRuntimeDeps, { botId, sdpOffer, 
       message: 'Call started',
       callId: call.id,
       botId,
+      voice: settings.voice,
     });
 
     return { callId: call.id, sdpAnswer: created.sdpAnswer, endsAt: call.endsAt };

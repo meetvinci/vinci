@@ -1,12 +1,17 @@
 import { SPEECH } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
+import { speechQuerySettings } from './speech-query.settings';
 import { speechDriverSpeak } from './speech.driver';
 import { speechText } from './speech.utils';
 import type { SpeechServiceDeps, SpeechSpeakParams } from '../../types/speech.types';
 import type { SpeechChunk } from '@repo/contracts/universal';
 
-export async function* speechActionSpeak({ transcription }: SpeechServiceDeps, { text, signal }: SpeechSpeakParams): AsyncGenerator<SpeechChunk> {
-  const { apiKey } = await transcription.queries.export();
+export async function* speechActionSpeak(deps: SpeechServiceDeps, { text, signal }: SpeechSpeakParams): AsyncGenerator<SpeechChunk> {
+  const [{ apiKey }, { voice }] = await Promise.all([
+    deps.transcription.queries.export(),
+    speechQuerySettings(deps),
+  ]);
+
   const spoken = speechText(text);
 
   if (apiKey === null) {
@@ -20,6 +25,7 @@ export async function* speechActionSpeak({ transcription }: SpeechServiceDeps, {
   yield* speechDriverSpeak({
     apiKey,
     text: spoken,
+    voice,
     signal,
   });
 }
