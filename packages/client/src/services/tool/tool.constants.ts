@@ -19,6 +19,8 @@ export const TOOL_SUBAGENT = 'bot_subagent';
 
 export const TOOL_PEER_NAMES = new Set(['bot_message', 'bot_ask']);
 
+export const TOOL_PEER_ASK = 'bot_ask';
+
 export const TOOL_ARTIFACT_NAMES = new Set(['bot_artifact_create', 'bot_artifact_update']);
 
 export const TOOL_PRESENTATIONS = new Map<string, ToolTypes.ToolPresentationDefinition>([

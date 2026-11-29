@@ -2,6 +2,7 @@ import { defineTask } from '@earendil-works/pi-durable';
 import { match, P } from 'ts-pattern';
 import { runtimeBotConversations } from '../runtime/runtime.constants';
 import { collaborationActionDeliver } from './collaboration-action.deliver';
+import { collaborationActionExchange } from './collaboration-action.exchange';
 import { COLLABORATION } from './collaboration.constants';
 import { collaborationFailureNote, collaborationReport } from './collaboration.utils';
 import type * as CollaborationTypes from '../../types/collaboration.types';
@@ -27,6 +28,26 @@ export function collaborationDeliveryTask({ directory }: Pick<CollaborationTypes
             context,
           }))
           .otherwise(() => ({ status: 'unanswered' as const, reason: 'Recipient bot is unavailable.' }));
+
+        await match({
+          store,
+          mainConversationId: main?.conversationId,
+          isMain,
+        })
+          .with({
+            store: P.nonNullable,
+            mainConversationId: P.nonNullable,
+            isMain: false,
+          }, ({ store: harness, mainConversationId }) => (
+            collaborationActionExchange({ harness }, {
+              taskId: task.id,
+              input,
+              result,
+              mainConversationId,
+              context,
+            })
+          ))
+          .otherwise(() => undefined);
 
         await api.commit(() => match(input.mode)
           .with('ask', () => ({ status: 'terminal' as const, outcome: { status: 'completed' as const, result } }))

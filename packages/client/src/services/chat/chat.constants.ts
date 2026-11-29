@@ -5,6 +5,7 @@ export const CHAT = {
   activityElapsedMinSeconds: 5,
   activityReplyTools: new Set<string>([REACTION.toolName, GIF.toolName]),
   preambleMaxLength: 200,
+  exchangeRequestMaxLength: 64,
   preambleKey: 'vinciPreamble',
   preambleMetadata: { vinciPreamble: {} },
   commentaryPhase: '"phase":"commentary"',

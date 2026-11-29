@@ -1,8 +1,8 @@
 import type * as ToolEventTypes from '../../types/tool-event.types';
 
 export const TOOL_EVENTS = new Map<string, ToolEventTypes.ToolEventSource>([
-  ['bot_message', { kind: 'peers' }],
-  ['bot_ask', { kind: 'peers' }],
+  ['bot_message', { kind: 'exchange' }],
+  ['bot_ask', { kind: 'exchange' }],
   ['bot_routine_create', { kind: 'routine', action: 'create' }],
   ['bot_routine_update', { kind: 'routine', action: 'update' }],
   ['bot_routine_run', { kind: 'routine', action: 'run' }],

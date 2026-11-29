@@ -25,4 +25,10 @@ export const CALL_SERVICE = {
   replyMaxChars: 1200,
   toolOutputMaxChars: 240,
   requestMaxTools: 12,
+  farewellQuietMs: 1200,
+  farewellTailMs: 700,
+  farewellMaxWaitMs: 10_000,
+  farewellThreshold: 0.9,
+  farewellLines: 6,
+  farewellLineMaxChars: 600,
 } as const;

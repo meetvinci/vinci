@@ -77,10 +77,10 @@ import { Route as adminAdminDotusersDotuserIdDotbotsDotbotIdDotresetRouteImport 
 import { Route as adminAdminDotusersDotuserIdDotdevicesDotdeviceIdDotrevokeRouteImport } from "./../routes/admin/admin.users.$userId.devices.$deviceId.revoke";
 import { Route as adminAdminDotusersDotuserIdDotsettingsDotmodelsDotmodelRouteImport } from "./../routes/admin/admin.users.$userId.settings.models.$model";
 import { Route as roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRouteImport } from "./../routes/rooms/rooms.direct.$handle.todos.$todoId.delete";
-import { Route as roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport } from "./../routes/rooms/rooms.direct.$handle.with.$peer";
 import { Route as adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRouteImport } from "./../routes/admin/admin.users.$userId.bots.$botId.mcp.edit";
 import { Route as adminAdminDotusersDotuserIdDotbotsDotbotIdDotskillsDotlocalRouteImport } from "./../routes/admin/admin.users.$userId.bots.$botId.skills.local";
 import { Route as adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRouteImport } from "./../routes/admin/admin.users.$userId.settings.providers.$providerId.logout";
+import { Route as roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport } from "./../routes/rooms/rooms.direct.$handle.with.$peer";
 import { Route as adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRouteImport } from "./../routes/admin/admin.users.$userId.bots.$botId.mcp.$server.remove";
 
 const indexRoute = indexRouteImport.update({
@@ -471,12 +471,6 @@ const roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRoute =
     path: "/$todoId/delete",
     getParentRoute: () => roomsRoomsDotdirectDothandleDottodosRoute,
   } as any);
-const roomsRoomsDotdirectDothandleDotwithDotpeerRoute =
-  roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport.update({
-    id: "/with/$peer/$conversationId",
-    path: "/with/$peer/$conversationId",
-    getParentRoute: () => roomsRoomsDotdirectDothandleRoute,
-  } as any);
 const adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRoute =
   adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRouteImport.update({
     id: "/mcp/edit",
@@ -499,6 +493,12 @@ const adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRo
       getParentRoute: () => adminAdminDotusersDotuserIdDotsettingsRoute,
     } as any,
   );
+const roomsRoomsDotdirectDothandleDotwithDotpeerRoute =
+  roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport.update({
+    id: "/with/$peer/$conversationId/$deliveryId",
+    path: "/with/$peer/$conversationId/$deliveryId",
+    getParentRoute: () => roomsRoomsDotdirectDothandleRoute,
+  } as any);
 const adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRoute =
   adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRouteImport.update(
     {
@@ -576,10 +576,10 @@ export interface FileRoutesByFullPath {
   "/admin/users/$userId/settings/models/$model": typeof adminAdminDotusersDotuserIdDotsettingsDotmodelsDotmodelRoute;
   "/admin/users/$userId/bots/$botId/": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotindexRoute;
   "/rooms/direct/$handle/todos/$todoId/delete": typeof roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRoute;
-  "/rooms/direct/$handle/with/$peer/$conversationId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/edit": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRoute;
   "/admin/users/$userId/bots/$botId/skills/local": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotskillsDotlocalRoute;
   "/admin/users/$userId/settings/providers/$providerId/logout": typeof adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRoute;
+  "/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/$server/remove": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRoute;
 }
 export interface FileRoutesByTo {
@@ -641,10 +641,10 @@ export interface FileRoutesByTo {
   "/admin/users/$userId/settings/models/$model": typeof adminAdminDotusersDotuserIdDotsettingsDotmodelsDotmodelRoute;
   "/admin/users/$userId/bots/$botId": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotindexRoute;
   "/rooms/direct/$handle/todos/$todoId/delete": typeof roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRoute;
-  "/rooms/direct/$handle/with/$peer/$conversationId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/edit": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRoute;
   "/admin/users/$userId/bots/$botId/skills/local": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotskillsDotlocalRoute;
   "/admin/users/$userId/settings/providers/$providerId/logout": typeof adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRoute;
+  "/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/$server/remove": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRoute;
 }
 export interface FileRoutesById {
@@ -717,10 +717,10 @@ export interface FileRoutesById {
   "/admin/users/$userId/settings/models/$model": typeof adminAdminDotusersDotuserIdDotsettingsDotmodelsDotmodelRoute;
   "/admin/users/$userId/bots/$botId/": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotindexRoute;
   "/_chat/rooms/direct/$handle/todos/$todoId/delete": typeof roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRoute;
-  "/_chat/rooms/direct/$handle/with/$peer/$conversationId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/edit": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDoteditRoute;
   "/admin/users/$userId/bots/$botId/skills/local": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotskillsDotlocalRoute;
   "/admin/users/$userId/settings/providers/$providerId/logout": typeof adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRoute;
+  "/_chat/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId": typeof roomsRoomsDotdirectDothandleDotwithDotpeerRoute;
   "/admin/users/$userId/bots/$botId/mcp/$server/remove": typeof adminAdminDotusersDotuserIdDotbotsDotbotIdDotmcpDotserverDotremoveRoute;
 }
 export interface FileRouteTypes {
@@ -793,10 +793,10 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/settings/models/$model"
     | "/admin/users/$userId/bots/$botId/"
     | "/rooms/direct/$handle/todos/$todoId/delete"
-    | "/rooms/direct/$handle/with/$peer/$conversationId"
     | "/admin/users/$userId/bots/$botId/mcp/edit"
     | "/admin/users/$userId/bots/$botId/skills/local"
     | "/admin/users/$userId/settings/providers/$providerId/logout"
+    | "/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId"
     | "/admin/users/$userId/bots/$botId/mcp/$server/remove";
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -858,10 +858,10 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/settings/models/$model"
     | "/admin/users/$userId/bots/$botId"
     | "/rooms/direct/$handle/todos/$todoId/delete"
-    | "/rooms/direct/$handle/with/$peer/$conversationId"
     | "/admin/users/$userId/bots/$botId/mcp/edit"
     | "/admin/users/$userId/bots/$botId/skills/local"
     | "/admin/users/$userId/settings/providers/$providerId/logout"
+    | "/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId"
     | "/admin/users/$userId/bots/$botId/mcp/$server/remove";
   id:
     | "__root__"
@@ -933,10 +933,10 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/settings/models/$model"
     | "/admin/users/$userId/bots/$botId/"
     | "/_chat/rooms/direct/$handle/todos/$todoId/delete"
-    | "/_chat/rooms/direct/$handle/with/$peer/$conversationId"
     | "/admin/users/$userId/bots/$botId/mcp/edit"
     | "/admin/users/$userId/bots/$botId/skills/local"
     | "/admin/users/$userId/settings/providers/$providerId/logout"
+    | "/_chat/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId"
     | "/admin/users/$userId/bots/$botId/mcp/$server/remove";
   fileRoutesById: FileRoutesById;
 }
@@ -1428,13 +1428,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof roomsRoomsDotdirectDothandleDottodosDottodoIdDotdeleteRouteImport;
       parentRoute: typeof roomsRoomsDotdirectDothandleDottodosRoute;
     };
-    "/_chat/rooms/direct/$handle/with/$peer/$conversationId": {
-      id: "/_chat/rooms/direct/$handle/with/$peer/$conversationId";
-      path: "/with/$peer/$conversationId";
-      fullPath: "/rooms/direct/$handle/with/$peer/$conversationId";
-      preLoaderRoute: typeof roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport;
-      parentRoute: typeof roomsRoomsDotdirectDothandleRoute;
-    };
     "/admin/users/$userId/bots/$botId/mcp/edit": {
       id: "/admin/users/$userId/bots/$botId/mcp/edit";
       path: "/mcp/edit";
@@ -1455,6 +1448,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/admin/users/$userId/settings/providers/$providerId/logout";
       preLoaderRoute: typeof adminAdminDotusersDotuserIdDotsettingsDotprovidersDotproviderIdDotlogoutRouteImport;
       parentRoute: typeof adminAdminDotusersDotuserIdDotsettingsRoute;
+    };
+    "/_chat/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId": {
+      id: "/_chat/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId";
+      path: "/with/$peer/$conversationId/$deliveryId";
+      fullPath: "/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId";
+      preLoaderRoute: typeof roomsRoomsDotdirectDothandleDotwithDotpeerRouteImport;
+      parentRoute: typeof roomsRoomsDotdirectDothandleRoute;
     };
     "/admin/users/$userId/bots/$botId/mcp/$server/remove": {
       id: "/admin/users/$userId/bots/$botId/mcp/$server/remove";

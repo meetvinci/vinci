@@ -44,7 +44,7 @@ export function RoomsChatTranscript({
   const { isAdmin } = useSectionScope();
   const now = new Date();
   const focusedId = focusedEntryId === undefined ? undefined : messages.find((message) => message.metadata?.entryIds.includes(focusedEntryId))?.id;
-  const firstUnreadId = unread ? messages.find((message) => message.role !== 'user' && (message.metadata?.entryId ?? 0) > unread.throughEntryId)?.id : undefined;
+  const firstUnreadId = unread ? messages.find((message) => message.role !== 'user' && message.parts[0]?.type !== 'data-peerExchange' && (message.metadata?.entryId ?? 0) > unread.throughEntryId)?.id : undefined;
 
   const rows: MessageScrollerRow[] = [
     ...messages.map((message, index) => ({

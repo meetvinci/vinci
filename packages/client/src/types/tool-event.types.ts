@@ -1,5 +1,5 @@
+import type { ToolExchange } from './tool.types';
 import type { ToolCallRoutine, ToolCallTodo } from '@repo/contracts/universal';
-import type { DynamicToolUIPart } from 'ai';
 
 export type ToolEventRoutineAction = 'create' | 'update' | 'run' | 'remove';
 
@@ -18,15 +18,15 @@ export type ToolEventIcon =
   | 'list-x';
 
 export type ToolEventSource =
-  | { kind: 'peers' }
+  | { kind: 'exchange' }
   | { kind: 'routine'; action: ToolEventRoutineAction }
   | { kind: 'todo'; action: Exclude<ToolEventTodoAction, 'complete'> }
   | { kind: 'bot'; action: ToolEventBotAction };
 
-export interface ToolEventPeers {
-  kind: 'peers';
+export interface ToolEventExchange {
+  kind: 'exchange';
   key: string;
-  parts: DynamicToolUIPart[];
+  exchange: ToolExchange;
 }
 
 export interface ToolEventRoutine {
@@ -53,4 +53,4 @@ export interface ToolEventBot {
   name: string | undefined;
 }
 
-export type ToolEvent = ToolEventPeers | ToolEventRoutine | ToolEventTodo | ToolEventBot;
+export type ToolEvent = ToolEventExchange | ToolEventRoutine | ToolEventTodo | ToolEventBot;

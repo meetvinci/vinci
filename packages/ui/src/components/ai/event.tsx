@@ -1,5 +1,6 @@
 import { m } from '@repo/i18n/client';
 import { cva } from 'cva';
+import { createContext, use, useLayoutEffect, useRef, useState } from 'react';
 import IconLucideBan from '~icons/lucide/ban';
 import IconLucideCheck from '~icons/lucide/check';
 import IconLucideChevronDown from '~icons/lucide/chevron-down';
@@ -10,7 +11,7 @@ import { cn } from '../../lib/cn';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../collapsible';
 import { messageSurface } from './message';
 import type { VariantProps } from 'cva';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 type EventStatus = 'running' | 'done' | 'error' | 'approval' | 'denied'
 
@@ -93,11 +94,51 @@ function EventChevron({ className }: { className?: string }) {
   );
 }
 
-function Event({ className, ...props }: ComponentProps<typeof Collapsible>) {
-  return <Collapsible className={cn('group/event flex w-full min-w-0 flex-col items-center', className)} data-slot="event" {...props} />;
+// A previewed event shows its body cut to about three lines under the line, with a fade at the cut; opening shows it whole.
+const EVENT_PREVIEW = { closedRem: 5.25, openRem: 18 } as const;
+
+interface EventPreview {
+  isOpen: boolean
+  isClamped: boolean
+  setClamped: (isClamped: boolean) => void
+  setOpen: (isOpen: boolean) => void
+}
+
+const EventPreviewContext = createContext<EventPreview | null>(null);
+
+function Event({ hasPreview = false, open, defaultOpen = false, onOpenChange, className, ...props }: ComponentProps<typeof Collapsible> & {
+  /** Shows the body cut to a few lines while closed. Text that fits shows whole, with nothing to open. */
+  hasPreview?: boolean
+}) {
+  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const [isClamped, setClamped] = useState(false);
+  const isOpen = open ?? localOpen;
+
+  const setOpen = (next: boolean) => {
+    setLocalOpen(next);
+    onOpenChange?.(next);
+  };
+
+  return (
+    <EventPreviewContext value={hasPreview ? { isOpen, isClamped, setClamped, setOpen } : null}>
+      <Collapsible
+        className={cn('group/event flex w-full min-w-0 flex-col items-center', className)}
+        data-slot="event"
+        open={isOpen}
+        onOpenChange={setOpen}
+        {...props}
+      />
+    </EventPreviewContext>
+  );
 }
 
 function EventTrigger({ status, className, children, ...props }: Omit<ComponentProps<typeof CollapsibleTrigger>, 'asChild'> & { status?: EventStatus }) {
+  const preview = use(EventPreviewContext);
+
+  if (preview && !preview.isClamped) {
+    return <EventLine className={className} status={status}>{children}</EventLine>;
+  }
+
   return (
     <CollapsibleTrigger
       className={cn(eventLine, eventFocus, 'cursor-pointer rounded-md px-2 text-left', className)}
@@ -112,9 +153,27 @@ function EventTrigger({ status, className, children, ...props }: Omit<ComponentP
   );
 }
 
-function EventContent({ className, children, ...props }: ComponentProps<typeof CollapsibleContent>) {
+function EventContent({ className, children, onClick, ...props }: ComponentProps<typeof CollapsibleContent>) {
+  const preview = use(EventPreviewContext);
+  const isCut = preview ? preview.isClamped && !preview.isOpen : false;
+
+  // A cut preview opens on a click too, but not on a link or while selecting text; the trigger stays the keyboard control.
+  const openPreview = (event: MouseEvent<HTMLDivElement>) => {
+    onClick?.(event);
+
+    if (isCut && !(event.target instanceof Element && event.target.closest('a, button')) && !document.getSelection()?.toString()) {
+      preview?.setOpen(true);
+    }
+  };
+
   return (
-    <CollapsibleContent className="w-full max-w-lg" data-slot="event-content" {...props}>
+    <CollapsibleContent
+      className={cn('w-full max-w-lg', preview && 'data-[state=closed]:animate-none data-[state=open]:animate-none', isCut && 'cursor-pointer')}
+      data-slot="event-content"
+      forceMount={preview ? true : undefined}
+      onClick={openPreview}
+      {...props}
+    >
       <div className={cn(messageSurface, 'mt-1 mb-2 overflow-hidden', className)}>{children}</div>
     </CollapsibleContent>
   );
@@ -132,7 +191,50 @@ const eventBodyVariants = cva({
 });
 
 function EventBody({ variant, className, ...props }: ComponentProps<'div'> & VariantProps<typeof eventBodyVariants>) {
-  return <div className={cn(eventBodyVariants({ variant }), className)} data-slot="event-body" {...props} />;
+  const preview = use(EventPreviewContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const isCut = preview ? preview.isClamped && !preview.isOpen : false;
+  const setClamped = preview?.setClamped;
+
+  // Measured against the closed height, not the box, so the cut holds while the body animates between heights.
+  useLayoutEffect(() => {
+    const body = ref.current;
+
+    if (!body || !setClamped) {
+      return;
+    }
+
+    const measure = () => {
+      const remPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+      setClamped(body.scrollHeight > EVENT_PREVIEW.closedRem * remPx + 1);
+    };
+
+    const observer = new ResizeObserver(measure);
+
+    observer.observe(body);
+    [...body.children].forEach((child) => observer.observe(child));
+    measure();
+
+    return () => observer.disconnect();
+  }, [setClamped]);
+
+  const bodyClassName = cn(
+    eventBodyVariants({ variant }),
+    preview && 'transition-[max-height] duration-200 ease-out-quint motion-reduce:transition-none',
+    isCut && 'overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-2rem),transparent)]',
+    className,
+  );
+
+  return (
+    <div
+      className={bodyClassName}
+      data-slot="event-body"
+      ref={ref}
+      style={preview ? { maxHeight: `${isCut ? EVENT_PREVIEW.closedRem : EVENT_PREVIEW.openRem}rem` } : undefined}
+      {...props}
+    />
+  );
 }
 
 function EventDetails({ className, ...props }: ComponentProps<'div'>) {

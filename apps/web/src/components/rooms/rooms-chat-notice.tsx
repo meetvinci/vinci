@@ -6,6 +6,7 @@ import { Response } from '@repo/ui/ai/response';
 import { BotMention } from '@repo/ui/bots/bot-mention';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { match, P } from 'ts-pattern';
+import { RoomsChatExchangeOpen } from '@/components/rooms/rooms-chat-exchange';
 import IconLucideAlarmClock from '~icons/lucide/alarm-clock';
 import IconLucidePhone from '~icons/lucide/phone';
 import IconLucideWorkflow from '~icons/lucide/workflow';
@@ -17,6 +18,8 @@ interface RoomsChatNoticeLine {
   label: string
   name?: ReactNode
   status?: EventStatus
+  hasPreview?: boolean
+  action?: ReactNode
 }
 
 interface RoomsChatNoticeProps {
@@ -37,13 +40,40 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
     .with({ type: 'data-ownerNote', data: { peerName: P.string.minLength(1) } }, ({ data }) => {
       const peer = bots.find((item) => item.id === data.peerBotId);
 
-      return { label: m.rooms_event_owner_note(), name: <BotMention bot={peer ?? { name: data.peerName }} /> };
+      return { label: m.rooms_event_owner_note(), hasPreview: true, name: <BotMention bot={peer ?? { name: data.peerName }} /> };
     })
-    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown() }))
+    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown(), hasPreview: true }))
     .with({ type: 'data-peerMessage' }, ({ data }) => {
       const peer = bots.find((item) => item.id === data.fromBotId);
 
-      return { label: m.rooms_event_peer_message(), name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} /> };
+      return { label: m.rooms_event_peer_message(), hasPreview: true, name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} /> };
+    })
+    .with({ type: 'data-peerExchange' }, ({ data }) => {
+      const peer = bots.find((item) => item.id === data.fromBotId);
+
+      return {
+        label: m.rooms_event_peer_message(),
+        hasPreview: true,
+        name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} />,
+        status: data.answer === null ? 'error' : undefined,
+        action: <RoomsChatExchangeOpen
+          isReceived
+          conversationId={data.conversationId}
+          deliveryId={data.deliveryId}
+          recipientId={data.toBotId}
+          senderId={data.fromBotId}
+        />,
+      };
+    })
+    .with({ type: 'data-peerReply' }, ({ data }) => {
+      const peer = bots.find((item) => item.id === data.fromBotId);
+
+      return {
+        label: m.rooms_exchange_reply(),
+        hasPreview: true,
+        name: <BotMention bot={peer ?? { name: data.peerName ?? '' }} />,
+        status: data.result.status === 'answered' ? undefined : 'error',
+      };
     })
     .with({ type: 'data-routineRun', data: { name: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_routine_run(),
@@ -52,6 +82,7 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
     .with({ type: 'data-routineRun' }, () => ({ label: m.rooms_notice_routine_run_unnamed() }))
     .with({ type: 'data-callSummary' }, ({ data }) => ({
       label: m.rooms_call_entry(),
+      hasPreview: true,
       name: <EventName icon={<IconLucidePhone />}>{callClock(data.durationSeconds)}</EventName>,
     }))
     .with({ type: 'data-botStart' }, () => ({ label: m.rooms_event_bot_start() }))
@@ -69,12 +100,13 @@ export function RoomsChatNotice({ message }: RoomsChatNoticeProps) {
   return (
     <EventList data-message-id={message.id}>
       {text ? (
-        <Event>
+        <Event hasPreview={line.hasPreview}>
           <EventTrigger status={line.status}>{content}</EventTrigger>
           <EventContent>
             <EventBody variant="markdown">
               <Response>{text}</Response>
             </EventBody>
+            {line.action}
           </EventContent>
         </Event>
       ) : <EventLine status={line.status}>{content}</EventLine>}

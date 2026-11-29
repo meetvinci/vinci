@@ -19,6 +19,12 @@ export function roomsLink({ handle }: Pick<Bot, 'handle'>) {
   return linkOptions({ to: '/rooms/direct/$handle', params: { handle } });
 }
 
-export function roomsPairLink({ sender, peer, conversationId }: RoomsPairLinkParams) {
-  return linkOptions({ to: '/rooms/direct/$handle/with/$peer/$conversationId', params: { handle: sender.handle, peer: peer.handle, conversationId: String(conversationId) } });
+export function roomsPairLink({ sender, peer, conversationId, deliveryId, isReceived }: RoomsPairLinkParams) {
+  const [chat, other] = isReceived ? [peer, sender] : [sender, peer];
+
+  return linkOptions({
+    to: '/rooms/direct/$handle/with/$peer/$conversationId/$deliveryId',
+    params: { handle: chat.handle, peer: other.handle, conversationId: String(conversationId), deliveryId: String(deliveryId) },
+    search: { isReceived: isReceived || undefined },
+  });
 }

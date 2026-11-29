@@ -6,6 +6,7 @@ import { BotMention } from '@/components/bots/bot-mention';
 import { Event, EventBody, EventContent, EventLabel, EventLine, EventList, EventName, EventTrigger } from '@/components/ui/event';
 import { Icon } from '@/components/ui/icon';
 import { Markdown } from '@/components/ui/markdown';
+import { ChatExchangeOpen } from './chat-exchange';
 import type { EventStatus } from '@/components/ui/event';
 import type { ChatMessage, ChatPart } from '@repo/client/client';
 import type { Bot } from '@repo/contracts/universal';
@@ -15,6 +16,8 @@ interface ChatNoticeLine {
   label: string;
   name?: ReactNode;
   status?: EventStatus;
+  hasPreview?: boolean;
+  action?: ReactNode;
 }
 
 interface ChatNoticeProps {
@@ -33,12 +36,32 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
     }))
     .with({ type: 'data-ownerNote', data: { peerName: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_owner_note(),
+      hasPreview: true,
       name: <BotMention bot={bots.find((item) => item.id === data.peerBotId) ?? { name: data.peerName }} />,
     }))
-    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown() }))
+    .with({ type: 'data-ownerNote' }, () => ({ label: m.rooms_notice_owner_note_unknown(), hasPreview: true }))
     .with({ type: 'data-peerMessage' }, ({ data }) => ({
       label: m.rooms_event_peer_message(),
+      hasPreview: true,
       name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
+    }))
+    .with({ type: 'data-peerExchange' }, ({ data }) => ({
+      label: m.rooms_event_peer_message(),
+      hasPreview: true,
+      name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
+      status: data.answer === null ? 'error' : undefined,
+      action: <ChatExchangeOpen
+        conversationId={data.conversationId}
+        deliveryId={data.deliveryId}
+        recipientId={data.toBotId}
+        senderId={data.fromBotId}
+      />,
+    }))
+    .with({ type: 'data-peerReply' }, ({ data }) => ({
+      label: m.rooms_exchange_reply(),
+      hasPreview: true,
+      name: <BotMention bot={bots.find((item) => item.id === data.fromBotId) ?? { name: data.peerName ?? '' }} />,
+      status: data.result.status === 'answered' ? undefined : 'error',
     }))
     .with({ type: 'data-routineRun', data: { name: P.string.minLength(1) } }, ({ data }) => ({
       label: m.rooms_event_routine_run(),
@@ -60,12 +83,13 @@ export function ChatNotice({ message, bots }: ChatNoticeProps) {
   return (
     <EventList className="my-1">
       {text ? (
-        <Event>
+        <Event hasPreview={line.hasPreview}>
           <EventTrigger status={line.status}>{content}</EventTrigger>
           <EventContent>
             <EventBody>
               <Markdown tone="muted">{text}</Markdown>
             </EventBody>
+            {line.action}
           </EventContent>
         </Event>
       ) : <EventLine status={line.status}>{content}</EventLine>}

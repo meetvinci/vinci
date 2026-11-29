@@ -180,6 +180,7 @@ function RoomsCallEnd({ reason, problem, onAgain, onReplace, onClose }: RoomsCal
     .with({ problem: 'no_microphone' }, () => m.rooms_call_no_microphone())
     .with({ problem: 'microphone_failed' }, () => m.rooms_call_microphone_failed())
     .with({ problem: 'failed' }, () => m.rooms_call_failed())
+    .with({ reason: 'goodbye' }, () => m.rooms_call_ended_goodbye())
     .with({ reason: 'limit' }, () => m.rooms_call_ended_limit())
     .with({ reason: 'daily_limit' }, () => m.rooms_call_ended_daily_limit())
     .with({ reason: 'lost' }, () => m.rooms_call_ended_lost())

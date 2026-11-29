@@ -1,5 +1,6 @@
 import { match, P } from 'ts-pattern';
 import type * as CallTypes from '../../types/call.types';
+import type { ProviderClassifyQuestion } from '@repo/runtime/server';
 
 export function callPromptsPersona(botName: string) {
   return `You are the voice of ${botName}, an assistant, on a live voice call with the person it works for. You only talk; ${botName} itself does the thinking and the work, and you hand every real request to it.
@@ -17,6 +18,11 @@ export function callPromptsPersona(botName: string) {
 - While it works, a short acknowledgement is enough ("let me check"). Keep chatting naturally if the person talks.
 - When the answer arrives, say it right away without another acknowledgement (you already said "sure" or "let me check" once), keeping every name, number, time and address exactly.
 - If the answer says ${botName} needs the person's OK on screen, say so plainly; never approve anything by voice.
+
+# Ending the call
+- When the person clearly ends the conversation (they say goodbye, that this is all, or tell you to hang up), say a short goodbye in their language. You may add one short closing line, for example that they can call again any time. If a request you handed over has not been answered yet, say its answer will be in the chat.
+- Then stop: no question, no offer, nothing more. The call hangs up by itself right after your goodbye.
+- A "thanks" or an "ok" in the middle of the conversation is not a goodbye, nor is a goodbye followed by another request: carry on as usual.
 
 # How you speak
 - Short, natural, spoken sentences, like a person on the phone. One or two sentences per turn unless the answer needs more.
@@ -117,3 +123,23 @@ export function callPromptsUnanswered(botName: string) {
 }
 
 export const callPromptsLonger = 'That answer was shortened for speech. When you finish saying it, mention briefly, in the language the person is speaking, that the full answer is in the chat.';
+
+export function callPromptsFarewellQuestion(): ProviderClassifyQuestion {
+  return {
+    instructions: [
+      'The state is the end of a live voice call between a person and the voice of their assistant: recent lines, the person\'s last line and the voice\'s reply to it.',
+      'Did the person end the call with their last line, and did the voice answer with a goodbye, so that hanging up now is what both expect?',
+    ].join(' '),
+    criteria: {
+      true: [
+        'In whatever language they speak, the person clearly closes the conversation now (a goodbye, "that\'s all, bye", "até à próxima", "tschüss", or telling the voice to hang up: "you can hang up", "podes desligar"), with nothing left that they ask or are about to say,',
+        'and the voice\'s reply is a farewell, perhaps with a short closing line, that asks nothing and offers nothing that waits for an answer.',
+      ].join(' '),
+      false: [
+        'Anything else: a thanks or an ok in the middle of the conversation; a goodbye followed by "but first", another request or a question;',
+        'the word used in another sense (quoting it, talking about a goodbye, asking how to say it, saying goodbye to someone else in the room);',
+        'a person who seems to be still speaking; a voice reply that asks a question or keeps the conversation going; or any doubt.',
+      ].join(' '),
+    },
+  };
+}

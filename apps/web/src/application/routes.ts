@@ -10,7 +10,7 @@ export const routes = rootRoute('root.tsx', [
       route('/direct/$handle', 'rooms/rooms.direct.$handle.tsx', [
         route('/reset', 'rooms/rooms.direct.$handle.reset.tsx'),
         route('/call', 'rooms/rooms.direct.$handle.call.tsx'),
-        route('/with/$peer/$conversationId', 'rooms/rooms.direct.$handle.with.$peer.tsx'),
+        route('/with/$peer/$conversationId/$deliveryId', 'rooms/rooms.direct.$handle.with.$peer.tsx'),
         route('/todos', 'rooms/rooms.direct.$handle.todos.tsx', [
           route('/$todoId/delete', 'rooms/rooms.direct.$handle.todos.$todoId.delete.tsx'),
         ]),
