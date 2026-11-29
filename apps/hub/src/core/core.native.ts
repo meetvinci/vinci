@@ -38,6 +38,25 @@ export async function coreNativeRun(): Promise<void> {
     throw new Errors.INTERNAL_ERROR({ internal: 'PROVISIONER_TOKEN is required with PROVISIONER_URL' });
   }
 
+  const native = match({
+    id: env.HUB_DAEMON_ID,
+    daemonUrl: env.HUB_DAEMON_URL,
+    socketPath: env.HUB_DAEMON_SOCKET,
+  })
+    .with({
+      id: P.string,
+      daemonUrl: P.string,
+      socketPath: P.string,
+    }, (daemon) => daemon)
+    .with({
+      id: undefined,
+      daemonUrl: undefined,
+      socketPath: undefined,
+    }, () => null)
+    .otherwise(() => {
+      throw new Errors.INTERNAL_ERROR({ internal: 'HUB_DAEMON_ID, HUB_DAEMON_URL and HUB_DAEMON_SOCKET go together' });
+    });
+
   const directory = resolve(env.HUB_DATA_DIR.replace(/^~(?=\/|$)/u, homedir()));
   const daemons = await makeDaemonService({ directory });
   const provisioner = makeProvisionerService({ url: env.PROVISIONER_URL, token: env.PROVISIONER_TOKEN });
@@ -45,19 +64,13 @@ export async function coreNativeRun(): Promise<void> {
 
   const accounts = makeAccountsService({ ...accountsConfig, audit });
 
-  const admins = await makeAdminService({
-    directory,
-    seed: env.HUB_ADMIN_EMAILS,
-    provisioner,
-    accounts,
-  });
+  const admins = makeAdminService({ accounts });
 
-  const users = await makeUserService({
-    directory,
+  const users = makeUserService({
     provisioner,
     daemons,
     accounts,
-    admins,
+    native,
   });
 
   const services: CoreTypes.CoreServices = {

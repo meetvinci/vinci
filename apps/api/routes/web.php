@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\InternalAdminController;
+use App\Http\Controllers\InternalDaemonController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\InternalSessionController;
 use App\Http\Controllers\InternalUserController;
@@ -25,9 +27,15 @@ Route::prefix('internal/session')->middleware([InternalToken::class, 'auth:sanct
     Route::post('password', [InternalSessionController::class, 'password'])->middleware('throttle:30,1');
 });
 
-// The hub's admin panel.
-Route::prefix('internal/users/{email}')->middleware(InternalToken::class)->group(function () {
-    Route::put('/', [InternalUserController::class, 'put']);
-    Route::post('password', [InternalUserController::class, 'password']);
-    Route::delete('/', [InternalUserController::class, 'delete']);
+// The hub's admin panel: the people (an account with a daemon each), the admins, and password resets.
+Route::middleware(InternalToken::class)->group(function () {
+    Route::get('internal/daemons', [InternalDaemonController::class, 'index']);
+    Route::post('internal/daemons', [InternalDaemonController::class, 'store']);
+    Route::patch('internal/daemons/{slug}', [InternalDaemonController::class, 'update']);
+    Route::delete('internal/daemons/{slug}', [InternalDaemonController::class, 'destroy']);
+    Route::post('internal/daemons/{slug}/undo', [InternalDaemonController::class, 'undo']);
+    Route::get('internal/admins', [InternalAdminController::class, 'index']);
+    Route::put('internal/admins/{email}', [InternalAdminController::class, 'put']);
+    Route::delete('internal/admins/{email}', [InternalAdminController::class, 'delete']);
+    Route::post('internal/users/{email}/password', [InternalUserController::class, 'password']);
 });

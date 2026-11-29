@@ -1,9 +1,10 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
+import { userDaemons, userIsPerson } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionPassword(deps: UserTypes.UserServiceDeps, { id, by }: UserTypes.UserPasswordParams): Promise<UserTypes.UserPassword> {
-  const current = (await deps.provisioner.queries.list()).find((user) => user.id === id);
+  const current = (await userDaemons(deps)).filter(userIsPerson).find((row) => row.slug === id);
 
   if (!current) {
     throw new Errors.NOT_FOUND({

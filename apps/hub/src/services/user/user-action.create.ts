@@ -1,33 +1,28 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { USER } from './user.constants';
-import { userAccountUndo, userNewId } from './user.utils';
+import { userDaemons, userIsPerson, userListed, userNewId, userUndoCreate } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionCreate(deps: UserTypes.UserServiceDeps, { name, email, by }: Omit<UserTypes.UserCreateParams, 'bots'>): Promise<UserTypes.UserChanged> {
   const created = deps.state.creating.then(async () => {
-    const users = await deps.provisioner.queries.list();
+    deps.state.listed = null;
 
-    if (users.some((user) => user.email === email)) {
+    const rows = await userDaemons(deps);
+
+    if (rows.filter(userIsPerson).some((row) => row.email === email)) {
       throw new Errors.CONFLICT({ internal: `A user already has ${email}` });
     }
 
-    const id = userNewId(name, email, new Set([...users.map((user) => user.id), ...deps.daemons.queries.pinned(), ...USER.reservedIds]));
+    const id = userNewId(name, email, new Set([...rows.map((row) => row.slug), ...deps.daemons.queries.pinned(), ...USER.reservedIds]));
+    const target = { email, userId: id, by };
+    const account = await deps.accounts.actions.create({ ...target, name });
 
-    const target = {
-      email,
-      userId: id,
-      by,
-    };
-
-    const account = await deps.accounts.actions.put({ ...target, name });
-
-    await deps.provisioner.actions.put({ user: { id, name, email, enabled: true, advanced: false } }).catch(async (error: unknown) => {
-      await userAccountUndo(deps, { ...target, account });
+    await deps.provisioner.actions.apply({ id }).catch(async (error: unknown) => {
+      await userUndoCreate(deps, { ...target, account: account.created });
+      deps.state.listed = null;
       throw error;
     });
-
-    const listed = (await deps.provisioner.queries.list()).find((user) => user.id === id);
 
     log.info({
       tag: 'hub',
@@ -37,11 +32,7 @@ export async function userActionCreate(deps: UserTypes.UserServiceDeps, { name, 
       account: account.created,
     });
 
-    if (!listed) {
-      throw new Errors.INTERNAL_ERROR({ internal: `The provisioner did not list ${id} after creating it` });
-    }
-
-    return { ...listed, password: account.password };
+    return { ...await userListed(deps, id), password: account.password };
   });
 
   deps.state.creating = created.then(() => undefined, () => undefined);

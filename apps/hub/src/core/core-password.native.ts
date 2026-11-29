@@ -1,8 +1,8 @@
 import { teamPasswordInput } from '@repo/contracts/universal';
-import { env } from '@repo/env/server';
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
+import type { AccountsSession } from '../types/accounts.types';
 import type * as CoreTypes from '../types/core.types';
 import type { TeamPasswordRefusal } from '@repo/contracts/universal';
 
@@ -44,7 +44,7 @@ export async function corePassword(services: CoreTypes.CoreServices, { request, 
     return corePasswordRefusal(refusal.refusal, refusal.status);
   }
 
-  await corePasswordFirst(services, identity.email);
+  await corePasswordFirst(services, identity);
 
   return new Response(null, { status: 204, headers: NO_STORE });
 }
@@ -53,8 +53,8 @@ function corePasswordRefusal(refusal: TeamPasswordRefusal, status: number): Resp
   return Response.json(refusal, { status, headers: NO_STORE });
 }
 
-async function corePasswordFirst(services: CoreTypes.CoreServices, email: string): Promise<void> {
-  if (!env.HUB_ADMIN_EMAILS.includes(email) || !services.provisioner.queries.isConfigured()) {
+async function corePasswordFirst(services: CoreTypes.CoreServices, identity: AccountsSession): Promise<void> {
+  if (!identity.isAdmin || !services.provisioner.queries.isConfigured()) {
     return;
   }
 

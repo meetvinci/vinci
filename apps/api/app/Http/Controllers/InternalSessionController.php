@@ -17,15 +17,22 @@ class InternalSessionController
 
     public function __construct(private readonly Accounts $accounts, private readonly LoginLimits $limits) {}
 
-    // Who this login belongs to, and when it ends at the latest.
+    // Who this login belongs to, when it ends at the latest, and what the hub routes and allows by: whether the account
+    // is an admin and its daemon, if it has one.
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
+        $daemon = $user->daemon;
         $token = $user->currentAccessToken();
         $ends = $token->created_at->addSeconds(Sessions::LIFETIME_SECONDS);
         $ends = $token->expires_at?->lt($ends) ? $token->expires_at : $ends;
 
-        return response()->json(['email' => $user->email, 'expires_at' => $ends->getTimestamp()]);
+        return response()->json([
+            'email' => $user->email,
+            'expires_at' => $ends->getTimestamp(),
+            'admin' => $user->is_admin,
+            'daemon' => $daemon === null ? null : ['slug' => $daemon->slug, 'name' => $daemon->name, 'enabled' => $daemon->is_enabled, 'advanced' => $daemon->is_advanced],
+        ]);
     }
 
     // The person's own password change, with their current password. Wrong ones count toward the login limit.

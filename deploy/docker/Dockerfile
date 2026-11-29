@@ -44,8 +44,8 @@ FROM ${BUN_IMAGE}-slim AS tini
 RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/* \
  && mkdir /data && chown 1000:1000 /data
 
-# The hub: checks each login with the Laravel API and routes each user to their daemon. users.json and pins.json live
-# on the /data volume. It reaches daemon owner sockets, so it runs as the same uid as the daemons.
+# The hub: checks each login with the Laravel API, which also says which daemon is the user's, and routes each user to
+# it. pins.json lives on the /data volume. It reaches daemon owner sockets, so it runs as the same uid as the daemons.
 # HUB_PUBLIC_URL, HUB_WEB_URL, HUB_ACCOUNTS_URL and HUB_ACCOUNTS_TOKEN come at run time.
 FROM ${BUN_IMAGE}-distroless AS hub
 COPY --from=tini /usr/bin/tini-static /usr/bin/tini

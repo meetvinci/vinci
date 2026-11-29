@@ -1,26 +1,34 @@
+import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
+import { userDaemons, userIsPerson } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionRemove(deps: UserTypes.UserServiceDeps, { id, by }: UserTypes.UserRemoveParams): Promise<UserTypes.UserRemoved> {
-  const current = (await deps.provisioner.queries.list()).find((user) => user.id === id);
-  const hasAccount = current !== undefined && !await deps.admins.queries.has({ email: current.email });
+  deps.state.listed = null;
 
-  if (hasAccount) {
-    await deps.accounts.actions.remove({
-      email: current.email,
-      userId: id,
-      by,
+  const current = (await userDaemons(deps)).filter(userIsPerson).find((row) => row.slug === id);
+
+  if (!current) {
+    throw new Errors.NOT_FOUND({
+      resource: 'user',
+      resourceId: id,
+      internal: `No user ${id}`,
     });
   }
 
-  await deps.provisioner.actions.remove({ id });
+  await deps.accounts.actions.remove({
+    email: current.email,
+    userId: id,
+    by,
+  });
+  deps.state.listed = null;
+  await deps.provisioner.actions.apply({});
 
   log.info({
     tag: 'hub',
     message: 'Admin removed a user; the data volume is kept',
     by,
     user: id,
-    account: hasAccount ? 'removed' : 'kept',
   });
 
   return { removed: true };

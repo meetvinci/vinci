@@ -34,10 +34,10 @@ export function accountsQuerySession(
     path: ACCOUNTS.sessionPath,
     cookie: `${ACCOUNTS.sessionCookie}=${token}`,
     schema: accountsSessionReply,
-  }).then(({ email, expires_at: expiresAt }) => {
+  }).then(({ email, expires_at: expiresAt, admin, daemon }) => {
     entry.email = email.toLowerCase();
 
-    return { email: entry.email, token, expiresAt: expiresAt * 1000 };
+    return { email: entry.email, token, expiresAt: expiresAt * 1000, isAdmin: admin, daemon };
   });
 
   const entry: AccountsTypes.AccountsSessionEntry = { until: now + ACCOUNTS.sessionCacheMs, identity, email: null };

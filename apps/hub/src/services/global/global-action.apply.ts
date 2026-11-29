@@ -10,7 +10,7 @@ import type * as GlobalTypes from '../../types/global.types';
 
 export async function globalActionApply(deps: GlobalTypes.GlobalServiceDeps, { id, sections, by, marker }: GlobalTypes.GlobalApplyParams): Promise<void> {
   await globalQueue(deps, id, async () => {
-    await deps.users.actions.reload();
+    deps.users.actions.reload();
 
     const user = await deps.users.queries.get({ id });
 

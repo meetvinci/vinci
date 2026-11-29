@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Jobs\IndexFile;
+use App\Models\Daemon;
 use App\Models\LibraryFile;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -25,12 +26,11 @@ class Files extends Controller
     private const TAGS = ['tags' => ['array', 'list', 'max:20'], 'tags.*' => ['required', 'string', 'max:50']];
     public const MAX_BYTES = 50 * 1024 * 1024;
 
-    // The provisioner publishes the same enabled email-to-workspace mapping used by the hub.
+    // Files belong to the account's daemon, by its slug: only a person whose daemon is enabled has a library.
     private function owner(string $email): string
     {
-        abort_unless(is_readable('/run/vinci-files/users.json'), 503, 'The Files library has not been provisioned.');
-        $registry = json_decode(file_get_contents('/run/vinci-files/users.json'), true, flags: JSON_THROW_ON_ERROR);
-        return $registry['enabled'][$email] ?? abort(403);
+        return Daemon::query()->where('is_enabled', true)->whereNull('removed_at')
+            ->whereHas('user', fn ($query) => $query->where('email', $email))->value('slug') ?? abort(403);
     }
 
     public function upload(Request $request): array

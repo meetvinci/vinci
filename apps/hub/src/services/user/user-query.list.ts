@@ -1,23 +1,9 @@
-import { userActionReload } from './user-action.reload';
-import { USER } from './user.constants';
-import type { ProvisionerUser } from '../../types/provisioner.types';
+import { userDaemons, userIsPerson, userListedOf } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
-export async function userQueryList(deps: UserTypes.UserServiceDeps): Promise<ProvisionerUser[]> {
-  if (deps.provisioner.queries.isConfigured()) {
-    return deps.provisioner.queries.list();
-  }
+export async function userQueryList(deps: UserTypes.UserServiceDeps): Promise<UserTypes.UserListed[]> {
+  const people = (await userDaemons(deps)).filter(userIsPerson);
+  const states = deps.provisioner.queries.isConfigured() ? await deps.provisioner.queries.states().catch(() => undefined) : undefined;
 
-  if (Date.now() - deps.state.checkedAt > USER.reloadCheckMs) {
-    await userActionReload(deps);
-  }
-
-  return [...deps.state.users.values()].map(({ id, name, email, advanced }) => ({
-    id,
-    name: name ?? id,
-    email,
-    enabled: true,
-    advanced: advanced === true,
-    state: 'unknown',
-  }));
+  return people.map((row) => userListedOf(row, states));
 }

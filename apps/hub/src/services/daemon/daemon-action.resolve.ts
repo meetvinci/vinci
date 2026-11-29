@@ -24,7 +24,7 @@ export async function daemonActionResolve(deps: DaemonTypes.DaemonServiceDeps, {
   if (owner) {
     log.error({
       tag: 'hub',
-      message: 'Admin action needed: a daemon answers for two users. Check which daemon belongs to whom before changing users.json or pins.json',
+      message: 'Admin action needed: a daemon answers for two users. Check which daemon belongs to whom before changing pins.json',
       user: user.id,
       pinnedTo: owner,
       daemonUrl: user.daemonUrl,

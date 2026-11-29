@@ -35,9 +35,9 @@ export const envServerSchema = {
   HUB_PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value)).optional(),
   HUB_VERSION: z.string().trim().min(1).optional(),
   VINCI_VERSION: z.string().trim().min(1).default('dev'),
-  HUB_ADMIN_EMAILS: z.string().trim().default('')
-    .transform((value) => value.split(',').map((email) => email.trim().toLowerCase()).filter(Boolean))
-    .pipe(z.array(z.email())),
+  HUB_DAEMON_ID: z.string().regex(/^[a-z\d][a-z\d-]{0,62}$/u).optional(),
+  HUB_DAEMON_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),
+  HUB_DAEMON_SOCKET: z.string().startsWith('/').optional(),
   PROVISIONER_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),
   PROVISIONER_TOKEN: z.string().trim().min(16).optional(),
   HUB_ACCOUNTS_URL: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin).optional(),

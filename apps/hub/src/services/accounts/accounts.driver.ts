@@ -36,6 +36,8 @@ export async function accountsDriverRequest<T extends z.ZodType>(
     throw match(response.status)
       .with(401, () => new Errors.UNAUTHORIZED({ internal }))
       .with(403, () => new Errors.FORBIDDEN({ internal }))
+      .with(404, () => new Errors.NOT_FOUND({ internal: `${internal}: ${refusal?.error ?? 'not found'}` }))
+      .with(409, () => new Errors.CONFLICT({ internal: `${internal}: ${refusal?.error ?? 'conflict'}` }))
       .with(422, () => new Errors.VALIDATION_ERROR({ internal, fields: {} }))
       .with(429, () => new Errors.RATE_LIMITED({ internal, retryAfter: refusal?.seconds ?? 60 }))
       .otherwise(() => new Errors.ACCOUNTS_UNAVAILABLE({ internal }));

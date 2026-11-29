@@ -1,10 +1,12 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { userAccountUndo } from './user.utils';
+import { userDaemons, userIsPerson, userListed, userUndoUpdate } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionUpdate(deps: UserTypes.UserServiceDeps, { id, by, ...changes }: UserTypes.UserUpdateParams): Promise<UserTypes.UserChanged> {
-  const current = (await deps.provisioner.queries.list()).find((user) => user.id === id);
+  deps.state.listed = null;
+
+  const current = (await userDaemons(deps)).filter(userIsPerson).find((row) => row.slug === id);
 
   if (!current) {
     throw new Errors.NOT_FOUND({
@@ -14,16 +16,24 @@ export async function userActionUpdate(deps: UserTypes.UserServiceDeps, { id, by
     });
   }
 
-  const { state: _state, ...user } = { ...current, ...changes };
-  const target = { email: user.email, userId: id, by };
-  const account = changes.enabled === true ? await deps.accounts.actions.put({ ...target, name: user.name }) : null;
+  const target = { email: current.email, userId: id, by };
+  const isEnabled = changes.enabled ?? current.enabled;
 
-  await deps.provisioner.actions.put({ user }).catch(async (error: unknown) => {
-    await userAccountUndo(deps, { ...target, account });
+  await deps.accounts.actions.update({ ...target, changes });
+
+  await deps.provisioner.actions.apply({ id }).catch(async (error: unknown) => {
+    deps.state.listed = null;
+
+    if (isEnabled) {
+      await userUndoUpdate(deps, {
+        ...target,
+        changes,
+        current,
+      });
+    }
+
     throw error;
   });
-
-  const updated = (await deps.provisioner.queries.list()).find((listed) => listed.id === id);
 
   log.info({
     tag: 'hub',
@@ -31,12 +41,7 @@ export async function userActionUpdate(deps: UserTypes.UserServiceDeps, { id, by
     by,
     user: id,
     fields: Object.keys(changes),
-    account: account?.created ?? null,
   });
 
-  if (!updated) {
-    throw new Errors.INTERNAL_ERROR({ internal: `The provisioner did not list ${id} after updating it` });
-  }
-
-  return { ...updated, password: account?.password };
+  return userListed(deps, id);
 }

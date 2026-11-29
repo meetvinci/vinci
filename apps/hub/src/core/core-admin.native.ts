@@ -48,7 +48,7 @@ export function coreAdminApi(services: CoreTypes.CoreServices, context: CoreType
     .with({ method: 'GET', segments: ['me'] }, async () => Response.json({
       email: by,
       version: env.VINCI_VERSION,
-      hasWorkspace: await services.users.queries.find({ email: by }) !== null,
+      hasWorkspace: services.users.queries.session({ identity }) !== null,
     }, { headers: NO_STORE }))
     .with({ method: 'GET', segments: ['audit'] }, async () => {
       const input = coreAdminValid(auditListInput.safeParse(Object.fromEntries(url.searchParams)));

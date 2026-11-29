@@ -1,6 +1,8 @@
 export const ACCOUNTS = {
   timeoutMs: 10_000,
   usersPath: '/internal/users/',
+  daemonsPath: '/internal/daemons',
+  adminsPath: '/internal/admins',
   sessionPath: '/internal/session',
   passwordPath: '/internal/session/password',
   sessionCookie: 'vinci_session',
