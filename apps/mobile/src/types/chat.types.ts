@@ -23,6 +23,7 @@ export interface ChatPairRouteParams extends ChatSearchParams {
   botId: string;
   peerId: string;
   conversationId: string;
+  deliveryId: string;
 }
 
 export interface ChatReactionRouteParams extends ChatSearchParams {
