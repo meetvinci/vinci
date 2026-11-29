@@ -13,17 +13,18 @@ import { useForm } from 'react-hook-form';
 import { AdminBotChecklist } from '@/components/admin/admin-bot-checklist';
 import { AdminPassword } from '@/components/admin/admin-password';
 import { useAdminTemplateBots } from '@/hooks/use-admin-template-bots';
-import { adminCreateUser, adminUsersQuery } from '@/services/admin/admin.client';
+import { adminCreateUser, adminMeQuery, adminUsersQuery } from '@/services/admin/admin.client';
 import { adminBotCopyProblem, adminBotCopySkipped, adminProblem } from '@/services/admin/admin.utils';
 import type { AdminUserCreated } from '@/types/admin.types';
 import type { AdminUser } from '@repo/contracts/universal';
 
 interface AdminUserCreateProps {
+  email?: string
   onCreated: (user: AdminUser) => void
   onOpenChange: (open: boolean) => void
 }
 
-export function AdminUserCreate({ onCreated, onOpenChange }: AdminUserCreateProps) {
+export function AdminUserCreate({ email = '', onCreated, onOpenChange }: AdminUserCreateProps) {
   const queryClient = useQueryClient();
   const templateBots = useAdminTemplateBots();
   const suggested = templateBots.data ?? [];
@@ -33,14 +34,14 @@ export function AdminUserCreate({ onCreated, onOpenChange }: AdminUserCreateProp
 
   const form = useForm({
     resolver: standardSchemaResolver(adminUserCreate),
-    defaultValues: { name: '', email: '' },
+    defaultValues: { name: '', email },
   });
 
   const create = useMutation({
     mutationFn: adminCreateUser,
     meta: { success: m.admin_user_created() },
     onSuccess: async ({ password, bots: copies = [], ...user }) => {
-      await queryClient.invalidateQueries({ queryKey: adminUsersQuery().queryKey });
+      await Promise.all([adminUsersQuery(), adminMeQuery()].map(({ queryKey }) => queryClient.invalidateQueries({ queryKey })));
       const failed = adminBotCopyProblem({ copies, bots: suggested });
       const leftOut = adminBotCopySkipped({ copies, bots: suggested });
 

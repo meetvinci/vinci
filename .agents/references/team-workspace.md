@@ -74,6 +74,7 @@ flowchart TB
 ### Admin panel and owner socket
 
 - `/admin*` is for emails in `admins.json` (seeded from `HUB_ADMIN_EMAILS` while it is empty). An admin is an email, not necessarily a person.
+  An admin with no `users.json` entry reaches only `/admin*`. `GET /admin/api/me` answers `hasWorkspace` from that same lookup, so the panel hides **Back to app** and offers to add the admin as a user with their email.
 - Pages are the `/admin` area of `apps/web`. `/admin/api/*` is the hub's JSON API: admins, people (through the provisioner), audit, global settings.
 - `/admin/api/users/<id>/rpc/*` relays to that person's owner socket. Same-origin POST only, pinned by server ID.
 - The owner socket is a Unix socket in `data/ipc`. The hub mounts the whole `ipc` volume, each daemon only its own folder.

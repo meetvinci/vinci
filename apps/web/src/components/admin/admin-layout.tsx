@@ -1,23 +1,27 @@
 import { ORPCError } from '@orpc/client';
 import { m } from '@repo/i18n/client';
+import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert';
 import { Button } from '@repo/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@repo/ui/empty';
 import { LayoutError } from '@repo/ui/layout/layout-error';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { SettingsPasswordDialog } from '@/components/settings/settings-password';
+import { adminMeQuery, adminUsersQuery } from '@/services/admin/admin.client';
 import { ADMIN } from '@/services/admin/admin.constants';
 import IconArrowLeft from '~icons/lucide/arrow-left';
+import IconInfo from '~icons/lucide/info';
+import IconUserPlus from '~icons/lucide/user-plus';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 interface AdminLayoutProps {
-  email: string
-  version: string
   children: ReactNode
 }
 
-export function AdminLayout({ email, version, children }: AdminLayoutProps) {
+export function AdminLayout({ children }: AdminLayoutProps) {
+  const { data: { email, version, hasWorkspace } } = useSuspenseQuery(adminMeQuery());
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const pathname = useLocation({ select: (location) => location.pathname });
   const { userId } = useParams({ strict: false });
@@ -26,16 +30,18 @@ export function AdminLayout({ email, version, children }: AdminLayoutProps) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-4 py-3 md:px-6">
-        <Button
-          asChild
-          size="sm"
-          variant="ghost"
-        >
-          <a href="/rooms">
-            <IconArrowLeft />
-            {m.admin_back_to_app()}
-          </a>
-        </Button>
+        {hasWorkspace ? (
+          <Button
+            asChild
+            size="sm"
+            variant="ghost"
+          >
+            <a href="/rooms">
+              <IconArrowLeft />
+              {m.admin_back_to_app()}
+            </a>
+          </Button>
+        ) : null}
         <p className="text-base font-semibold tracking-tight">{m.admin_title()}</p>
         <nav aria-label={m.admin_nav()} className="flex items-center gap-1">
           <AdminLayoutNavLink isCurrent={!isGlobal && pathname.startsWith('/admin/users')} to="/admin/users">{m.admin_users_title()}</AdminLayoutNavLink>
@@ -60,12 +66,60 @@ export function AdminLayout({ email, version, children }: AdminLayoutProps) {
         {isChangingPassword ? <SettingsPasswordDialog onOpenChange={setIsChangingPassword} /> : null}
       </header>
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        {hasWorkspace ? null : <AdminLayoutNoWorkspace email={email} />}
         {children}
       </main>
       <footer className="mx-auto w-full max-w-6xl px-4 pb-4 md:px-6">
         <p className="text-xs text-muted-foreground select-text">{m.admin_version({ version })}</p>
       </footer>
     </div>
+  );
+}
+
+interface AdminLayoutNoWorkspaceProps {
+  email: string
+}
+
+function AdminLayoutNoWorkspace({ email }: AdminLayoutNoWorkspaceProps) {
+  const { data: users } = useQuery(adminUsersQuery());
+  const own = users?.find((user) => user.email.toLowerCase() === email.toLowerCase());
+  const isStarting = own?.enabled === true;
+
+  useQuery({ ...adminMeQuery(), refetchInterval: isStarting ? ADMIN.usersRefreshMs : false });
+
+  if (isStarting) {
+    return (
+      <Alert>
+        <IconInfo />
+        <AlertTitle>{m.admin_no_workspace_starting()}</AlertTitle>
+        <AlertDescription>{m.admin_no_workspace_starting_hint()}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <Alert>
+      <IconInfo />
+      <AlertTitle>{m.admin_no_workspace()}</AlertTitle>
+      <AlertDescription>
+        <p>{own ? m.admin_no_workspace_login_off_hint({ email }) : m.admin_no_workspace_hint({ email })}</p>
+        <Button
+          asChild
+          className="mt-2"
+          size="sm"
+          variant="outline"
+        >
+          {own ? (
+            <Link params={{ userId: own.id }} to="/admin/users/$userId">{m.admin_no_workspace_open()}</Link>
+          ) : (
+            <Link search={{ email }} to="/admin/users/create">
+              <IconUserPlus />
+              {m.admin_no_workspace_add()}
+            </Link>
+          )}
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }
 
