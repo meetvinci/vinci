@@ -583,7 +583,7 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 | File | What it holds |
 | --- | --- |
 | `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for everyone in `users.yaml` (disabled people too) and `template.tar.gz` for the template workspace. Someone removed from `users.yaml` is no longer backed up: back them up by hand before you remove them if you may need their data. |
-| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): every login account and its open logins (Sanctum tokens, stored as hashes). |
+| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): login accounts, open logins (Sanctum tokens stored as hashes), and the data model with its tables, fields, entries and relations. |
 | `hub.tar.gz` | The hub's folder: `users.json`, `admins.json`, `pins.json`, `global.json` and the audit trail `audit.sqlite`. |
 | `deployment.tar.gz` | `.env`, `users.yaml`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
 | `manifest.json` | The image tag, each person (enabled, advanced, how long they were stopped), and each file's size and SHA-256. Written last: a folder without it is a run that did not finish. |

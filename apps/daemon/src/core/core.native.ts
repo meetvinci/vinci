@@ -139,6 +139,11 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
   const providers = await makeProviderService();
   resources.defer(() => providers.close());
   const credentials = makeCredentialsService({ database, key: await credentialsKeyNative(paths.data) });
+
+  if (env.VINCI_DATA_MCP_TOKEN) {
+    await credentials.actions.set({ key: 'vinci-data-mcp', value: `Bearer ${env.VINCI_DATA_MCP_TOKEN}` });
+  }
+
   const mcpAuth = makeMcpAuthService({ credentials, appName: env.APP_NAME });
   resources.defer(() => mcpAuth.close());
   const settings = makeSettingsService({ database });
@@ -187,6 +192,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
       root: paths.root,
       isSandboxed,
       internalAllow: env.VINCI_INTERNAL_ALLOW,
+      hasDataServer: Boolean(env.VINCI_DATA_MCP_TOKEN),
       settings,
       clients: mcpClients,
       credentials,

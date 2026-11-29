@@ -46,5 +46,14 @@
   "mobile_scan_permission_description": "{name} necesita la cámara para leer el código de emparejamiento.",
   "mobile_scan_permission_allow": "Permitir cámara",
   "mobile_scan_permission_settings": "Abrir Ajustes",
-  "mobile_scan_pairing": "Emparejando con el servidor..."
+  "mobile_scan_pairing": "Emparejando con el servidor...",
+  "mcp_oauth_connect": "Conectar con Vinci",
+  "mcp_oauth_consent": "¿Conectar {app}?",
+  "mcp_oauth_signed_in": "Sesión iniciada como {email}.",
+  "mcp_oauth_access": "Esta aplicación puede leer, crear, modificar y eliminar registros, relaciones, modelos y atributos de esta instalación de Vinci.",
+  "mcp_oauth_allow": "Permitir acceso completo a los datos",
+  "mcp_oauth_deny": "Denegar",
+  "mcp_oauth_apps": "Aplicaciones conectadas",
+  "mcp_oauth_disconnect": "Desconectar",
+  "mcp_oauth_empty": "No hay aplicaciones conectadas."
 }

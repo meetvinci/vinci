@@ -15,9 +15,9 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
-    // Include per-type tables when Laravel enumerates tables for schema maintenance.
+    // Include per-table entry storage when Laravel enumerates tables for schema maintenance.
     ->registered(fn () => config([
-        'database.connections.pgsql.search_path' => 'public,entity',
+        'database.connections.pgsql.search_path' => 'public,data',
         'database.connections.pgsql.dont_drop' => ['public.spatial_ref_sys'],
     ]))
     ->withRouting(using: function () {
@@ -26,9 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware) {
-        $entityApi = fn (Request $request) => $request->is('api/*');
-        $middleware->trimStrings(except: [$entityApi]);
-        $middleware->convertEmptyStringsToNull(except: [$entityApi]);
+        $dataApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp');
+        $middleware->trimStrings(except: [$dataApi]);
+        $middleware->convertEmptyStringsToNull(except: [$dataApi]);
         // Sanctum reads the login token as is, also on the routes without the cookie middleware.
         $middleware->encryptCookies(except: [Sessions::COOKIE]);
         // No login route to send guests to: an unknown or ended login is a 401 for the hub.
@@ -36,7 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Reached only through the edge (Caddy), which sets X-Forwarded-For, and from the hub: the login rate limit
         // counts the visitor's address, not Caddy's.
         $middleware->trustProxies(at: '*');
-        $middleware->web(replace: [PreventRequestForgery::class => FormToken::class]);
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\OAuthLogin::class);
+        $middleware->web(append: [\App\Http\Middleware\OAuthLogin::class], replace: [PreventRequestForgery::class => FormToken::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));

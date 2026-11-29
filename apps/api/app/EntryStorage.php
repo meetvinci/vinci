@@ -7,74 +7,74 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-class EntityStorage
+class EntryStorage
 {
     private static function identifier(string $key): string
     {
         if (!preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $key)) {
-            throw new \InvalidArgumentException('Invalid entity storage key');
+            throw new \InvalidArgumentException('Invalid entry storage key');
         }
         return strlen($key) <= 63 ? $key : '_'.substr(hash('sha256', $key), 0, 62);
     }
 
-    public static function table(string $type): string
+    public static function table(string $tableKey): string
     {
-        return 'entity.'.self::identifier($type);
+        return 'data.'.self::identifier($tableKey);
     }
 
     public static function column(string $key): string
     {
         // These names are occupied by Vinci or PostgreSQL. API keys cannot start with an underscore.
-        if (in_array($key, ['entity_id', 'entity_type', 'api_format', 'tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid'], true)) {
+        if (in_array($key, ['entry_id', 'table_key', 'api_format', 'tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid'], true)) {
             return '_'.$key;
         }
         return self::identifier($key);
     }
 
-    public static function sqlTable(string $type): string
+    public static function sqlTable(string $tableKey): string
     {
-        return DB::connection()->getQueryGrammar()->wrapTable(self::table($type));
+        return DB::connection()->getQueryGrammar()->wrapTable(self::table($tableKey));
     }
 
-    public static function create(string $type): void
+    public static function create(string $tableKey): void
     {
-        $table = self::sqlTable($type);
-        $primary = '_pk_'.substr(hash('sha256', $type), 0, 58);
+        $table = self::sqlTable($tableKey);
+        $primary = '_pk_'.substr(hash('sha256', $tableKey), 0, 58);
         DB::statement("CREATE TABLE $table (
-            entity_id bigint CONSTRAINT $primary PRIMARY KEY,
-            entity_type varchar(64) GENERATED ALWAYS AS ('$type'::varchar) STORED,
+            entry_id bigint CONSTRAINT $primary PRIMARY KEY,
+            table_key varchar(64) GENERATED ALWAYS AS ('$tableKey'::varchar) STORED,
             api_format jsonb NOT NULL DEFAULT '{}',
-            FOREIGN KEY (entity_id, entity_type) REFERENCES entities(id, type) ON DELETE CASCADE)");
+            FOREIGN KEY (entry_id, table_key) REFERENCES entries(id, table_key) ON DELETE CASCADE)");
     }
 
     // PostgreSQL timestamps lose their input spelling and a NULL column cannot distinguish omitted from explicit null.
     // api_format keeps only that wire information. A changed native timestamp always wins over a stale spelling.
     private static function jsonValue(object $field): string
     {
-        $column = 'd."'.self::column($field->key).'"';
-        $format = "d.api_format -> '$field->key'";
+        $column = 'd."'.self::column($field->field_key).'"';
+        $format = "d.api_format -> '$field->field_key'";
         $value = "to_jsonb($column)";
         if ($field->kind === 'datetime') {
-            $value = "CASE WHEN (d.api_format ->> '$field->key')::timestamptz = $column THEN $format ELSE $value END";
+            $value = "CASE WHEN (d.api_format ->> '$field->field_key')::timestamptz = $column THEN $format ELSE $value END";
         }
         return "CASE WHEN $column IS NOT NULL THEN $value WHEN $format = 'null'::jsonb THEN 'null'::jsonb END";
     }
 
-    public static function rows(string $type, Collection $fields): Builder
+    public static function rows(string $tableKey, Collection $fields): Builder
     {
-        $query = DB::table('entities as e')->join(self::table($type).' as d', 'd.entity_id', '=', 'e.id')
-            ->where('e.type', $type)->select('e.id', 'e.type', 'e.name', 'e.deleted_at');
+        $query = DB::table('entries as e')->join(self::table($tableKey).' as d', 'd.entry_id', '=', 'e.id')
+            ->where('e.table_key', $tableKey)->select('e.id', 'e.table_key', 'e.name', 'e.deleted_at');
         $pairs = [];
         foreach ($fields->where('kind', '!=', 'relation') as $field) {
-            $pairs[] = "('$field->key', ".self::jsonValue($field).')';
+            $pairs[] = "('$field->field_key', ".self::jsonValue($field).')';
         }
         if (!$pairs) {
-            return $query->addSelect('e.properties');
+            return $query->addSelect('e.values');
         }
         // Filtering SQL NULL here retains explicit JSON null and omits absent fields.
         $values = implode(', ', $pairs);
-        return $query->selectRaw("e.properties || COALESCE((SELECT jsonb_object_agg(k, v)
-            FROM (VALUES $values) AS p(k, v) WHERE v IS NOT NULL), '{}'::jsonb) AS properties");
+        return $query->selectRaw("e.values || COALESCE((SELECT jsonb_object_agg(k, v)
+            FROM (VALUES $values) AS p(k, v) WHERE v IS NOT NULL), '{}'::jsonb) AS values");
     }
 
     public static function filter(Builder $query, object $field, mixed $value): void
@@ -87,7 +87,7 @@ class EntityStorage
         };
         if ($native) {
             $parameter = $field->kind === 'number' ? json_encode($value, JSON_THROW_ON_ERROR) : $value;
-            $query->where('d.'.self::column($field->key), '=', $parameter);
+            $query->where('d.'.self::column($field->field_key), '=', $parameter);
         } else {
             // Preserve exact JSON semantics for dates with offsets, missing values, and heterogeneous inputs.
             $query->whereRaw('('.self::jsonValue($field).') = ?::jsonb', [json_encode($value, JSON_THROW_ON_ERROR)]);
@@ -96,7 +96,7 @@ class EntityStorage
 
     public static function sort(Builder $query, object $field, string $order): void
     {
-        $column = 'd."'.self::column($field->key).'"';
+        $column = 'd."'.self::column($field->field_key).'"';
         if ($field->kind === 'multi_select') {
             // The API compares JSON arrays by length first, unlike SQL arrays.
             $query->orderByRaw('('.self::jsonValue($field).") $order NULLS LAST");
@@ -104,7 +104,7 @@ class EntityStorage
             $query->orderByRaw("$column $order NULLS LAST");
         } else {
             // A JSON null precedes scalar values in ascending order. Missing keys sort last in either direction.
-            $explicitNull = "($column IS NULL AND jsonb_exists(d.api_format, '$field->key'))";
+            $explicitNull = "($column IS NULL AND jsonb_exists(d.api_format, '$field->field_key'))";
             if ($order === 'asc') {
                 $query->orderByRaw("$explicitNull DESC");
             }
@@ -117,8 +117,8 @@ class EntityStorage
 
     public static function promote(object $field): void
     {
-        $table = self::sqlTable($field->type);
-        $column = '"'.self::column($field->key).'"';
+        $table = self::sqlTable($field->table_key);
+        $column = '"'.self::column($field->field_key).'"';
         $kind = match ($field->kind) {
             'text', 'select', 'url' => 'text', 'boolean' => 'boolean', 'number' => 'numeric',
             'date' => 'date', 'datetime' => 'timestamptz', 'multi_select' => 'text[]',
@@ -127,58 +127,58 @@ class EntityStorage
             DB::statement("ALTER TABLE $table ADD COLUMN $column $kind");
         } catch (QueryException $error) {
             if ($error->getCode() === '54011') {
-                abort(422, "PostgreSQL has no remaining column slots for type {$field->type}. Dropped columns also consume slots.");
+                abort(422, "PostgreSQL has no remaining column slots for table {$field->table_key}. Dropped columns also consume slots.");
             }
             throw $error;
         }
         DB::statement("UPDATE $table d SET $column = v.$column,
-            api_format = CASE WHEN e.properties->? = 'null'::jsonb OR ? = 'datetime'
-                THEN d.api_format || jsonb_build_object(?::text, e.properties->?) ELSE d.api_format END
-            FROM entities e CROSS JOIN LATERAL jsonb_populate_record(NULL::$table, jsonb_build_object(?::text, e.properties->?)) v
-            WHERE d.entity_id = e.id AND e.type = ? AND jsonb_exists(e.properties, ?)",
-            [$field->key, $field->kind, $field->key, $field->key, self::column($field->key), $field->key, $field->type, $field->key]);
-        DB::update('UPDATE entities SET properties = properties - ?::text WHERE type = ? AND jsonb_exists(properties, ?)',
-            [$field->key, $field->type, $field->key]);
+            api_format = CASE WHEN e.values->? = 'null'::jsonb OR ? = 'datetime'
+                THEN d.api_format || jsonb_build_object(?::text, e.values->?) ELSE d.api_format END
+            FROM entries e CROSS JOIN LATERAL jsonb_populate_record(NULL::$table, jsonb_build_object(?::text, e.values->?)) v
+            WHERE d.entry_id = e.id AND e.table_key = ? AND jsonb_exists(e.values, ?)",
+            [$field->field_key, $field->kind, $field->field_key, $field->field_key, self::column($field->field_key), $field->field_key, $field->table_key, $field->field_key]);
+        DB::update('UPDATE entries SET values = values - ?::text WHERE table_key = ? AND jsonb_exists(values, ?)',
+            [$field->field_key, $field->table_key, $field->field_key]);
     }
 
     public static function required(object $field): void
     {
-        $table = self::sqlTable($field->type);
-        $column = '"'.self::column($field->key).'"';
+        $table = self::sqlTable($field->table_key);
+        $column = '"'.self::column($field->field_key).'"';
         $action = $field->required ? 'SET' : 'DROP';
         DB::statement("ALTER TABLE $table ALTER COLUMN $column $action NOT NULL");
     }
 
     public static function demote(object $field): void
     {
-        $table = self::sqlTable($field->type);
-        $column = '"'.self::column($field->key).'"';
+        $table = self::sqlTable($field->table_key);
+        $column = '"'.self::column($field->field_key).'"';
         $value = self::jsonValue($field);
-        DB::update("UPDATE entities e SET properties = e.properties || jsonb_build_object(?::text, $value)
-            FROM $table d WHERE e.id = d.entity_id AND ($value) IS NOT NULL", [$field->key]);
-        DB::update("UPDATE $table SET api_format = api_format - ?::text WHERE jsonb_exists(api_format, ?)", [$field->key, $field->key]);
+        DB::update("UPDATE entries e SET values = e.values || jsonb_build_object(?::text, $value)
+            FROM $table d WHERE e.id = d.entry_id AND ($value) IS NOT NULL", [$field->field_key]);
+        DB::update("UPDATE $table SET api_format = api_format - ?::text WHERE jsonb_exists(api_format, ?)", [$field->field_key, $field->field_key]);
         DB::statement("ALTER TABLE $table DROP COLUMN $column");
     }
 
-    public static function write(string $type, int $id, Collection $fields, object $patch, bool $create): void
+    public static function write(string $tableKey, int $id, Collection $fields, object $patch, bool $create): void
     {
-        $table = self::sqlTable($type);
+        $table = self::sqlTable($tableKey);
         $values = [];
         $format = [];
         $keys = [];
         foreach ($fields->where('kind', '!=', 'relation') as $field) {
-            if (!$create && !property_exists($patch, $field->key)) {
+            if (!$create && !property_exists($patch, $field->field_key)) {
                 continue;
             }
-            $value = $patch->{$field->key} ?? null;
-            EntityFields::checkValue($field, $value);
-            if (property_exists($patch, $field->key)) {
-                $values[self::column($field->key)] = $value;
-                $keys[] = $field->key;
+            $value = $patch->{$field->field_key} ?? null;
+            Fields::checkValue($field, $value);
+            if (property_exists($patch, $field->field_key)) {
+                $values[self::column($field->field_key)] = $value;
+                $keys[] = $field->field_key;
                 if ($value === null || $field->kind === 'datetime') {
-                    $format[$field->key] = $value;
+                    $format[$field->field_key] = $value;
                 }
-                unset($patch->{$field->key});
+                unset($patch->{$field->field_key});
             }
         }
         $columns = array_map(fn ($key) => '"'.$key.'"', array_keys($values));
@@ -187,11 +187,11 @@ class EntityStorage
         $source = "jsonb_populate_record(NULL::$table, ?::jsonb) v";
         if ($create) {
             $names = implode(', ', [...$columns, 'api_format']);
-            DB::insert("INSERT INTO $table (entity_id, $names) SELECT ?, $names FROM $source", [$id, $json]);
+            DB::insert("INSERT INTO $table (entry_id, $names) SELECT ?, $names FROM $source", [$id, $json]);
         } elseif ($columns) {
             $assign = array_map(fn ($col) => "$col = v.$col", $columns);
             $assign[] = 'api_format = (d.api_format - ARRAY(SELECT jsonb_array_elements_text(?::jsonb))) || v.api_format';
-            DB::update("UPDATE $table d SET ".implode(', ', $assign)." FROM $source WHERE d.entity_id = ?",
+            DB::update("UPDATE $table d SET ".implode(', ', $assign)." FROM $source WHERE d.entry_id = ?",
                 [json_encode($keys, JSON_THROW_ON_ERROR), $json, $id]);
         }
     }
