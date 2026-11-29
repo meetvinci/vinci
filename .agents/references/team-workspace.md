@@ -74,6 +74,7 @@ flowchart TB
 ### Admin panel and owner socket
 
 - `/admin*` is for emails in `admins.json` (seeded from `HUB_ADMIN_EMAILS` while it is empty). An admin is an email, not necessarily a person.
+  An admin with no `users.json` entry reaches only `/admin*`. `GET /admin/api/me` answers `hasWorkspace` from that same lookup, so the panel hides **Back to app** and offers to add the admin as a user with their email.
 - Pages are the `/admin` area of `apps/web`. `/admin/api/*` is the hub's JSON API: admins, people (through the provisioner), audit, global settings.
 - `/admin/api/users/<id>/rpc/*` relays to that person's owner socket. Same-origin POST only, pinned by server ID.
 - The owner socket is a Unix socket in `data/ipc`. The hub mounts the whole `ipc` volume, each daemon only its own folder.
@@ -193,6 +194,7 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 
 - `bun run dev:web` (`scripts/hub.ts dev`) starts a dev door that plays the API's login for `dev@example.com`, the daemon, a hub and Vite in hub mode, and prints a login link.
   The dev identity lives only in that script. Open the stack at its public address: the hub checks the Origin of admin changes against `HUB_PUBLIC_URL`.
+  `--built` serves the built web app instead of Vite, with no hot reload. It is for checking what installs serve; an admin without a workspace (the printed `&as=admin` link) sees the panel only in this mode.
 - Hub tests (`bun run test` in `apps/hub`) run under Node, so Bun's `fetch(url, { unix })` silently ignores `unix`. Use `node:http` `request({ socketPath })`.
 
 ## Decisions

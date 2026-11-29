@@ -5,7 +5,11 @@ export const adminEmail = z.email().max(254);
 export const adminUserId = z.string().regex(/^[a-z\d][a-z\d-]{0,62}$/u);
 export const adminUserState = z.enum(['running', 'starting', 'stopped', 'unknown']);
 
-export const adminMe = z.object({ email: adminEmail, version: z.string() });
+export const adminMe = z.object({
+  email: adminEmail,
+  version: z.string(),
+  hasWorkspace: z.boolean(),
+});
 
 export const admin = z.object({ email: adminEmail });
 export const adminList = z.object({ admins: z.array(admin) });
@@ -28,6 +32,8 @@ export const adminUserCreate = z.object({
   email: adminEmail,
   bots: z.array(z.uuid()).max(50).optional(),
 });
+
+export const adminUserCreateSearch = z.object({ email: adminEmail.optional().catch(undefined) });
 
 export const adminChangeResult = z.object({ password: z.string().min(1).optional() });
 

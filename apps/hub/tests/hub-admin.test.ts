@@ -43,8 +43,16 @@ describe('admin access', () => {
 
     expect(page.path).toBe('/admin/users?x=1');
     expect(page.headers.cookie).toBe(hubFixtureCookie(tokens.root));
-    expect(me.json).toEqual({ email: admin, version: 'dev' });
+    expect(me.json).toEqual({
+      email: admin,
+      version: 'dev',
+      hasWorkspace: false,
+    });
     expect(unknown.map(({ status }) => status)).toEqual([404, 404, 404]);
+  });
+
+  it('tells an admin whether their login has a workspace, which the panel needs to open the app', async ({ tokens }) => {
+    expect((await hubAdminTestRead(tokens.alice, '/admin/api/me')).json).toMatchObject({ email: emails.alice, hasWorkspace: true });
   });
 
   it('tells a person their name from users.json, which the sidebar shows', async ({ tokens }) => {
