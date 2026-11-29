@@ -50,6 +50,9 @@ export const LAB_CHAT = {
   <div class="o-row-wrap"><span class="o-badge">Launch week</span><button type="button" class="o-button">Refresh</button></div>
 </div>`,
   peerRequest: 'Could you check whether the **Monday planning** deck still quotes the old prices? Linear and Arc changed theirs on Thursday, and the slide on page 4 compares us against both. If it does, flag the numbers and I will update the source sheet before the meeting.',
+  peerAnswer: 'Yes, page 4 still shows the old prices: Linear at **$8** and Arc at **$10** per seat. Both moved to usage pricing on Thursday, so the comparison now flatters us. I flagged the two cells in the source sheet.',
+  peerShort: 'Is the deck in the shared folder?',
+  peerShortAnswer: 'Yes, since this morning.',
   callSummary: 'You asked for a recap of launch week before Monday planning.\n\n- Onboarding now reaches a first message in under two minutes; you want that number on the first slide.\n- Two competitors moved to usage pricing. Scout confirmed the new prices, so I will update the comparison in the deck.\n- The iOS pairing failures are fixed in the latest build. You will tell support on Monday.\n- **To do:** add a retention check for the new onboarding and set a routine every Monday to send the weekly report.',
   changelog: '**Launch week**\n\n- New onboarding gets you to a first message in under two minutes.\n- Pair iOS devices with a QR code.\n- Bots can build dashboards and pages.\n- Fixed pairing failures on iOS 18.4.',
   chart: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
