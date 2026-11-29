@@ -58,6 +58,7 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
     for (const slot of live.tools ?? []) {
       const key = `${botId}:${slot.callId}`;
       const output = callCap(slot.output ?? '', CALL_SERVICE.toolOutputMaxChars) || null;
+      const consultedId = slot.name === CALL_SERVICE.consultTool ? callConsultDetails.safeParse(slot.details).data?.recipientId ?? null : null;
       const used = call.requests.flatMap(({ tools }) => tools).find((tool) => tool.key === key);
 
       match(used)
@@ -67,12 +68,13 @@ export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTyp
               key,
               botId,
               name: slot.name,
-              consultedId: slot.name === CALL_SERVICE.consultTool ? callConsultDetails.safeParse(slot.details).data?.recipientId ?? null : null,
+              consultedId,
               output,
             });
           }
         })
         .otherwise((tool) => {
+          tool.consultedId = consultedId ?? tool.consultedId;
           tool.output = output ?? tool.output;
         });
     }

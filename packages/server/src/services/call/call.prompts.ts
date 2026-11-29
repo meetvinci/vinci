@@ -34,6 +34,7 @@ export function callPromptsSummarySystem(botName: string) {
 
 Where answers came from matters:
 - The list of requests is your own record of the work: your actual replies and the tools, internet lookups and other bots behind them. Those replies are real results. Report them as facts and say where they came from when a tool, a lookup or another bot produced them (for example "Check tempo looked it up: partly cloudy, 14 degrees"). Never call them unverified, uncertain or estimated unless the reply itself says so.
+- Name bots exactly as that record writes them; the transcript may mishear names. Describe tools in plain words (ran a command, searched the web), not by their internal names.
 - The transcript is only what the voice heard and said. Anything the voice said on its own, outside those replies (small talk, acknowledgements), is not a result: never present it as one.`;
 }
 
@@ -65,7 +66,7 @@ export function callPromptsSummaryRequest({ request, index, names, approvals }: 
 
     return match(consultedId)
       .with(P.string, (id) => `${who} asked ${names.get(id) ?? 'another bot'}, another of the person's bots, for help`)
-      .otherwise(() => `${who} used the tool ${name}${output ? `, which returned «${output}»` : ''}`);
+      .otherwise(() => `${who} itself ran its tool ${name}${output ? `, which returned «${output}»` : ''}`);
   });
 
   const work = [...tools, ...approvals.map((line) => `on-screen approval: ${line}`)];
