@@ -56,8 +56,12 @@ export function callPromptsSummaryNote({ text, minutes }: CallTypes.CallSummaryN
 ${text}`;
 }
 
-export function callPromptsApproval(sentence: string) {
-  return `As soon as you finish your current sentence, tell the person, briefly and in the language the person is speaking, that you need their OK for an action and that it is on their screen. The action, as their screen labels it: «${sentence}». Say it as a natural part of your sentence, in your own words (it is a screen label, not a sentence to read out); name a short command or file. They tap it; do not ask them to say yes. The answer to their request still follows when it arrives.`;
+export function callPromptsApproval({ sentence, consultedName }: CallTypes.CallApprovalPromptParams) {
+  const who = consultedName
+    ? `that ${consultedName}, another of their bots that you asked for help, needs their OK for an action and that it is on their screen; say the name ${consultedName}`
+    : 'that you need their OK for an action and that it is on their screen';
+
+  return `As soon as you finish your current sentence, tell the person, briefly and in the language the person is speaking, ${who}. The action, as their screen labels it: «${sentence}». Say it as a natural part of your sentence, in your own words (it is a screen label, not a sentence to read out); name a short command or file. They tap it; do not ask them to say yes. The answer to their request still follows when it arrives.`;
 }
 
 export function callPromptsGreeting({ botName, locale }: { botName: string; locale: string | undefined }) {

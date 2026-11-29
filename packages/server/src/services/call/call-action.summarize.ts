@@ -1,7 +1,7 @@
 import { ENTRY } from '@repo/contracts/universal';
 import { match, P } from 'ts-pattern';
 import { callPromptsSummary, callPromptsSummaryNote, callPromptsSummarySystem } from './call.prompts';
-import { callApprovalOutcome, callLanguage, callTranscript } from './call.utils';
+import { callApprovalKey, callApprovalOutcome, callLanguage, callTranscript } from './call.utils';
 import type { CallServiceDeps, CallSummarizeParams } from '../../types/call.types';
 import type { ModelSelection } from '@repo/contracts/universal';
 
@@ -13,8 +13,16 @@ export async function callActionSummarize({ bots, conversation, providers, runti
   const bot = await bots.queries.get({ botId: call.botId });
   const minutes = Math.max(1, Math.round(seconds / 60));
 
-  const waiting = new Set(await conversation.queries.approvals({ botId: call.botId }).then((approvals) => approvals.map(({ id }) => id), () => []));
-  const outcomes = [...call.approvals].map(([id, { sentence, isApproved }]) => `${sentence}: ${callApprovalOutcome({ isApproved, isWaiting: waiting.has(id) })}`);
+  const askers = new Set([call.botId, ...[...call.approvals.values()].map(({ botId }) => botId)]);
+
+  const waiting = new Set((await Promise.all([...askers].map((botId) => conversation.queries.approvals({ botId })
+    .then((approvals) => approvals.map(({ id }) => callApprovalKey(botId, id)), () => [])))).flat());
+
+  const outcomes = [...call.approvals].map(([key, { botId, botName, sentence, isApproved }]) => {
+    const asker = botId === call.botId ? '' : `${botName}, which ${call.botName} asked for help: `;
+
+    return `${asker}${sentence}: ${callApprovalOutcome({ isApproved, isWaiting: waiting.has(key) })}`;
+  });
 
   const prompt = callPromptsSummary({
     transcript: callTranscript(call.lines, call.botName),

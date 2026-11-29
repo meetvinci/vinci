@@ -1,14 +1,39 @@
 import { BACKGROUND_CONTEXT, withAbortSignal } from '@earendil-works/chord/context';
 import { log } from '@repo/logger/server';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
+import { callConsultDetails } from '../../types/call.types';
 import { CALL_SERVICE } from './call.constants';
-import { callApprovalSentence, callEmit, callNoticeSpeak } from './call.utils';
-import type { CallLive, CallServiceDeps } from '../../types/call.types';
+import { callApprovalKey, callApprovalSentence, callConversationKey, callEmit, callNoticeSpeak } from './call.utils';
+import type * as CallTypes from '../../types/call.types';
+import type { ConversationSubscription } from '../../types/conversation.types';
 import type { ConversationState, NotificationState } from '@repo/contracts/universal';
 
-export async function callActionObserve(deps: CallServiceDeps, call: CallLive) {
+export function callActionObserve(deps: CallTypes.CallServiceDeps, call: CallTypes.CallLive) {
   const context = withAbortSignal(call.aborts.signal, BACKGROUND_CONTEXT);
+  const consulted = new Map<string, CallTypes.CallConsulted>();
+  let pending: NotificationState['pending'] = [];
   let toolKey = '';
+
+  const callObserveFollow = <T extends object>(watching: Promise<ConversationSubscription<T>>, onState: CallTypes.CallWatchListener<T>) => {
+    const following = watching.then((watch) => {
+      const { value } = watch.state;
+
+      if (value !== undefined) {
+        onState(value);
+      }
+
+      return { watch, unsubscribe: watch.state.subscribe(onState) };
+    });
+
+    return () => void following.then(async ({ watch, unsubscribe }) => {
+      unsubscribe();
+      await watch.stop();
+    }).catch((error: unknown) => log.warn({
+      tag: 'call',
+      message: 'Call activity could not be watched',
+      error,
+    }));
+  };
 
   const callObserveTools = ({ live }: ConversationState) => {
     const slot = (live.tools ?? []).filter(({ status }) => status !== 'done').at(-1);
@@ -23,57 +48,117 @@ export async function callActionObserve(deps: CallServiceDeps, call: CallLive) {
       .exhaustive();
   };
 
-  const callObserveApprovals = async ({ pending }: NotificationState) => {
-    const fresh = pending.some((item) => item.kind === 'approval' && item.botId === call.botId && item.taskId !== undefined && !call.approvals.has(item.taskId));
+  const callObserveIsFresh = (botId: string, conversationId: number, approvalId: number) => (
+    (botId === call.botId || consulted.has(callConversationKey(botId, conversationId))) && !call.approvals.has(callApprovalKey(botId, approvalId))
+  );
 
-    if (!fresh || call.aborts.signal.aborted) {
+  const callObserveApprovals = async () => {
+    const askers = new Set(pending.flatMap(({ kind, botId, conversationId, taskId }) => (
+      kind === 'approval' && taskId !== undefined && callObserveIsFresh(botId, conversationId, taskId) ? [botId] : []
+    )));
+
+    if (askers.size === 0 || call.aborts.signal.aborted) {
       return;
     }
 
-    const approvals = await deps.conversation.queries.approvals({ botId: call.botId });
+    const asked = await Promise.all([...askers].map(async (botId) => ({
+      botId,
+      approvals: await deps.conversation.queries.approvals({ botId }),
+      botName: botId === call.botId ? call.botName : (await deps.bots.queries.get({ botId })).name,
+    })));
 
-    for (const approval of approvals.filter(({ id }) => !call.approvals.has(id))) {
-      call.approvals.set(approval.id, {
-        sentence: callApprovalSentence(approval.action),
-        isSpoken: false,
-        isApproved: null,
-      });
-      callEmit(call, { type: 'approval', approval });
-      setTimeout(() => callNoticeSpeak(call, approval.id), CALL_SERVICE.noticeWaitMs);
+    for (const { botId, approvals, botName } of asked) {
+      for (const approval of approvals.filter(({ id, conversationId }) => callObserveIsFresh(botId, conversationId, id))) {
+        const key = callApprovalKey(botId, approval.id);
+
+        call.approvals.set(key, {
+          botId,
+          botName,
+          sentence: callApprovalSentence(approval.action),
+          isSpoken: false,
+          isApproved: null,
+        });
+        callEmit(call, {
+          type: 'approval',
+          approval,
+          botName,
+        });
+        setTimeout(() => callNoticeSpeak(call, key), CALL_SERVICE.noticeWaitMs);
+      }
     }
   };
 
-  const callObserveNotify = (state: NotificationState) => {
-    void callObserveApprovals(state).catch((error: unknown) => log.warn({
+  const callObserveRefresh = () => {
+    void callObserveApprovals().catch((error: unknown) => log.warn({
       tag: 'call',
       message: 'Call approvals could not be read',
       error,
     }));
   };
 
-  const watches = await Promise.allSettled([
-    deps.runtime.watch({ botId: call.botId }, context).then((watch) => ({ watch, stop: watch.state.subscribe(callObserveTools) })),
-    deps.runtime.watchNotifications(context).then((watch) => {
-      callObserveNotify(watch.state.value);
+  const callObserveForget = (key: string) => {
+    consulted.get(key)?.stop();
+    consulted.delete(key);
 
-      return { watch, stop: watch.state.subscribe(callObserveNotify) };
+    for (const [child, { askerKey }] of consulted) {
+      if (askerKey === key) {
+        callObserveForget(child);
+      }
+    }
+  };
+
+  const callObserveConsults = (askerKey: string, { live }: ConversationState) => {
+    if (call.aborts.signal.aborted || (askerKey !== '' && !consulted.has(askerKey))) {
+      return;
+    }
+
+    const asks = new Map((live.tools ?? [])
+      .filter(({ name, status }) => name === CALL_SERVICE.consultTool && status !== 'done')
+      .flatMap(({ details }) => match(callConsultDetails.safeParse(details))
+        .with({ success: true }, ({ data }) => [[callConversationKey(data.recipientId, data.recipientConversationId), data] as const])
+        .otherwise(() => [])));
+
+    for (const [key, consult] of consulted) {
+      if (consult.askerKey === askerKey && !asks.has(key)) {
+        callObserveForget(key);
+      }
+    }
+
+    const added = [...asks].filter(([key]) => !consulted.has(key));
+
+    for (const [key, { recipientId, recipientConversationId }] of added) {
+      consulted.set(key, {
+        askerKey,
+        stop: callObserveFollow(
+          deps.runtime.watch({ botId: recipientId, conversationId: recipientConversationId }, context),
+          (state) => callObserveConsults(key, state),
+        ),
+      });
+    }
+
+    if (added.length > 0) {
+      callObserveRefresh();
+    }
+  };
+
+  const stops = [
+    callObserveFollow(deps.runtime.watch({ botId: call.botId }, context), (state) => {
+      callObserveTools(state);
+      callObserveConsults('', state);
     }),
-  ]);
+    callObserveFollow(deps.runtime.watchNotifications(context), (state) => {
+      pending = state.pending;
+      callObserveRefresh();
+    }),
+  ];
 
-  const callObserveStop = () => Promise.all(watches.map(async (settled) => match(settled)
-    .with({ status: 'fulfilled' }, async ({ value }) => {
-      value.stop();
-      await value.watch.stop();
-    })
-    .with({ status: 'rejected', reason: P.select() }, (error) => log.warn({
-      tag: 'call',
-      message: 'Call activity could not be watched',
-      error,
-    }))
-    .exhaustive()));
+  const callObserveStop = () => {
+    stops.forEach((stop) => stop());
+    [...consulted.keys()].forEach(callObserveForget);
+  };
 
   match(call.aborts.signal.aborted)
-    .with(true, () => void callObserveStop())
-    .with(false, () => call.aborts.signal.addEventListener('abort', () => void callObserveStop(), { once: true }))
+    .with(true, callObserveStop)
+    .with(false, () => call.aborts.signal.addEventListener('abort', callObserveStop, { once: true }))
     .exhaustive();
 }

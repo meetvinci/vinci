@@ -85,11 +85,11 @@ export function RoomsCall({ bot, onClose }: RoomsCallProps) {
                 <p aria-live="polite" className="min-h-5 shrink-0 text-sm text-muted-foreground">{state.activity ?? ''}</p>
                 {call.approvals.length > 0 ? (
                   <div className="flex w-full max-w-md shrink-0 flex-col gap-3">
-                    {call.approvals.map((approval) => (
+                    {call.approvals.map(({ approval, botName }) => (
                       <RoomsChatApproval
                         approval={approval}
-                        botName={bot.name}
-                        key={approval.id}
+                        botName={botName}
+                        key={`${approval.botId}:${String(approval.id)}`}
                       />
                     ))}
                   </div>

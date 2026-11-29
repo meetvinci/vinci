@@ -6,6 +6,7 @@ import { callActionNotice } from './call-action.notice';
 import { callActionStart } from './call-action.start';
 import { callQuerySettings } from './call-query.settings';
 import { callQueryWatch } from './call-query.watch';
+import { callApprovalKey } from './call.utils';
 import type { CallServiceDeps, CallState, CallWatchParams } from '../../types/call.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 
@@ -13,12 +14,10 @@ export function makeCallService(serviceDeps: CallServiceDeps) {
   const state: CallState = { current: null, isStarting: false, isClosing: false, summaries: new Set(), summaryAborts: new AbortController() };
   const deps = { ...serviceDeps, state };
 
-  serviceDeps.conversation.onAnswer(({ botId, id, approved }) => match(state.current)
-    .with({ botId }, (current) => match(current.approvals.get(id))
-      .with(P.nonNullable, (approval) => {
-        approval.isApproved = approved;
-      })
-      .otherwise(() => undefined))
+  serviceDeps.conversation.onAnswer(({ botId, id, approved }) => match(state.current?.approvals.get(callApprovalKey(botId, id)))
+    .with(P.nonNullable, (approval) => {
+      approval.isApproved = approved;
+    })
     .otherwise(() => undefined));
 
   serviceDeps.transcription.onKeyChange((isConfigured) => match({ isConfigured, current: state.current })

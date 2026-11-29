@@ -14,6 +14,7 @@ export interface CallCaption {
 
 export interface CallApproval {
   approval: ToolApproval;
+  botName: string;
   seenAt: number;
 }
 
