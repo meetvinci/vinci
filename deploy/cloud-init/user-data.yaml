@@ -27,7 +27,7 @@ write_files:
       chmod 600 /var/log/vinci-install.log
       rm -f /var/log/vinci-install.result
 
-      images="daemon sandbox web hub provisioner firewall api"
+      images="daemon sandbox web hub provisioner firewall api indexer"
       apt_get() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -q "$@"; }
       step_name=
       install_start=$(date +%s)
@@ -86,6 +86,7 @@ write_files:
       set_secret API_APP_KEY "base64:$(openssl rand -base64 32)"
       set_secret API_INTERNAL_TOKEN "$(openssl rand -hex 32)"
       set_secret PROVISIONER_TOKEN "$(openssl rand -hex 32)"
+      set_secret FILES_S3_SECRET "$(openssl rand -hex 32)"
       set_secret VINCI_DB_PASSWORD "$(openssl rand -hex 32)"
       set_secret VINCI_POSTGRES_PASSWORD "$(openssl rand -hex 32)"
       chmod 600 .env

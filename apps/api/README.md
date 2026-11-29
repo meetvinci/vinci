@@ -95,7 +95,7 @@ Adding a field validates and moves existing extra values into its column. Removi
 
 ## MCP
 
-Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. A data model contains tables, fields, entries and relations. The same 23 tools run behind the private bot endpoint. For example, call `create_table` with `{"table_key":"contact"}`, then `create_entry` with `{"table_key":"contact","name":"Ada"}`. Use `get_table` to inspect available fields before writing entries. A relation field such as Employer belongs to the Contacts table. A saved relation such as “Ada works at Acme” connects two entries. `update_field` edits the shared field. `update_entry` edits one entry’s values.
+Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. A data model contains tables, fields, entries and relations. The same tools run behind the private bot endpoint. For example, call `create_table` with `{"table_key":"contact"}`, then `create_entry` with `{"table_key":"contact","name":"Ada"}`. Use `get_table` to inspect available fields before writing entries. A relation field such as Employer belongs to the Contacts table. A saved relation such as “Ada works at Acme” connects two entries. `update_field` edits the shared field. `update_entry` edits one entry’s values.
 
 For unattended clients, issue a named bearer token with `php artisan vinci:mcp-token <email> <name>` inside the API container. [CLI example and revocation](../../docs/install/configuration.md#unattended-mcp-clients).
 
@@ -127,3 +127,9 @@ For `POST /api/batch/write` or `batch_write`, send the following arguments after
 The transaction applies schema edits first, allocates entries for every create and upsert, then applies their links and the remaining operations. Each phase preserves input order. Entry ID arguments and relation field values accept local entry references, including forward references. Relation constraints are checked against the final graph. Results follow input order and include each operation’s label, operation name, new IDs where available and upsert outcomes. An invalid operation rolls back the transaction. An account can retry the identical ordered payload with the same key for 24 hours to retrieve the committed result. A changed payload under that key returns a conflict. Larger imports should use a distinct key per chunk.
 
 For the discovery contract and design sources, see [Describing Vinci data tools](../../.agents/references/mcp-tool-design.md).
+
+### Private Files on the Docker install
+
+Call `upload_file` only when the user explicitly asks to save an original. Installed bots pass the workspace path and optional tags. Other MCP clients pass `filename`, byte `size` (1–52,428,800) and optional `tags`, then PUT the original bytes to the returned `upload_url` with `Authorization: Bearer <upload_token>`. The ticket expires after ten minutes. A retry with the same ticket returns the first saved file. The response includes its ID, indexing status and authenticated download link.
+
+Use `list_files` for metadata and status, `set_file_tags` to replace tags, and `search_files` with `mode` set to `text` or `semantic` and an optional `tag`. Results include a passage and its page number when available. `retry_file_index` requeues failed indexing. The authenticated HTTP operations under `/api` are `POST /files`, `GET /files`, `PATCH /files/tags`, `POST /files/search`, `POST /files/reindex` and `GET /files/{id}/content`. File writes and reads are separate from data batches.

@@ -120,7 +120,7 @@ Cloud-init makes one admin, who is also the only user at first, and sets no mode
 **An upgrade**, on the server in `/opt/vinci`, after copying the new release's deployment files there ([Upgrades](admin.md#upgrades) has every detail):
 
 ```sh
-for image in daemon sandbox web hub provisioner firewall api; do docker pull -q ghcr.io/meetvinci/vinci-$image:v0.2.0; done
+for image in daemon sandbox web hub provisioner firewall api indexer; do docker pull -q ghcr.io/meetvinci/vinci-$image:v0.2.0; done
 bun deploy.ts nightly && bun deploy.ts nightly status
 sed -i 's/^VINCI_TAG=.*/VINCI_TAG=v0.2.0/' .env && docker compose up -d --wait
 bun deploy.ts apply

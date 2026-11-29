@@ -165,6 +165,10 @@ packages/contracts/src/
 └── types/<domain>.types.ts             Zod schemas and inferred types; no implementations
 ```
 
+### apps/indexer
+
+The private Python service extracts file text, performs OCR and embeds chunks and queries. Laravel owns storage, authorization, jobs and retrieval.
+
 ### apps/daemon
 
 ```

@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 // It imports only Bun and node builtins, so the server needs Bun and Docker and nothing else.
 const root = path.resolve(import.meta.dir, '..');
 const dockerfile = path.join(root, 'deploy/docker/Dockerfile');
-const targets = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api'];
+const targets = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api', 'indexer'];
 const usersFile = 'users.yaml';
 const lockFile = 'users.yaml.lock';
 // The first admin's password, written by cloud-init; the provisioner deletes it once that admin changed theirs.
@@ -60,6 +60,7 @@ const nightlyStatusFile = path.join(backupsFolder, 'nightly.json');
 const nightlyManifest = 'manifest.json';
 const nightlyHubFile = 'hub.tar.gz';
 const nightlyDatabaseFile = 'postgres.sql.gz';
+const nightlyLibraryFile = 'files.tar.gz';
 const nightlyDeploymentFile = 'deployment.tar.gz';
 // The edge: Caddy, in front of the Laravel API's login and the hub. It publishes 80 and 443 itself, or, with the
 // optional Cloudflare Tunnel (cloudflared.compose.yaml), serves plain HTTP to cloudflared only.
@@ -783,7 +784,13 @@ async function applyTeam(waitFor?: string[]) {
   await firewallUp();
   await moveOldNetworks(daemons, waitFor === undefined);
   hubFolder();
-  writeAtomic(path.join(hubData, 'users.json'), renderUsers(current, ids), 0o644);
+  const roster = renderUsers(current, ids);
+  mkdirSync('file-owners', { recursive: true, mode: 0o755 });
+  writeAtomic('file-owners/users.json', JSON.stringify({
+    enabled: Object.fromEntries([...current.users].filter(([, person]) => person.enabled).map(([id, person]) => [person.email, id])),
+    known: [...current.users.keys()],
+  }), 0o644);
+  writeAtomic(path.join(hubData, 'users.json'), roster, 0o644);
   await writeNew(ids);
   await tools('for id in "$@"; do mkdir -p "/ipc/$id" && chown 1000:1000 "/ipc/$id" && chmod 700 "/ipc/$id"; done', daemons);
   await sandboxFolders(daemons);
@@ -1136,8 +1143,21 @@ async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal)
   }, Promise.resolve([]));
 
   signal.throwIfAborted();
-  await dumpDatabase(path.join(folder, nightlyDatabaseFile));
-  console.log('Backed up the API database');
+  // Quiesce the store and vector writer before copying their on-disk databases.
+  const prefix = await project();
+
+  try {
+    await docker(['compose', 'stop', 'indexing']);
+    await docker(['compose', 'stop', 'objects', 'qdrant']);
+    await dumpDatabase(path.join(folder, nightlyDatabaseFile));
+    await tools('tar -czf - -C /library objects vectors', [], {
+      volumes: [`${prefix}_file-objects:/library/objects:ro`, `${prefix}_file-vectors:/library/vectors:ro`],
+      output: path.join(folder, nightlyLibraryFile),
+    });
+  } finally {
+    await docker(['compose', 'up', '--detach', '--no-recreate', 'objects', 'qdrant', 'indexing']);
+  }
+  console.log('Backed up the API database, original files and search vectors');
 
   const hubStopped = Date.now();
 
@@ -1754,6 +1774,16 @@ async function restoreInstall(folder: string) {
     console.log(`Restored ${id}.`);
   }, Promise.resolve());
 
+  if (nightlyLibraryFile in manifest.files) {
+    const archive = await nightlyVerified(folder, nightlyLibraryFile);
+    const prefix = await project();
+    await docker(['compose', 'create', 'objects', 'qdrant']);
+    await tools('test -z "$(find /library/objects /library/vectors -mindepth 1 ! -type d -print -quit)" && tar -C /library -xzpf -', [], {
+      volumes: [`${prefix}_file-objects:/library/objects`, `${prefix}_file-vectors:/library/vectors`],
+      input: archive,
+    });
+  }
+
   // Runs from before the database was backed up have none: their accounts are made again with vinci:user.
   if (nightlyDatabaseFile in manifest.files) {
     await restoreDatabase(await nightlyVerified(folder, nightlyDatabaseFile));
@@ -1789,6 +1819,13 @@ async function purge() {
     fail(`${id} is still in users.yaml: remove them and run apply first.`);
   }
 
+  // Drain the only vector writer before deleting this workspace's original objects and index.
+  try {
+    await docker(['compose', 'stop', 'indexing']);
+    await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:purge-files', id]);
+  } finally {
+    await docker(['compose', 'start', 'indexing']);
+  }
   await docker(['volume', 'rm', '--force', await volumeName(id), `${await project()}_sandbox-${id}`, `${await project()}_disk-${id}`]);
   await docker(['network', 'rm', '--force', `${await project()}_sandbox-${id}`]);
   await disksJob('set -e; mnt="$1/$2"; if mountpoint -q "$mnt"; then umount "$mnt"; fi; rm -f "$mnt.img"; if [ -d "$mnt" ]; then rmdir "$mnt"; fi', [path.resolve(disksFolder), id]);
@@ -2767,7 +2804,7 @@ try {
   if (!(command in commands)) {
     fail([
       'Usage:',
-      '  bun scripts/deploy.ts images [daemon|sandbox|web|hub|provisioner|firewall|api ...] [--platform linux/amd64|linux/arm64] [--tag <tag>]',
+      '  bun scripts/deploy.ts images [daemon|sandbox|web|hub|provisioner|firewall|api|indexer ...] [--platform linux/amd64|linux/arm64] [--tag <tag>]',
       '  bun scripts/deploy.ts cloudflare apply|destroy ...',
       '  bun scripts/deploy.ts check https://<host> no public response names the software or a version behind it',
       'On the server, in /opt/vinci:',

@@ -87,6 +87,16 @@ export async function coreNativeRun(): Promise<void> {
     hostname: env.HUB_HOST,
     port: 47191,
     routes: {
+      '/mcp/files': { PUT: (request) => fetch(new URL('/api/files/upload-content', accountsConfig.url), {
+        method: 'PUT',
+        headers: {
+          authorization: request.headers.get('authorization') ?? '',
+          'content-type': 'application/octet-stream',
+          'content-length': request.headers.get('content-length') ?? '0',
+        },
+        body: request.body,
+        redirect: 'error',
+      }) },
       '/mcp': { POST: (request) => {
         const headers = new Headers();
 

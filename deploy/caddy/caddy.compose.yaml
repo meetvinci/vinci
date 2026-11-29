@@ -89,7 +89,7 @@ services:
             respond 404
           }
 
-          @apiPages path /auth/* /mcp /oauth/authorize /oauth/token /oauth/register /oauth/apps /oauth/apps/* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
+          @apiPages path /api/files/upload-content /api/files/*/content /auth/* /mcp /oauth/authorize /oauth/token /oauth/register /oauth/apps /oauth/apps/* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
           handle @apiPages {
             reverse_proxy api:8080 {
               header_up X-Forwarded-Proto https

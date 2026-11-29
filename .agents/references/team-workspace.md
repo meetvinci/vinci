@@ -1,5 +1,8 @@
 # Team workspace
 
+Laravel owns the private Files library. Explicit Vinci Data MCP uploads write originals to the install’s SeaweedFS S3 bucket, then queue file indexing in PostgreSQL. The indexing worker sends bytes to the isolated Python indexer for text extraction, OCR and Granite embeddings. Qdrant holds the vectors. The API authorizes all downloads, lists and searches against the owner. Nightly install backups include both file volumes alongside the database.
+
+
 How Vinci serves a small team (3-7 users per installation) without making the daemon multi-user. Human setup guides: [`docs/install/`](../../docs/install/index.md). Keep this file and those guides current when the design, phase status or a gotcha changes. The repository is public, so those guides are the public documentation: the install overview (`docs/install/index.md`) holds the plain-words summaries (how login works, the three ways to install, deploy and upgrade at a glance), and `admin.md` "Upgrades" keeps the normal upgrade short, with each version's one-time steps under "Notes for older versions" (add a new one there, never to the normal steps).
 
 ## Design

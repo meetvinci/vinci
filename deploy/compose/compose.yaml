@@ -153,10 +153,10 @@ services:
         condition: service_healthy
     read_only: true
     tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=16m
+      - /tmp:rw,nosuid,nodev,noexec,size=256m
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 256m
+    mem_limit: 512m
     pids_limit: 128
     restart: unless-stopped
     logging: *logging
@@ -166,10 +166,80 @@ services:
       DB_DATABASE: vinci
       DB_USERNAME: vinci
       DB_PASSWORD: ${VINCI_DB_PASSWORD:?set VINCI_DB_PASSWORD in .env}
+      FILES_S3_SECRET: ${FILES_S3_SECRET}
     networks:
       api: {}
+      objects: {}
+      file-search: {}
     volumes:
+      - ./file-owners:/run/vinci-files:ro
       - oauth-keys:/var/www/html/storage/oauth
+
+  objects:
+    image: chrislusf/seaweedfs:4.55
+    command: [mini, -dir=/data]
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      AWS_ACCESS_KEY_ID: vinci-files
+      AWS_SECRET_ACCESS_KEY: ${FILES_S3_SECRET:?set FILES_S3_SECRET in .env}
+      S3_BUCKET: files
+    volumes:
+      - file-objects:/data
+    networks: [objects]
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.0
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - file-vectors:/qdrant/storage
+    networks: [file-search]
+
+  indexer:
+    image: ${VINCI_REGISTRY:-}vinci-indexer:${VINCI_TAG}
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      INDEXER_THREADS: 2
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/health", timeout=5)']
+      interval: 10s
+      timeout: 6s
+      start_period: 2m
+      retries: 3
+    networks: [file-search]
+
+  indexing:
+    stop_signal: SIGTERM
+    stop_grace_period: 2m
+    image: ${VINCI_REGISTRY:-}vinci-api:${VINCI_TAG}
+    command: [php, artisan, queue:work, database, --queue=files, --timeout=3600, --sleep=2]
+    depends_on:
+      api:
+        condition: service_healthy
+      indexer:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      disable: true
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: vinci
+      DB_USERNAME: vinci
+      DB_PASSWORD: ${VINCI_DB_PASSWORD}
+      DB_QUEUE_RETRY_AFTER: 3660
+      QUEUE_FAILED_DRIVER: 'null'
+      FILES_S3_SECRET: ${FILES_S3_SECRET}
+    networks: [api, objects, file-search]
 
   # The entrypoint starts as root to own the data and socket folders, then runs PostgreSQL as its own user: only the
   # capabilities for that. Compose cannot place a config file in a read-only container, so the first-start SQL comes in
@@ -207,6 +277,10 @@ services:
       api: {}
 
 networks:
+  objects:
+    internal: true
+  file-search:
+    internal: true
   api:
     internal: true
   # Caddy and the hub only. No internet.
@@ -224,3 +298,5 @@ volumes:
   ipc: {}
   postgres-data: {}
   oauth-keys: {}
+  file-objects: {}
+  file-vectors: {}

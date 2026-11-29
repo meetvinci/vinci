@@ -3,11 +3,20 @@
 use App\Batches;
 use App\Entries;
 use App\Fields;
+use App\Files;
 use App\Tables;
 use App\Relations;
 use Illuminate\Support\Facades\Route;
 
+Route::put('files/upload-content', [Files::class, 'receive']);
+
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('files', [Files::class, 'upload']);
+    Route::get('files', [Files::class, 'index']);
+    Route::patch('files/tags', [Files::class, 'tag']);
+    Route::post('files/search', [Files::class, 'search']);
+    Route::post('files/reindex', [Files::class, 'retry']);
+    Route::get('files/{id}/content', [Files::class, 'content'])->whereUuid('id');
     Route::apiResource('tables', Tables::class)->parameters(['tables' => 'table_key']);
     Route::prefix('tables/{table_key}/fields')->controller(Fields::class)->group(function () {
         Route::post('/', 'store');

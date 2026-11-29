@@ -4,6 +4,7 @@ namespace App\Mcp;
 
 use App\Batches;
 use App\DataOperations;
+use App\Files;
 use Illuminate\Database\RecordNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Response;
@@ -45,6 +46,10 @@ class DataTool extends Tool
         $table = ['type' => 'object', 'required' => ['table_key', 'label', 'plural_label']];
         $field = ['type' => 'object', 'required' => ['field_key', 'kind', 'table_key', 'label', 'settings', 'required', 'unique']];
         $result = match ($this->name) {
+            'upload_file' => ['type' => 'object', 'required' => ['upload_url', 'upload_token']],
+            'retry_file_index', 'set_file_tags' => ['type' => 'object', 'required' => ['id', 'name', 'status', 'download_url']],
+            'list_files' => ['type' => 'object', 'required' => ['data', 'next_page']],
+            'search_files' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['file_id', 'text', 'download_url']]],
             'list_tables' => ['type' => 'array', 'items' => $table],
             'get_table', 'create_table', 'update_table' => $table + ['properties' => ['fields' => ['type' => 'array', 'items' => $field]]],
             'create_field', 'update_field' => $field,
@@ -84,6 +89,11 @@ class DataTool extends Tool
         return match ($key) {
             'entry_id', 'from_entry_id', 'to_entry_id' => $id + ['description' => 'Entry ID from a query or entry write.'],
             'relation_id' => $id + ['description' => 'Relation ID from list_relations or create_relation.'],
+            'filename', 'tag', 'query' => $string,
+            'file_id' => $string + ['format' => 'uuid'],
+            'size' => ['type' => 'integer', 'minimum' => 1, 'maximum' => Files::MAX_BYTES],
+            'tags' => ['type' => 'array', 'items' => $string, 'maxItems' => 20],
+            'mode' => $string + ['enum' => ['text', 'semantic']],
             'table_key' => $identifier + ['description' => $this->name === 'create_table' ? 'New immutable table key, such as project.' : 'Table key from list_tables.'],
             'field_key' => $identifier + ['description' => $this->name === 'create_field' ? 'New immutable field key in this table, such as budget.' : 'Field key from get_table.'],
             'kind' => $string + ['enum' => ['text', 'number', 'boolean', 'date', 'datetime', 'url', 'select', 'multi_select', 'relation']],
