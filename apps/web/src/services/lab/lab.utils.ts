@@ -215,6 +215,8 @@ export function labChatFixture(now: number, video: ChatPart | null): LabChatFixt
     labMessage(10, labAgo(59), atlas, 'system', [{ type: 'data-subagent', data: { name: 'Pairing logs', conversationId: 13, status: 'failed' } }, labText('The log bucket returned 403 Forbidden.')]),
     labMessage(11, labAgo(55), scout, 'user', [labText('Atlas, competitor notes are in /workspace/notes/competitors.md. Two of them changed pricing this week.')]),
     labMessage(12, labAgo(54), atlas, 'system', [{ type: 'data-ownerNote', data: { peerBotId: scout.id, peerName: scout.name, conversationId: 4, hops: 1, text: 'Scout thinks the pricing changes are worth a look before the Monday planning.' } }, labText('Scout thinks the pricing changes are worth a look before the Monday planning.')]),
+    labMessage(50, labAgo(53), atlas, 'system', [{ type: 'data-peerMessage', data: { fromBotId: scout.id, toBotId: atlas.id, deliveryId: 1, hops: 1, peerName: scout.name } }, labText(LAB_CHAT.peerRequest)]),
+    labMessage(51, labAgo(53), atlas, 'system', [{ type: 'data-callSummary', data: { callId: 'lab-call', startedAt: labAgo(53), durationSeconds: 43, text: LAB_CHAT.callSummary } }, labText(LAB_CHAT.callSummary)]),
     labMessage(30, labAgo(52), null, 'user', [labText('While you work on that, keep an eye on support tickets in the background and draft the changelog.')]),
     labMessage(31, labAgo(51), atlas, 'assistant', [
       labText('Both are running in the background. I will tell you when the changelog is ready; support triage keeps going until you stop it.'),
