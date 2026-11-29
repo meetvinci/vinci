@@ -32,39 +32,37 @@ function LayoutNavDeviceLanguage() {
         <CurrentFlag aria-hidden="true" className="size-4" />
         <span className="flex-1">{m.settings_language()}</span>
       </DropdownMenu.DropdownMenuSubTrigger>
-      <DropdownMenu.DropdownMenuPortal>
-        <DropdownMenu.DropdownMenuSubContent>
-          <DropdownMenu.DropdownMenuRadioGroup
-            value={localeChoice()}
-            onValueChange={(value) => {
-              const choice = value === 'system' ? value : locales.find((locale) => locale === value);
+      <DropdownMenu.DropdownMenuSubContent>
+        <DropdownMenu.DropdownMenuRadioGroup
+          value={localeChoice()}
+          onValueChange={(value) => {
+            const choice = value === 'system' ? value : locales.find((locale) => locale === value);
 
-              if (choice) {
-                localeChoose({ choice });
-              }
-            }}
-          >
-            <DropdownMenu.DropdownMenuRadioItem value="system">
-              <IconLanguages aria-hidden="true" className="size-4" />
-              {m.settings_language_system({ language: languageName(localeSystem()) })}
-            </DropdownMenu.DropdownMenuRadioItem>
-            {locales.map((locale) => {
-              const Flag = LOCALE_FLAGS[locale];
+            if (choice) {
+              localeChoose({ choice });
+            }
+          }}
+        >
+          <DropdownMenu.DropdownMenuRadioItem value="system">
+            <IconLanguages aria-hidden="true" className="size-4" />
+            {m.settings_language_system({ language: languageName(localeSystem()) })}
+          </DropdownMenu.DropdownMenuRadioItem>
+          {locales.map((locale) => {
+            const Flag = LOCALE_FLAGS[locale];
 
-              return (
-                <DropdownMenu.DropdownMenuRadioItem
-                  key={locale}
-                  lang={locale}
-                  value={locale}
-                >
-                  <Flag aria-hidden="true" className="size-4" />
-                  {languageName(locale)}
-                </DropdownMenu.DropdownMenuRadioItem>
-              );
-            })}
-          </DropdownMenu.DropdownMenuRadioGroup>
-        </DropdownMenu.DropdownMenuSubContent>
-      </DropdownMenu.DropdownMenuPortal>
+            return (
+              <DropdownMenu.DropdownMenuRadioItem
+                key={locale}
+                lang={locale}
+                value={locale}
+              >
+                <Flag aria-hidden="true" className="size-4" />
+                {languageName(locale)}
+              </DropdownMenu.DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenu.DropdownMenuRadioGroup>
+      </DropdownMenu.DropdownMenuSubContent>
     </DropdownMenu.DropdownMenuSub>
   );
 }
@@ -94,53 +92,51 @@ export function LayoutNavDevice({ connection }: LayoutNavDeviceProps) {
     <Sidebar.SidebarMenu>
       <Sidebar.SidebarMenuItem>
         <DropdownMenu.DropdownMenu>
-          <DropdownMenu.DropdownMenuTrigger asChild>
-            <Sidebar.SidebarMenuButton size="lg">
-              <span className="relative flex size-8 shrink-0 items-center justify-center">
-                <BrandsLogo aria-hidden="true" className="size-5" />
-                <span className="absolute -right-0.5 -bottom-0.5 flex rounded-full bg-sidebar p-0.5">
-                  <StatusDot label={server.isError ? m.layout_unreachable() : m.layout_connected()} variant={status} />
-                </span>
+          <DropdownMenu.DropdownMenuTrigger render={<Sidebar.SidebarMenuButton size="lg" />}>
+            <span className="relative flex size-8 shrink-0 items-center justify-center">
+              <BrandsLogo aria-hidden="true" className="size-5" />
+              <span className="absolute -right-0.5 -bottom-0.5 flex rounded-full bg-sidebar p-0.5">
+                <StatusDot label={server.isError ? m.layout_unreachable() : m.layout_connected()} variant={status} />
               </span>
-              <div className="grid flex-1 text-left text-sm/tight group-data-[collapsible=icon]:sr-only">
-                <span className="truncate font-semibold">{team ? team.name ?? team.email : env.VITE_APP_NAME}</span>
-              </div>
-              <LucideChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
-            </Sidebar.SidebarMenuButton>
+            </span>
+            <div className="grid flex-1 text-left text-sm/tight group-data-[collapsible=icon]:sr-only">
+              <span className="truncate font-semibold">{team ? team.name ?? team.email : env.VITE_APP_NAME}</span>
+            </div>
+            <LucideChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
           </DropdownMenu.DropdownMenuTrigger>
           <DropdownMenu.DropdownMenuContent
             align="end"
-            className="w-[--radix-dropdown-menu-trigger-width] max-w-56 min-w-32"
+            className="w-[--anchor-width] max-w-56 min-w-32"
             side={isMobile ? 'bottom' : 'right'}
             sideOffset={4}
           >
             <DropdownMenu.DropdownMenuGroup>
               {LAYOUT_MENU.map((item) => (
-                <DropdownMenu.DropdownMenuItem asChild key={item.link}>
-                  <Link to={item.link}>
-                    <item.icon className="size-4" />
-                    <span className="flex-1">{item.label()}</span>
-                  </Link>
+                <DropdownMenu.DropdownMenuItem key={item.link} render={<Link to={item.link} />}>
+                  <item.icon className="size-4" />
+                  <span className="flex-1">{item.label()}</span>
                 </DropdownMenu.DropdownMenuItem>
               ))}
               {team?.isAdmin ? (
-                <DropdownMenu.DropdownMenuItem asChild>
-                  <a href="/admin">
-                    <IconShield className="size-4" />
-                    <span className="flex-1">{m.layout_admin_panel()}</span>
-                  </a>
-                </DropdownMenu.DropdownMenuItem>
+                <DropdownMenu.DropdownMenuItem
+                  render={(
+                    <a href="/admin">
+                      <IconShield className="size-4" />
+                      <span className="flex-1">{m.layout_admin_panel()}</span>
+                    </a>
+                  )}
+                />
               ) : null}
             </DropdownMenu.DropdownMenuGroup>
             <DropdownMenu.DropdownMenuSeparator />
             <LayoutNavDeviceLanguage />
             <DropdownMenu.DropdownMenuSeparator />
-            <DropdownMenu.DropdownMenuItem onSelect={() => void disconnect()}>
+            <DropdownMenu.DropdownMenuItem onClick={() => void disconnect()}>
               <IconLogOut className="size-4" />
               <span className="flex-1">{team ? m.layout_sign_out() : m.layout_disconnect()}</span>
             </DropdownMenu.DropdownMenuItem>
             {hydrated && window.__electrobunSendToHost ? (
-              <DropdownMenu.DropdownMenuItem onSelect={() => window.__electrobunSendToHost?.({ quit: true })}>
+              <DropdownMenu.DropdownMenuItem onClick={() => window.__electrobunSendToHost?.({ quit: true })}>
                 <IconPower className="size-4" />
                 <span className="flex-1">{m.desktop_tray_quit({ name: env.VITE_APP_NAME })}</span>
               </DropdownMenu.DropdownMenuItem>

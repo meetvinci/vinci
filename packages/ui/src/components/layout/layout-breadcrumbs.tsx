@@ -43,10 +43,8 @@ export function LayoutBreadcrumbs({ className, ...props }: ComponentProps<'nav'>
                 {isLast ? (
                   <Breadcrumb.BreadcrumbPage className="truncate">{breadcrumb.label}</Breadcrumb.BreadcrumbPage>
                 ) : (
-                  <Breadcrumb.BreadcrumbLink asChild>
-                    <Link className="truncate" to={breadcrumb.href}>
-                      {breadcrumb.label}
-                    </Link>
+                  <Breadcrumb.BreadcrumbLink render={<Link className="truncate" to={breadcrumb.href} />}>
+                    {breadcrumb.label}
                   </Breadcrumb.BreadcrumbLink>
                 )}
               </Breadcrumb.BreadcrumbItem>

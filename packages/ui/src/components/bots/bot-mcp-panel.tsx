@@ -71,11 +71,9 @@ export function BotMcpPanel({ bot, canSignIn, canStart, isSourcesVisible, editLi
             </Button>
           ) : null}
           {editLink ? (
-            <Button asChild size="sm" variant="outline">
-              <Link {...editLink} resetScroll={false}>
-                <IconBraces />
-                {m.bots_mcp_edit()}
-              </Link>
+            <Button size="sm" variant="outline" render={<Link {...editLink} resetScroll={false} />}>
+              <IconBraces />
+              {m.bots_mcp_edit()}
             </Button>
           ) : null}
         </PanelRow>
@@ -229,27 +227,25 @@ function BotMcpPanelActions({ canSignIn, row, mcp, removeLink }: BotMcpPanelActi
       ) : null}
       {hasMenu ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              aria-label={m.bots_mcp_actions({ server: name })}
+          <DropdownMenuTrigger
+            render={<Button aria-label={m.bots_mcp_actions({ server: name })}
               disabled={mcp.isBusy}
               size="icon-sm"
               title={m.bots_mcp_actions({ server: name })}
               type="button"
-              variant={isPending || needsLogin ? 'outline' : 'ghost'}
-            >
-              <IconEllipsisVertical className="opacity-50" />
-            </Button>
+              variant={isPending || needsLogin ? 'outline' : 'ghost'} />}
+          >
+            <IconEllipsisVertical className="opacity-50" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {server.auth === 'authorized' ? (
-              <DropdownMenuItem onSelect={() => mcp.logout(name)}>
+              <DropdownMenuItem onClick={() => mcp.logout(name)}>
                 <IconLogOut />
                 {m.bots_mcp_logout()}
               </DropdownMenuItem>
             ) : null}
             {canTurnOff ? (
-              <DropdownMenuItem onSelect={() => mcp.toggle(name, false)}>
+              <DropdownMenuItem onClick={() => mcp.toggle(name, false)}>
                 <IconPower />
                 {m.bots_mcp_turn_off()}
               </DropdownMenuItem>
@@ -258,7 +254,7 @@ function BotMcpPanelActions({ canSignIn, row, mcp, removeLink }: BotMcpPanelActi
             {server.isOwned ? (
               <DropdownMenuItem
                 variant="destructive"
-                onSelect={() => void navigate({ ...removeLink(name), resetScroll: false })}
+                onClick={() => void navigate({ ...removeLink(name), resetScroll: false })}
               >
                 <IconTrash2 />
                 {m.bots_mcp_remove()}

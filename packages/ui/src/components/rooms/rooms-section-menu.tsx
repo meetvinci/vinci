@@ -24,7 +24,7 @@ export function RoomsSectionMenu({ chat }: RoomsSectionMenuProps) {
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent>
           {sections.map((section) => (
-            <DropdownMenuItem key={section.id} onSelect={() => moveToSection(section.id)}>
+            <DropdownMenuItem key={section.id} onClick={() => moveToSection(section.id)}>
               {section.name}
               {chat.sectionId === section.id && !chat.isPinned ? <IconCheck className="ml-auto size-4" /> : null}
             </DropdownMenuItem>
@@ -32,7 +32,7 @@ export function RoomsSectionMenu({ chat }: RoomsSectionMenuProps) {
         </DropdownMenuSubContent>
       </DropdownMenuSub>
       {isInSection ? (
-        <DropdownMenuItem onSelect={() => moveToSection(null)}>
+        <DropdownMenuItem onClick={() => moveToSection(null)}>
           <IconFolderMinus className="size-4" />
           {m.rooms_section_remove()}
         </DropdownMenuItem>

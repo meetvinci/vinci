@@ -50,23 +50,25 @@ export function ArtifactPage({ botId, conversationId, artifactId, isExpanded, on
       actions={(
         <div className="flex items-center gap-1 @max-[720px]/section-dialog:-ml-3">
           <DropdownMenu.DropdownMenu>
-            <DropdownMenu.DropdownMenuTrigger asChild>
-              <Button
-                disabled={restore.isPending}
-                size="sm"
-                variant="ghost"
-              >
-                <IconHistory />
-                {m.artifacts_versions({ version: artifact.version })}
-                <IconChevronDown />
-              </Button>
+            <DropdownMenu.DropdownMenuTrigger
+              render={(
+                <Button
+                  disabled={restore.isPending}
+                  size="sm"
+                  variant="ghost"
+                />
+              )}
+            >
+              <IconHistory />
+              {m.artifacts_versions({ version: artifact.version })}
+              <IconChevronDown />
             </DropdownMenu.DropdownMenuTrigger>
             <DropdownMenu.DropdownMenuContent align="end">
               {versions.map((version) => (
                 <DropdownMenu.DropdownMenuItem
                   disabled={version.version === artifact.version}
                   key={version.version}
-                  onSelect={() => restore.mutate({
+                  onClick={() => restore.mutate({
                     botId,
                     conversationId,
                     artifactId,

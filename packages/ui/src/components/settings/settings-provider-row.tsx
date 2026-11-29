@@ -35,28 +35,26 @@ export function SettingsProviderRow({ provider, status, isBusy, onLogin, onSignO
       </PanelContent>
       {provider.isConfigured ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              aria-label={m.settings_providers_actions({ provider: provider.name })}
+          <DropdownMenuTrigger
+            render={<Button aria-label={m.settings_providers_actions({ provider: provider.name })}
               disabled={isBusy}
               size="icon-sm"
               title={m.settings_providers_actions({ provider: provider.name })}
               type="button"
-              variant="ghost"
-            >
-              <IconEllipsisVertical className="opacity-50" />
-            </Button>
+              variant="ghost" />}
+          >
+            <IconEllipsisVertical className="opacity-50" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {provider.authTypes.map((authType) => (
-              <DropdownMenuItem key={authType} onSelect={() => onLogin(provider.id, authType)}>
+              <DropdownMenuItem key={authType} onClick={() => onLogin(provider.id, authType)}>
                 <SettingsProviderRowLoginLabel authType={authType} provider={provider} />
               </DropdownMenuItem>
             ))}
             {onSignOut ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={onSignOut}>
+                <DropdownMenuItem variant="destructive" onClick={onSignOut}>
                   <IconLogOut />
                   {m.settings_providers_sign_out()}
                 </DropdownMenuItem>

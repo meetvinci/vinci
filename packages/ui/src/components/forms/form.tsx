@@ -1,17 +1,16 @@
 'use client';
 
+import { useRender } from '@base-ui/react/use-render';
 import { Errors } from '@repo/errors/universal';
 import { deriveLabel, expandValidationError } from '@repo/i18n/validation';
 import { AnimatePresence } from 'motion/react';
 import * as motion from 'motion/react-m';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import * as React from 'react';
 import { Controller, FormProvider, useFormContext, useFormState } from 'react-hook-form';
 import Info from '~icons/lucide/info';
 import { cn } from '../../lib/cn';
 import { Label } from '../label';
 import { Popover, PopoverContent, PopoverTrigger } from '../popover';
-import type { Label as LabelPrimitive } from 'radix-ui';
 import type { ReactNode } from 'react';
 import type { ControllerProps, FieldPath, FieldValues } from 'react-hook-form';
 
@@ -73,7 +72,7 @@ function FormItem({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-interface FormLabelProps extends React.ComponentProps<typeof LabelPrimitive.Root> {
+interface FormLabelProps extends React.ComponentProps<'label'> {
   required?: boolean
   showRequired?: boolean
   showError?: boolean
@@ -99,16 +98,18 @@ function FormLabel({ className, htmlFor, required, showRequired, showError = tru
       {children}
       {tooltip ? (
         <Popover>
-          <PopoverTrigger asChild>
-            <button
-              className="inline-flex cursor-pointer text-muted-foreground/60 transition-colors hover:text-muted-foreground"
-              tabIndex={-1}
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Info className="size-3.5" />
-            </button>
-          </PopoverTrigger>
+          <PopoverTrigger
+            render={(
+              <button
+                className="inline-flex cursor-pointer text-muted-foreground/60 transition-colors hover:text-muted-foreground"
+                tabIndex={-1}
+                type="button"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Info className="size-3.5" />
+              </button>
+            )}
+          />
           <PopoverContent className="w-fit max-w-64 p-3 text-xs">{tooltip}</PopoverContent>
         </Popover>
       ) : null}
@@ -116,18 +117,20 @@ function FormLabel({ className, htmlFor, required, showRequired, showError = tru
   );
 }
 
-function FormControl({ ...props }: React.ComponentProps<typeof SlotPrimitive.Slot>) {
+/** Gives its one child element the field's id and its description and error wiring. */
+function FormControl({ children, ...props }: React.HTMLAttributes<HTMLElement> & { children: React.ReactElement }) {
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
 
-  return (
-    <SlotPrimitive.Slot
-      aria-describedby={!error ? formDescriptionId : `${formDescriptionId} ${formMessageId}`}
-      aria-invalid={Boolean(error)}
-      data-slot="form-control"
-      id={formItemId}
-      {...props}
-    />
-  );
+  return useRender({
+    render: children,
+    props: {
+      'aria-describedby': !error ? formDescriptionId : `${formDescriptionId} ${formMessageId}`,
+      'aria-invalid': Boolean(error),
+      'data-slot': 'form-control',
+      id: formItemId,
+      ...props,
+    },
+  });
 }
 
 function FormMessage({ className, ...props }: React.ComponentProps<'p'>) {

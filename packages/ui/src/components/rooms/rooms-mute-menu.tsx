@@ -13,7 +13,7 @@ interface RoomsMuteMenuProps {
 
 export function RoomsMuteMenu({ chat, settings }: RoomsMuteMenuProps) {
   return chat.isMuted ? (
-    <DropdownMenuItem onSelect={settings.unmute}>
+    <DropdownMenuItem onClick={settings.unmute}>
       <IconBell className="size-4" />
       {m.rooms_unmute()}
     </DropdownMenuItem>
@@ -27,7 +27,7 @@ export function RoomsMuteMenu({ chat, settings }: RoomsMuteMenuProps) {
         {ROOMS_MUTE_DURATIONS.map((item) => (
           <DropdownMenuItem
             key={item.duration}
-            onSelect={() => settings.mute(item.duration)}
+            onClick={() => settings.mute(item.duration)}
           >
             {item.label()}
           </DropdownMenuItem>

@@ -29,34 +29,34 @@ export function RoomsSidebarActions() {
   return (
     <div className="ml-auto flex items-center gap-1.5 electrobun-webkit-app-region-no-drag group-data-[collapsible=icon]:hidden">
       <Button
-        asChild
+        render={(
+          <Link
+            aria-label={m.rooms_search()}
+            search={(previous) => ({ ...previous, find: true })}
+            title={m.rooms_search()}
+            to="."
+            onClick={() => setOpenMobile(false)}
+          />
+        )}
         size="icon-sm"
         variant="outline"
       >
-        <Link
-          aria-label={m.rooms_search()}
-          search={(previous) => ({ ...previous, find: true })}
-          title={m.rooms_search()}
-          to="."
-          onClick={() => setOpenMobile(false)}
-        >
-          <IconSearch className="size-4" />
-        </Link>
+        <IconSearch className="size-4" />
       </Button>
       <Button
-        asChild
+        render={(
+          <Link
+            aria-label={m.rooms_new()}
+            search={{ start: true }}
+            title={m.rooms_new()}
+            to="/rooms"
+            onClick={() => setOpenMobile(false)}
+          />
+        )}
         size="icon-sm"
         variant="outline"
       >
-        <Link
-          aria-label={m.rooms_new()}
-          search={{ start: true }}
-          title={m.rooms_new()}
-          to="/rooms"
-          onClick={() => setOpenMobile(false)}
-        >
-          <IconPlus className="size-4" />
-        </Link>
+        <IconPlus className="size-4" />
       </Button>
     </div>
   );
@@ -76,11 +76,7 @@ function RoomsSidebarEmpty({ hasBots }: RoomsSidebarEmptyProps) {
       </EmptyHeader>
       <EmptyContent>
         <Button
-          asChild
-          size="sm"
-          variant="outline"
-        >
-          {hasBots ? (
+          render={hasBots ? (
             <Link
               search={{ start: true }}
               to="/rooms"
@@ -95,7 +91,9 @@ function RoomsSidebarEmpty({ hasBots }: RoomsSidebarEmptyProps) {
               {m.rooms_bot_title()}
             </Link>
           )}
-        </Button>
+          size="sm"
+          variant="outline"
+        />
       </EmptyContent>
     </Empty>
   );
@@ -242,11 +240,9 @@ export function RoomsSidebar() {
       {hidden.length > 0 ? (
         <Collapsible className="group-data-[collapsible=icon]:hidden">
           <Sidebar.SidebarGroup>
-            <Sidebar.SidebarGroupLabel asChild>
-              <CollapsibleTrigger>
-                {m.rooms_hidden()}
-                <span className="ml-auto tabular-nums">{hidden.length}</span>
-              </CollapsibleTrigger>
+            <Sidebar.SidebarGroupLabel render={<CollapsibleTrigger />}>
+              {m.rooms_hidden()}
+              <span className="ml-auto tabular-nums">{hidden.length}</span>
             </Sidebar.SidebarGroupLabel>
             <CollapsibleContent>
               <Sidebar.SidebarMenu>

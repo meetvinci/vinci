@@ -176,7 +176,7 @@ export function AvatarStudio() {
                 <Checkbox
                   checked={follow}
                   id="avatar-follow"
-                  onCheckedChange={(checked) => setFollow(checked === true)}
+                  onCheckedChange={(checked) => setFollow(checked)}
                 />
                 <Label htmlFor="avatar-follow">{m.avatars_follow()}</Label>
               </div>

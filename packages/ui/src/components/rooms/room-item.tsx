@@ -68,51 +68,47 @@ export function RoomItem({ chat, isSortable = true }: RoomItemProps) {
         chat={chat}
       >
         <Sidebar.SidebarMenuButton
-          asChild
           className="group/room-item"
           isActive={isActive}
           size="chat"
           tooltip={chat.name}
-        >
-          <Link
-            params={{ handle: chat.handle }}
+          render={<Link params={{ handle: chat.handle }}
             ref={measure}
-            to="/rooms/direct/$handle"
-          >
-            <span className="relative shrink-0">
-              <BotAvatar
-                animate={false}
-                bot={{ name: chat.name, avatar: chat.avatar ?? undefined }}
-                cheer={false}
-                size={state === 'collapsed' && !isMobile && buttonSize ? buttonSize : 32}
-                variant="row"
-              />
-              {chat.hasUnread && !isActive ? (
+            to="/rooms/direct/$handle" />}
+        >
+          <span className="relative shrink-0">
+            <BotAvatar
+              animate={false}
+              bot={{ name: chat.name, avatar: chat.avatar ?? undefined }}
+              cheer={false}
+              size={state === 'collapsed' && !isMobile && buttonSize ? buttonSize : 32}
+              variant="row"
+            />
+            {chat.hasUnread && !isActive ? (
+              <>
+                <span aria-hidden="true" className="absolute inset-e-1.5 top-1.5 size-1.5 rounded-full bg-orange-400 ring-1 ring-sidebar" />
+                <span className="sr-only">{m.rooms_unread()}</span>
+              </>
+            ) : null}
+          </span>
+          <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[13px] font-medium">{chat.name}</span>
+              {chat.isPinned ? (
                 <>
-                  <span aria-hidden="true" className="absolute inset-e-1.5 top-1.5 size-1.5 rounded-full bg-orange-400 ring-1 ring-sidebar" />
-                  <span className="sr-only">{m.rooms_unread()}</span>
+                  <IconPin aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+                  <span className="sr-only">{m.rooms_pinned()}</span>
+                </>
+              ) : null}
+              {chat.isMuted ? (
+                <>
+                  <IconBellOff aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+                  <span className="sr-only">{m.rooms_muted()}</span>
                 </>
               ) : null}
             </span>
-            <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-[13px] font-medium">{chat.name}</span>
-                {chat.isPinned ? (
-                  <>
-                    <IconPin aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="sr-only">{m.rooms_pinned()}</span>
-                  </>
-                ) : null}
-                {chat.isMuted ? (
-                  <>
-                    <IconBellOff aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="sr-only">{m.rooms_muted()}</span>
-                  </>
-                ) : null}
-              </span>
-              <span className="truncate text-xxs text-muted-foreground">{draft && !isActive ? m.rooms_draft_preview({ text: draft.replaceAll(MENTION.link, '$1') }) : lastActivity}</span>
-            </span>
-          </Link>
+            <span className="truncate text-xxs text-muted-foreground">{draft && !isActive ? m.rooms_draft_preview({ text: draft.replaceAll(MENTION.link, '$1') }) : lastActivity}</span>
+          </span>
         </Sidebar.SidebarMenuButton>
       </RoomsSettingsMenu>
     </Sidebar.SidebarMenuItem>

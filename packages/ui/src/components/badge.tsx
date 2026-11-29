@@ -1,8 +1,8 @@
+import { useRender } from '@base-ui/react/use-render';
 import { cva } from 'cva';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import { cn } from '../lib/cn';
 import type { VariantProps } from 'cva';
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, ReactElement } from 'react';
 
 const badgeVariants = cva({
   base: [
@@ -55,13 +55,16 @@ const badgeVariants = cva({
 
 export interface BadgeProps extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {
   className?: string
-  asChild?: boolean
-  as?: string
+  render?: ReactElement
 }
 
-function Badge({ className, variant, asChild, as = 'div', ref, ...props }: BadgeProps & { ref?: React.Ref<HTMLDivElement> }) {
-  const Comp = asChild ? SlotPrimitive.Slot : as;
-  return <Comp className={cn(badgeVariants({ variant }), className)} data-slot="badge" ref={ref} {...props} />;
+function Badge({ className, variant, render, ref, ...props }: BadgeProps & { ref?: React.Ref<HTMLDivElement> }) {
+  return useRender({
+    defaultTagName: 'div',
+    render,
+    ref,
+    props: { className: cn(badgeVariants({ variant }), className), 'data-slot': 'badge', ...props },
+  });
 }
 
 export { Badge, badgeVariants };

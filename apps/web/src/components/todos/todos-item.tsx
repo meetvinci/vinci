@@ -50,7 +50,7 @@ export function TodosItem({ bot, todo, handle, isSortable = false }: TodosItemPr
           onCheckedChange={(checked) => update.mutate({
             botId: bot.id,
             todoId: todo.id,
-            isDone: checked === true,
+            isDone: checked,
           })}
         />
       </ItemMedia>
@@ -77,13 +77,8 @@ export function TodosItem({ bot, todo, handle, isSortable = false }: TodosItemPr
         ) : null}
         {rooms ? (
           <Button
-            asChild
             aria-label={label}
-            size="icon-xs"
-            title={label}
-            variant="ghost"
-          >
-            {handle ? (
+            render={handle ? (
               <Link
                 params={{ handle, todoId }}
                 resetScroll={false}
@@ -96,7 +91,10 @@ export function TodosItem({ bot, todo, handle, isSortable = false }: TodosItemPr
                 <IconX />
               </Link>
             )}
-          </Button>
+            size="icon-xs"
+            title={label}
+            variant="ghost"
+          />
         ) : null}
       </ItemActions>
     </Item>

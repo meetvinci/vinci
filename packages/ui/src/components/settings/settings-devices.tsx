@@ -45,17 +45,13 @@ export function SettingsDevices({ currentDeviceId, canPair, revokeId, revokeLink
             </PanelContent>
             {device.id === currentDeviceId ? null : (
               <Button
-                asChild
                 size="sm"
                 variant="outline"
-              >
-                <Link
-                  {...revokeLink(device.id)}
+                render={<Link {...revokeLink(device.id)}
                   resetScroll={false}
-                  onClick={revoke.reset}
-                >
-                  {m.settings_devices_revoke()}
-                </Link>
+                  onClick={revoke.reset} />}
+              >
+                {m.settings_devices_revoke()}
               </Button>
             )}
           </PanelRow>

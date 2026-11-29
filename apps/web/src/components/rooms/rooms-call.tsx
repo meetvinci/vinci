@@ -1,3 +1,4 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { callClock } from '@repo/client/client';
 import { useBotCall } from '@repo/client/web';
 import { m } from '@repo/i18n/client';
@@ -5,7 +6,6 @@ import { BotAvatar } from '@repo/ui/bots/bot-avatar';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/cn';
 import { RoomsChatApproval } from '@repo/ui/rooms/rooms-chat-approval';
-import { Dialog as DialogPrimitive } from 'radix-ui';
 import { match } from 'ts-pattern';
 import IconMic from '~icons/lucide/mic';
 import IconMicOff from '~icons/lucide/mic-off';
@@ -43,12 +43,23 @@ export function RoomsCall({ bot, onClose }: RoomsCallProps) {
     .otherwise(() => phase);
 
   return (
-    <DialogPrimitive.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <DialogPrimitive.Root
+      open
+      onOpenChange={(open, details) => {
+        if (details.reason === 'escape-key' && !isEnded) {
+          details.cancel();
+
+          return;
+        }
+
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
-          onEscapeKeyDown={(event) => (isEnded ? undefined : event.preventDefault())}
+        <DialogPrimitive.Popup
+          className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none data-open:animate-in data-open:fade-in-0 motion-reduce:animate-none"
         >
           <DialogPrimitive.Title className="sr-only">{m.rooms_call_title({ bot: bot.name })}</DialogPrimitive.Title>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto px-4 py-8">
@@ -124,7 +135,7 @@ export function RoomsCall({ bot, onClose }: RoomsCallProps) {
               </RoomsCallControl>
             </div>
           )}
-        </DialogPrimitive.Content>
+        </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

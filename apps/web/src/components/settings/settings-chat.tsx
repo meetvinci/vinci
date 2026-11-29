@@ -48,6 +48,7 @@ function SettingsChatKeys() {
             <PanelTitle>{row.label()}</PanelTitle>
           </PanelContent>
           <Select
+            items={preferencesEnterAction.options.map((action) => ({ value: action, label: SETTINGS_ENTER_ACTIONS[action]() }))}
             value={preferences.enterKey[row.device]}
             onValueChange={(value) => save({ ...preferences, enterKey: { ...preferences.enterKey, [row.device]: preferencesEnterAction.parse(value) } })}
           >
@@ -79,6 +80,7 @@ function SettingsChatWorkspace() {
         </PanelContent>
         <Select
           disabled={configure.isPending}
+          items={conversationWhenBusy.options.map((mode) => ({ value: mode, label: ROOMS_SEND_MODES[mode]() }))}
           value={settings.whenBusy}
           onValueChange={(value) => configure.configure({ whenBusy: conversationWhenBusy.parse(value) })}
         >
@@ -108,6 +110,7 @@ function SettingsChatWorkspace() {
         </PanelContent>
         <Select
           disabled={configure.isPending}
+          items={gifProvider.options.map((provider) => ({ value: provider, label: GIF_PROVIDER_LABELS[provider]() }))}
           value={settings.gifProvider}
           onValueChange={(value) => configure.configure({ gifProvider: gifProvider.parse(value) })}
         >

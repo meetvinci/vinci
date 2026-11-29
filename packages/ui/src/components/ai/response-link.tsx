@@ -86,8 +86,8 @@ export function ResponseLink({ node: _node, href = '', className, children, ...p
   }
 
   return (
-    <HoverCard closeDelay={100} openDelay={400}>
-      <HoverCardTrigger asChild>{anchor}</HoverCardTrigger>
+    <HoverCard>
+      <HoverCardTrigger closeDelay={100} delay={400} render={anchor} />
       <HoverCardContent className="w-80 p-3" collisionPadding={8}>
         <ResponseLinkPreview favicon={favicon} host={host} href={href} rpc={rpc} />
       </HoverCardContent>

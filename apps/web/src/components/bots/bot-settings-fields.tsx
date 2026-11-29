@@ -106,9 +106,10 @@ export function BotSettingsFields({ value, fallback, disabled = false, onChange,
               />
               <Select
                 disabled={disabled || !current || sharedReasoning}
-                value={field.value?.thinkingLevel ?? ''}
+                items={levels.map((level) => ({ value: level, label: BOT_THINKING_LEVEL_LABELS[level]() }))}
+                value={field.value?.thinkingLevel ?? null}
                 onValueChange={(next) => {
-                  if (field.value && next) {
+                  if (field.value) {
                     field.onChange({ ...field.value, thinkingLevel: modelThinkingLevel.parse(next) });
                   }
                 }}

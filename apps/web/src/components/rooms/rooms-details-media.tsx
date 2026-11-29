@@ -62,14 +62,16 @@ export function RoomsDetailsMedia({ botId }: RoomsDetailsMediaProps) {
                 <ItemMedia variant="icon">{artifact.emoji}</ItemMedia>
                 <ItemContent className="min-w-0">
                   <ItemTitle className="w-full">
-                    <ItemLink asChild>
-                      <Link
-                        params={{ botId, conversationId: artifact.conversationId, artifactId: artifact.id }}
-                        title={artifact.title}
-                        to="/artifacts/$botId/$conversationId/$artifactId"
-                      >
-                        {artifact.title}
-                      </Link>
+                    <ItemLink
+                      render={(
+                        <Link
+                          params={{ botId, conversationId: artifact.conversationId, artifactId: artifact.id }}
+                          title={artifact.title}
+                          to="/artifacts/$botId/$conversationId/$artifactId"
+                        />
+                      )}
+                    >
+                      {artifact.title}
                     </ItemLink>
                   </ItemTitle>
                 </ItemContent>
@@ -138,15 +140,18 @@ function RoomsDetailsMediaItem({ botId, file }: RoomsDetailsMediaItemProps) {
               {file.name}
             </ItemLink>
           ) : (
-            <ItemLink asChild title={file.name}>
-              <button
-                className="cursor-pointer text-left"
-                type="button"
-                onClick={() => void download()}
-              >
-                {file.name}
-              </button>
-            </ItemLink>
+            <ItemLink
+              render={(
+                <button
+                  className="cursor-pointer text-left"
+                  type="button"
+                  onClick={() => void download()}
+                >
+                  {file.name}
+                </button>
+              )}
+              title={file.name}
+            />
           )}
         </ItemTitle>
       </ItemContent>

@@ -11,7 +11,7 @@ import { cn } from '../../lib/cn';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../collapsible';
 import { messageSurface } from './message';
 import type { VariantProps } from 'cva';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 type EventStatus = 'running' | 'done' | 'error' | 'approval' | 'denied'
 
@@ -106,7 +106,8 @@ interface EventPreview {
 
 const EventPreviewContext = createContext<EventPreview | null>(null);
 
-function Event({ hasPreview = false, open, defaultOpen = false, onOpenChange, className, ...props }: ComponentProps<typeof Collapsible> & {
+function Event({ hasPreview = false, open, defaultOpen = false, onOpenChange, className, ...props }: Omit<ComponentProps<typeof Collapsible>, 'onOpenChange'> & {
+  onOpenChange?: (open: boolean) => void
   /** Shows the body cut to a few lines while closed. Text that fits shows whole, with nothing to open. */
   hasPreview?: boolean
 }) {
@@ -125,14 +126,14 @@ function Event({ hasPreview = false, open, defaultOpen = false, onOpenChange, cl
         className={cn('group/event flex w-full min-w-0 flex-col items-center', className)}
         data-slot="event"
         open={isOpen}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => setOpen(next)}
         {...props}
       />
     </EventPreviewContext>
   );
 }
 
-function EventTrigger({ status, className, children, ...props }: Omit<ComponentProps<typeof CollapsibleTrigger>, 'asChild'> & { status?: EventStatus }) {
+function EventTrigger({ status, className, children, ...props }: Omit<ComponentProps<typeof CollapsibleTrigger>, 'className'> & { className?: string, status?: EventStatus }) {
   const preview = use(EventPreviewContext);
 
   if (preview && !preview.isClamped) {
@@ -148,7 +149,7 @@ function EventTrigger({ status, className, children, ...props }: Omit<ComponentP
     >
       {children}
       <EventStatusIcon status={status} />
-      <EventChevron className="group-data-[state=open]/event:rotate-180" />
+      <EventChevron className="group-data-open/event:rotate-180" />
     </CollapsibleTrigger>
   );
 }
@@ -158,7 +159,7 @@ function EventContent({ className, children, onClick, ...props }: ComponentProps
   const isCut = preview ? preview.isClamped && !preview.isOpen : false;
 
   // A cut preview opens on a click too, but not on a link or while selecting text; the trigger stays the keyboard control.
-  const openPreview = (event: MouseEvent<HTMLDivElement>) => {
+  const openPreview: ComponentProps<typeof CollapsibleContent>['onClick'] = (event) => {
     onClick?.(event);
 
     if (isCut && !(event.target instanceof Element && event.target.closest('a, button')) && !document.getSelection()?.toString()) {
@@ -168,9 +169,11 @@ function EventContent({ className, children, onClick, ...props }: ComponentProps
 
   return (
     <CollapsibleContent
-      className={cn('w-full max-w-lg', preview && 'data-[state=closed]:animate-none data-[state=open]:animate-none', isCut && 'cursor-pointer')}
+      className={cn('w-full max-w-lg', preview && 'data-open:animate-none data-closed:animate-none', isCut && 'cursor-pointer')}
       data-slot="event-content"
-      forceMount={preview ? true : undefined}
+      keepMounted={preview ? true : undefined}
+      // A preview stays visible while closed, as the cut body.
+      render={preview ? ({ hidden: _hidden, ...panelProps }) => <div {...panelProps} /> : undefined}
       onClick={openPreview}
       {...props}
     >
@@ -266,7 +269,7 @@ function EventItem({ icon, label, preview, description, status, className, child
           </span>
           <span className="mt-0.5 flex shrink-0 items-center gap-2">
             <EventStatusIcon isDetailed status={status} />
-            <EventChevron className="group-data-[state=open]/event-item:rotate-180" />
+            <EventChevron className="group-data-open/event-item:rotate-180" />
           </span>
         </CollapsibleTrigger>
         <CollapsibleContent>

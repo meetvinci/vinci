@@ -27,15 +27,15 @@ export function AdminLayout({ email, version, children }: AdminLayoutProps) {
     <div className="flex min-h-svh flex-col bg-background">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-4 py-3 md:px-6">
         <Button
-          asChild
+          render={(
+            <a href="/rooms">
+              <IconArrowLeft />
+              {m.admin_back_to_app()}
+            </a>
+          )}
           size="sm"
           variant="ghost"
-        >
-          <a href="/rooms">
-            <IconArrowLeft />
-            {m.admin_back_to_app()}
-          </a>
-        </Button>
+        />
         <p className="text-base font-semibold tracking-tight">{m.admin_title()}</p>
         <nav aria-label={m.admin_nav()} className="flex items-center gap-1">
           <AdminLayoutNavLink isCurrent={!isGlobal && pathname.startsWith('/admin/users')} to="/admin/users">{m.admin_users_title()}</AdminLayoutNavLink>

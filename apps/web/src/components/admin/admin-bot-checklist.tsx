@@ -25,7 +25,7 @@ export function AdminBotChecklist({ label, bots, selected, disabled, onToggle }:
             <Checkbox
               checked={selected.includes(bot.id)}
               disabled={disabled}
-              onCheckedChange={(checked) => onToggle(bot.id, checked === true)}
+              onCheckedChange={(checked) => onToggle(bot.id, checked)}
             />
             <span aria-hidden className="contents">
               <BotAvatar

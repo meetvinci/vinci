@@ -1,4 +1,4 @@
-import { Slot as SlotPrimitive } from 'radix-ui';
+import { useRender } from '@base-ui/react/use-render';
 import { cn } from '../lib/cn';
 import type { ComponentProps } from 'react';
 
@@ -33,9 +33,13 @@ function PanelContent({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn('flex min-w-0 flex-1 flex-col gap-0.5', className)} data-slot="panel-content" {...props} />;
 }
 
-function PanelTitle({ className, asChild = false, ...props }: ComponentProps<'h2'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'h2';
-  return <Comp className={cn('text-sm font-medium', className)} data-slot="panel-title" {...props} />;
+function PanelTitle({ className, render, ref, ...props }: useRender.ComponentProps<'h2'>) {
+  return useRender({
+    defaultTagName: 'h2',
+    render,
+    ref,
+    props: { className: cn('text-sm font-medium', className), 'data-slot': 'panel-title', ...props },
+  });
 }
 
 function PanelDescription({ className, ...props }: ComponentProps<'p'>) {

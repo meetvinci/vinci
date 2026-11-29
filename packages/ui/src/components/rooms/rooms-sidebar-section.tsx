@@ -50,55 +50,48 @@ export function RoomsSidebarSectionGroup({ section, children, onCollapsedChange 
             setIsMenuOpen(true);
           }}
         >
-          <CollapsibleTrigger asChild>
-            <button
-              className="group/section-trigger -mx-2 flex h-7 min-w-0 flex-1 touch-none items-center gap-1 rounded-md px-2 text-left ring-sidebar-ring outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2"
+          <CollapsibleTrigger
+            render={<button className="group/section-trigger -mx-2 flex h-7 min-w-0 flex-1 touch-none items-center gap-1 rounded-md px-2 text-left ring-sidebar-ring outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2"
               type="button"
-              {...pointerDrag}
-            >
-              <span className="truncate">{section.name}</span>
-              <span className="ml-auto flex w-4 shrink-0 justify-center">
-                {section.isCollapsed && count > 0 ? <span className="tabular-nums group-hover/section-trigger:hidden">{count}</span> : null}
-                <IconChevronDown className="hidden size-3.5 transition-transform group-hover/section-trigger:block group-data-[state=closed]/section-trigger:-rotate-90" />
-              </span>
-            </button>
+              {...pointerDrag} />}
+          >
+            <span className="truncate">{section.name}</span>
+            <span className="ml-auto flex w-4 shrink-0 justify-center">
+              {section.isCollapsed && count > 0 ? <span className="tabular-nums group-hover/section-trigger:hidden">{count}</span> : null}
+              <IconChevronDown className="hidden size-3.5 transition-transform group-hover/section-trigger:block group-aria-[expanded=false]/section-trigger:-rotate-90" />
+            </span>
           </CollapsibleTrigger>
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-            <DropdownMenuTrigger asChild>
-              <span aria-hidden="true" className="absolute top-1/2 right-1" />
-            </DropdownMenuTrigger>
+            <DropdownMenuTrigger nativeButton={false} render={<span aria-hidden="true" className="absolute top-1/2 right-1" />} tabIndex={-1} />
             <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link
-                  search={(previous: object) => ({ ...previous, section: section.id })}
+              <DropdownMenuItem
+                render={<Link search={(previous: object) => ({ ...previous, section: section.id })}
                   to="."
-                  onClick={() => setOpenMobile(false)}
-                >
-                  <IconPencil className="size-4" />
-                  {m.rooms_section_rename()}
-                </Link>
+                  onClick={() => setOpenMobile(false)} />}
+              >
+                <IconPencil className="size-4" />
+                {m.rooms_section_rename()}
               </DropdownMenuItem>
               {index > 0 ? (
-                <DropdownMenuItem onSelect={() => move(-1)}>
+                <DropdownMenuItem onClick={() => move(-1)}>
                   <IconArrowUp className="size-4" />
                   {m.rooms_section_move_up()}
                 </DropdownMenuItem>
               ) : null}
               {index < sectionIds.length - 1 ? (
-                <DropdownMenuItem onSelect={() => move(1)}>
+                <DropdownMenuItem onClick={() => move(1)}>
                   <IconArrowDown className="size-4" />
                   {m.rooms_section_move_down()}
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem asChild variant="destructive">
-                <Link
-                  search={(previous: object) => ({ ...previous, sectionDelete: section.id })}
+              <DropdownMenuItem
+                variant="destructive"
+                render={<Link search={(previous: object) => ({ ...previous, sectionDelete: section.id })}
                   to="."
-                  onClick={() => setOpenMobile(false)}
-                >
-                  <IconTrash className="size-4" />
-                  {m.rooms_section_delete()}
-                </Link>
+                  onClick={() => setOpenMobile(false)} />}
+              >
+                <IconTrash className="size-4" />
+                {m.rooms_section_delete()}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

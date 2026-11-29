@@ -21,6 +21,7 @@ export function SettingsVoice<Voice extends string>({ title, description, voices
       </PanelContent>
       <Select
         disabled={disabled}
+        items={voices.map((voice) => ({ value: voice, label: settingsVoiceLabel(voice, accents?.[voice]) }))}
         value={value}
         onValueChange={(next) => onChange(voices.find((voice) => voice === next) ?? value)}
       >

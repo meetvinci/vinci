@@ -61,12 +61,10 @@ export function AdminAdmins() {
             </PanelContent>
             {isLast ? null : (
               <Button
-                asChild
+                render={<Link params={{ email: item.email }} to="/admin/admins/$email/remove" />}
                 size="sm"
                 variant="outline"
-              >
-                <Link params={{ email: item.email }} to="/admin/admins/$email/remove">{m.admin_admins_remove()}</Link>
-              </Button>
+              >{m.admin_admins_remove()}</Button>
             )}
           </PanelRow>
         ))}

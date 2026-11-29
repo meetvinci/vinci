@@ -49,7 +49,11 @@ export function AdminActivity({ filter }: AdminActivityProps) {
     <>
       <AdminPageHeader description={m.admin_activity_hint()} title={m.admin_activity_title()} />
       <fieldset aria-label={m.admin_activity_filters()} className="flex max-w-4xl flex-wrap gap-2">
-        <Select value={filter.by ?? ANY} onValueChange={(value) => setFilter({ by: value === ANY ? undefined : value })}>
+        <Select
+          items={[{ value: ANY, label: m.admin_activity_any_admin() }, ...adminOptions.map((email) => ({ value: email, label: email }))]}
+          value={filter.by ?? ANY}
+          onValueChange={(value) => setFilter({ by: value === ANY ? undefined : value })}
+        >
           <SelectTrigger aria-label={m.admin_activity_filter_admin()} className="w-56">
             <SelectValue />
           </SelectTrigger>
@@ -58,7 +62,11 @@ export function AdminActivity({ filter }: AdminActivityProps) {
             {adminOptions.map((email) => <SelectItem key={email} value={email}>{email}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={filter.user ?? ANY} onValueChange={(value) => setFilter({ user: value === ANY ? undefined : value })}>
+        <Select
+          items={[{ value: ANY, label: m.admin_activity_any_person() }, ...personOptions.map((id) => ({ value: id, label: personName(id) }))]}
+          value={filter.user ?? ANY}
+          onValueChange={(value) => setFilter({ user: value === ANY ? undefined : value })}
+        >
           <SelectTrigger aria-label={m.admin_activity_filter_person()} className="w-48">
             <SelectValue />
           </SelectTrigger>
@@ -67,7 +75,11 @@ export function AdminActivity({ filter }: AdminActivityProps) {
             {personOptions.map((id) => <SelectItem key={id} value={id}>{personName(id)}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={filter.kind ?? ANY} onValueChange={(value) => setFilter({ kind: value === 'read' || value === 'change' ? value : undefined })}>
+        <Select
+          items={[{ value: ANY, label: m.admin_activity_any_kind() }, { value: 'read', label: m.admin_activity_kind_read() }, { value: 'change', label: m.admin_activity_kind_change() }]}
+          value={filter.kind ?? ANY}
+          onValueChange={(value) => setFilter({ kind: value === 'read' || value === 'change' ? value : undefined })}
+        >
           <SelectTrigger aria-label={m.admin_activity_filter_kind()} className="w-48">
             <SelectValue />
           </SelectTrigger>
@@ -98,12 +110,10 @@ export function AdminActivity({ filter }: AdminActivityProps) {
         >
           {isFiltered ? (
             <Button
-              asChild
+              render={<Link replace to="/admin/activity" />}
               size="sm"
               variant="outline"
-            >
-              <Link replace to="/admin/activity">{m.admin_activity_clear()}</Link>
-            </Button>
+            >{m.admin_activity_clear()}</Button>
           ) : null}
         </EmptyCompact>
       ) : null}

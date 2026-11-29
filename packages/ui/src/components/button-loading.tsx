@@ -1,4 +1,4 @@
-import { Slot as SlotPrimitive } from 'radix-ui';
+import { useRender } from '@base-ui/react/use-render';
 import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
 import { cn } from '../lib/cn';
 import { buttonVariants } from './button';
@@ -10,28 +10,28 @@ export interface ButtonLoadingProps extends Omit<ComponentProps<typeof Button>, 
   loadingIcon?: () => ReactNode
 }
 
-function ButtonLoading({ variant, size, className, loading, asChild = false, ref, ...rest }: ButtonLoadingProps) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'button';
-  return (
-    <Comp
-      className={cn(buttonVariants({
+function ButtonLoading({ variant, size, className, loading, render, ref, ...rest }: ButtonLoadingProps) {
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: {
+      className: cn(buttonVariants({
         variant,
         size,
-      }), 'gap-x-2 select-none', className)}
-      disabled={loading}
-      ref={ref}
-      {...rest}
-    >
-      {asChild ? (
+      }), 'gap-x-2 select-none', className),
+      disabled: loading,
+      ...rest,
+      children: render ? (
         rest.children
       ) : (
         <>
           {loading && !rest.loadingIcon ? <IconSpinner className="animate-spin" /> : null}
           {rest.children}
         </>
-      )}
-    </Comp>
-  );
+      ),
+    },
+  });
 }
 
 export { ButtonLoading };
