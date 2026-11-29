@@ -3,6 +3,7 @@ import { artifacts } from './rpc.artifacts';
 import { attachments } from './rpc.attachments';
 import { avatars } from './rpc.avatars';
 import { bots } from './rpc.bots';
+import { calls } from './rpc.calls';
 import { commands } from './rpc.commands';
 import { conversation } from './rpc.conversation';
 import { credentials } from './rpc.credentials';
@@ -52,6 +53,7 @@ export const router = rpcRouter.router({
   pairing,
   tools,
   transcription,
+  calls,
   speech,
   skills,
   plugins,

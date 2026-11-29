@@ -1,7 +1,13 @@
 import type { CredentialsService } from '../services/credentials/credentials.service';
 
-export interface TranscriptionServiceDeps {
+export interface TranscriptionServiceParams {
   credentials: CredentialsService;
+}
+
+export type TranscriptionKeyListener = (isConfigured: boolean) => void;
+
+export interface TranscriptionServiceDeps extends TranscriptionServiceParams {
+  keyListeners: Set<TranscriptionKeyListener>;
 }
 
 export interface TranscriptionOwnsKeyParams {

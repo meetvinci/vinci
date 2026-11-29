@@ -6,5 +6,11 @@ import type { TranscriptionConfigureInput } from '@repo/contracts/universal';
 export async function transcriptionActionConfigure(deps: TranscriptionServiceDeps, { apiKey }: TranscriptionConfigureInput) {
   await deps.credentials.actions.set({ key: TRANSCRIPTION_SERVICE.credential, value: apiKey });
 
-  return transcriptionQuerySettings(deps);
+  const settings = await transcriptionQuerySettings(deps);
+
+  for (const notify of deps.keyListeners) {
+    notify(settings.isConfigured);
+  }
+
+  return settings;
 }

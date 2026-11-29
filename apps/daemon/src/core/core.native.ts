@@ -219,6 +219,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
   });
 
   resources.defer(() => services.runtime.close());
+  resources.defer(() => services.call.actions.close());
   resources.defer(await services.notifications.actions.watch());
 
   return services;

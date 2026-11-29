@@ -53,6 +53,18 @@ export interface ConversationSubscription<T extends object> {
 
 export type ConversationWatchTransform<T> = (value: T) => object | Promise<object>;
 
+export interface ConversationAnswer {
+  botId: string;
+  id: number;
+  approved: boolean;
+}
+
+export type ConversationAnswerListener = (answer: ConversationAnswer) => void;
+
+export interface ConversationAnswerDeps extends ConversationServiceDeps {
+  answers: Set<ConversationAnswerListener>;
+}
+
 export interface ConversationApproveParams {
   botId: string;
   id: number;
