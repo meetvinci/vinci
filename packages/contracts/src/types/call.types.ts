@@ -124,7 +124,7 @@ export const callNoticeResult = z.object({ isSpoken: z.boolean() });
 
 export const callEndResult = z.object({ isEnded: z.boolean(), durationSeconds: z.number().int().nonnegative().nullable() });
 
-export const callEndReason = z.enum(['hangup', 'limit', 'daily_limit', 'lost', 'replaced', 'disabled', 'failed']);
+export const callEndReason = z.enum(['hangup', 'goodbye', 'limit', 'daily_limit', 'lost', 'replaced', 'disabled', 'failed']);
 
 export const callEvent = z.discriminatedUnion('type', [
   z.object({

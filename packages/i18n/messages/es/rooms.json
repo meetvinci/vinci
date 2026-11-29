@@ -624,6 +624,7 @@
   "rooms_call_warning": "Esta llamada termina en un minuto.",
   "rooms_call_ended": "Llamada finalizada",
   "rooms_call_ended_hangup": "La llamada ha terminado. El resumen aparecerá en el chat.",
+  "rooms_call_ended_goodbye": "Te has despedido, así que la llamada ha terminado. El resumen aparecerá en el chat.",
   "rooms_call_ended_limit": "La llamada llegó a su límite de tiempo. El resumen aparecerá en el chat.",
   "rooms_call_ended_daily_limit": "Has usado los minutos de llamada de hoy. Mañana podrás volver a llamar.",
   "rooms_call_ended_lost": "Se perdió la conexión.",

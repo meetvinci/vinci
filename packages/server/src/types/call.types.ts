@@ -46,6 +46,9 @@ export interface CallLive {
   lines: CallLine[];
   heard: CallHeard[];
   heardUntilMs: number;
+  clockAt: number;
+  spokenUntilMs: number;
+  farewell: CallFarewell;
   locale: string | undefined;
   approvals: Map<string, CallApproval>;
   requests: CallRequest[];
@@ -54,6 +57,12 @@ export interface CallLive {
   onUnwatched: () => void;
   aborts: AbortController;
   ending: Promise<number> | null;
+}
+
+export interface CallFarewell {
+  timer: ReturnType<typeof setTimeout> | undefined;
+  checked: string;
+  delegated: CallLine | null;
 }
 
 export interface CallApproval {
@@ -192,8 +201,13 @@ const callProviderEvent = z.discriminatedUnion('type', [
     type: z.literal('session.input_transcript.delta'),
     delta: z.string(),
     start_ms: z.number(),
+    end_ms: z.number(),
   }),
-  z.object({ type: z.literal('session.output_transcript.delta'), delta: z.string() }),
+  z.object({
+    type: z.literal('session.output_transcript.delta'),
+    delta: z.string(),
+    end_ms: z.number(),
+  }),
   z.object({
     type: z.literal('session.delegation.created'),
     offset_ms: z.number(),
