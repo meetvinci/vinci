@@ -1,4 +1,4 @@
-import { Slot as SlotPrimitive } from 'radix-ui';
+import { useRender } from '@base-ui/react/use-render';
 import { useState } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../dropdown-menu';
 import { RoomsActions } from './rooms-actions';
@@ -24,21 +24,24 @@ export function RoomsSettingsMenu({ chat, children, button, align = 'start' }: R
     setOpen(true);
   };
 
+  const row = useRender({ render: children, props: { onContextMenu: openOnRightClick } });
+
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       {button ? (
         <>
-          <SlotPrimitive.Slot onContextMenu={openOnRightClick}>{children}</SlotPrimitive.Slot>
-          <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+          {row}
+          <DropdownMenuTrigger render={button} />
         </>
       ) : (
         <DropdownMenuTrigger
-          asChild
+          nativeButton={false}
+          render={children}
+          onClick={(event) => event.preventBaseUIHandler()}
           onContextMenu={openOnRightClick}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          {children}
-        </DropdownMenuTrigger>
+          onMouseDown={(event) => event.preventBaseUIHandler()}
+          onPointerDown={(event) => event.preventBaseUIHandler()}
+        />
       )}
       <DropdownMenuContent align={align}>
         <RoomsActions chat={chat} />

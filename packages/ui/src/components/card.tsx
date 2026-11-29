@@ -1,10 +1,14 @@
-import { Slot as SlotPrimitive } from 'radix-ui';
+import { useRender } from '@base-ui/react/use-render';
 import { cn } from '../lib/cn';
 import type { ComponentProps } from 'react';
 
-function Card({ className, asChild, ...props }: ComponentProps<'div'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'div';
-  return <Comp className={cn('relative flex flex-col rounded-md border bg-card text-card-foreground', className)} data-slot="card" {...props} />;
+function Card({ className, render, ref, ...props }: useRender.ComponentProps<'div'>) {
+  return useRender({
+    defaultTagName: 'div',
+    render,
+    ref,
+    props: { className: cn('relative flex flex-col rounded-md border bg-card text-card-foreground', className), 'data-slot': 'card', ...props },
+  });
 }
 
 function CardHeader({ className, ...props }: ComponentProps<'div'>) {
@@ -20,9 +24,13 @@ function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-function CardTitle({ className, asChild = false, ...props }: ComponentProps<'h3'> & { asChild?: boolean }) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'h3';
-  return <Comp className={cn('leading-none font-medium', className)} data-slot="card-title" {...props} />;
+function CardTitle({ className, render, ref, ...props }: useRender.ComponentProps<'h3'>) {
+  return useRender({
+    defaultTagName: 'h3',
+    render,
+    ref,
+    props: { className: cn('leading-none font-medium', className), 'data-slot': 'card-title', ...props },
+  });
 }
 
 function CardDescription({ className, ...props }: ComponentProps<'p'>) {

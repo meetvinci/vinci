@@ -75,9 +75,7 @@ function RoomsSectionDialogForm({ section }: RoomsSectionDialogFormProps) {
             />
           </div>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">{m.ui_cancel()}</Button>
-            </DialogClose>
+            <DialogClose render={<Button variant="outline" />}>{m.ui_cancel()}</DialogClose>
             <Button disabled={!parsed.success} type="submit">{m.rooms_section_save()}</Button>
           </DialogFooter>
         </form>

@@ -105,9 +105,7 @@ function LayoutErrorState({ title, description, detail, children }: LayoutErrorS
         {canGoBack ? (
           <Button variant={variant} onClick={() => router.history.back()}>{m.layout_back()}</Button>
         ) : (
-          <Button asChild variant={variant}>
-            <Link to="/rooms">{m.layout_home()}</Link>
-          </Button>
+          <Button variant={variant} render={<Link to="/rooms" />}>{m.layout_home()}</Button>
         )}
       </EmptyContent>
     </Empty>

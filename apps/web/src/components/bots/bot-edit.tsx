@@ -220,14 +220,12 @@ function BotEditDanger({ bot, isDeletable }: BotEditDangerProps) {
           <PanelDescription>{m.bots_reset_chat_hint()}</PanelDescription>
         </PanelContent>
         <Button
-          asChild
+          render={<Link {...scope.bots.reset(bot.id)} />}
           size="sm"
           variant="outline"
         >
-          <Link {...scope.bots.reset(bot.id)}>
-            <IconRotateCcw />
-            {m.bots_reset_chat()}
-          </Link>
+          <IconRotateCcw />
+          {m.bots_reset_chat()}
         </Button>
       </PanelRow>
       <PanelRow className="flex-wrap">
@@ -237,14 +235,12 @@ function BotEditDanger({ bot, isDeletable }: BotEditDangerProps) {
         </PanelContent>
         {isDeletable ? (
           <Button
-            asChild
+            render={<Link {...scope.bots.remove(bot.id)} />}
             size="sm"
             variant="destructive"
           >
-            <Link {...scope.bots.remove(bot.id)}>
-              <IconTrash />
-              {m.rooms_bot_delete()}
-            </Link>
+            <IconTrash />
+            {m.rooms_bot_delete()}
           </Button>
         ) : null}
       </PanelRow>

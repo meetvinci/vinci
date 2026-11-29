@@ -20,16 +20,14 @@ export function RoomsChatReactionPicker({ disabled, onPick }: RoomsChatReactionP
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          aria-label={m.rooms_reaction_add()}
+      <PopoverTrigger
+        render={<Button aria-label={m.rooms_reaction_add()}
           disabled={disabled}
           size="icon-xs"
           title={m.rooms_reaction_add()}
-          variant="quiet"
-        >
-          <IconSmile className="size-3.5" />
-        </Button>
+          variant="quiet" />}
+      >
+        <IconSmile className="size-3.5" />
       </PopoverTrigger>
       <PopoverContent
         align="start"

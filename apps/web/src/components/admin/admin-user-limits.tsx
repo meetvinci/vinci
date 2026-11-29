@@ -86,7 +86,7 @@ function AdminUserLimitsForm({ settings }: AdminUserLimitsFormProps) {
       {fields.map(({ name, title, hint, bounds }) => (
         <PanelRow key={name}>
           <PanelContent>
-            <PanelTitle asChild><label htmlFor={`admin-limit-${name}`}>{title}</label></PanelTitle>
+            <PanelTitle render={<label htmlFor={`admin-limit-${name}`}>{title}</label>} />
             <PanelDescription>{hint} {m.admin_limits_range({ min: bounds.min, max: bounds.max })}</PanelDescription>
           </PanelContent>
           <Input

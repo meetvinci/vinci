@@ -125,34 +125,28 @@ function AdminUserActions({ user }: AdminUserActionsProps) {
         {user.enabled ? m.admin_user_login_turn_off() : m.admin_user_login_turn_on()}
       </ButtonLoading>
       <Button
-        asChild
+        render={<Link params={{ userId: user.id }} to="/admin/users/$userId/password" />}
         size="sm"
         variant="outline"
       >
-        <Link params={{ userId: user.id }} to="/admin/users/$userId/password">
-          <IconKeyRound />
-          {m.admin_password_reset()}
-        </Link>
+        <IconKeyRound />
+        {m.admin_password_reset()}
       </Button>
       <Button
-        asChild
+        render={<Link search={{ user: user.id }} to="/admin/activity" />}
         size="sm"
         variant="outline"
       >
-        <Link search={{ user: user.id }} to="/admin/activity">
-          <IconActivity />
-          {m.admin_activity_for_person()}
-        </Link>
+        <IconActivity />
+        {m.admin_activity_for_person()}
       </Button>
       <Button
-        asChild
+        render={<Link params={{ userId: user.id }} to="/admin/users/$userId/remove" />}
         size="sm"
         variant="outline"
       >
-        <Link params={{ userId: user.id }} to="/admin/users/$userId/remove">
-          <IconTrash />
-          {m.admin_user_remove()}
-        </Link>
+        <IconTrash />
+        {m.admin_user_remove()}
       </Button>
       {password ? (
         <AdminPassword

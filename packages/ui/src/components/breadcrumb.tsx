@@ -1,5 +1,5 @@
+import { useRender } from '@base-ui/react/use-render';
 import { m } from '@repo/i18n/client';
-import { Slot as SlotPrimitive } from 'radix-ui';
 import ChevronRightICon from '~icons/lucide/chevron-right';
 import MoreHorizontal from '~icons/lucide/ellipsis';
 import { cn } from '../lib/cn';
@@ -30,18 +30,13 @@ function BreadcrumbItem({ className, ref, ...props }: ComponentProps<'li'> & { r
   return <li className={cn('inline-flex items-center gap-1.5', className)} data-slot="breadcrumb-item" ref={ref} {...props} />;
 }
 
-function BreadcrumbLink({
-  asChild,
-  className,
-  ref,
-  ...props
-}: ComponentProps<'a'> & {
-  asChild?: boolean
-  ref?: React.Ref<HTMLAnchorElement>
-}) {
-  const Comp = asChild ? SlotPrimitive.Slot : 'a';
-
-  return <Comp className={cn('transition-colors hover:text-foreground', className)} data-slot="breadcrumb-link" ref={ref} {...props} />;
+function BreadcrumbLink({ render, className, ref, ...props }: useRender.ComponentProps<'a'>) {
+  return useRender({
+    defaultTagName: 'a',
+    render,
+    ref,
+    props: { className: cn('transition-colors hover:text-foreground', className), 'data-slot': 'breadcrumb-link', ...props },
+  });
 }
 
 function BreadcrumbPage({ className, ref, ...props }: ComponentProps<'span'> & { ref?: React.Ref<HTMLSpanElement> }) {

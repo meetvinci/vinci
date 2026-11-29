@@ -1,6 +1,6 @@
 {
   "name": "@repo/ui",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -185,6 +185,7 @@
     "lint:fix": "oxlint src/ -c ../../oxlint.config.ts --tsconfig tsconfig.json --disable-nested-config --fix"
   },
   "dependencies": {
+    "@base-ui/react": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/sortable": "catalog:",
     "@dnd-kit/utilities": "catalog:",
@@ -218,13 +219,11 @@
     "@tiptap/react": "catalog:",
     "@tiptap/suggestion": "catalog:",
     "ai": "catalog:",
-    "cmdk": "catalog:",
     "cn": "catalog:",
     "cva": "catalog:",
     "frimousse": "catalog:",
     "input-otp": "catalog:",
     "motion": "catalog:",
-    "radix-ui": "catalog:",
     "react-hook-form": "catalog:",
     "shadcn": "catalog:",
     "sonner": "catalog:",
@@ -234,8 +233,7 @@
     "ts-pattern": "catalog:",
     "tw-animate-css": "catalog:",
     "unist-util-visit": "catalog:",
-    "unplugin-icons": "catalog:",
-    "vaul": "catalog:"
+    "unplugin-icons": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/react-query": "catalog:",

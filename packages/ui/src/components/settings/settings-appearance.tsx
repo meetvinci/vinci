@@ -26,12 +26,13 @@ function SettingsAppearanceControls() {
           <Label htmlFor={modeId}>{m.settings_appearance_mode()}</Label>
         </PanelContent>
         <Select
+          items={[
+            { value: 'system', label: m.settings_appearance_system() },
+            { value: 'light', label: m.settings_appearance_light() },
+            { value: 'dark', label: m.settings_appearance_dark() },
+          ]}
           value={theme.choice}
-          onValueChange={(choice) => {
-            if (choice === 'system' || choice === 'light' || choice === 'dark') {
-              setFailed(!theme.setChoice(choice));
-            }
-          }}
+          onValueChange={(choice) => setFailed(!theme.setChoice(choice))}
         >
           <SelectTrigger className="w-40" id={modeId}>
             <SelectValue />
@@ -48,7 +49,18 @@ function SettingsAppearanceControls() {
           <Label htmlFor={paletteId}>{m.settings_appearance_theme()}</Label>
         </PanelContent>
         <ButtonGroup aria-label={m.settings_appearance_theme()} className="max-w-full">
-          <Select value={theme.selected} onValueChange={(id) => setFailed(!theme.select(id))}>
+          <Select
+            items={theme.themes.map((palette) => ({
+              value: palette.id,
+              label: (
+                <span className="flex min-w-0 items-center gap-2">
+                  <ColorSwatches data-theme-preview={theme.resolved} style={palette[theme.resolved]} />
+                  <span className="truncate">{palette.name}</span>
+                </span>
+              ),
+            }))}
+            value={theme.selected}
+            onValueChange={(id) => setFailed(!theme.select(id))}>
             <SelectTrigger className="w-48 min-w-0" id={paletteId}>
               <SelectValue />
             </SelectTrigger>
@@ -56,7 +68,7 @@ function SettingsAppearanceControls() {
               {theme.themes.map((palette) => (
                 <SelectItem
                   key={palette.id}
-                  textValue={palette.name}
+                  label={palette.name}
                   value={palette.id}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -68,18 +80,14 @@ function SettingsAppearanceControls() {
             </SelectContent>
           </Select>
           <Button
-            asChild
             aria-label={m.settings_theme_add()}
             size="icon"
             title={m.settings_theme_add()}
             variant="outline"
+            render={<Link replace
+              to="/settings/themes/create" />}
           >
-            <Link
-              replace
-              to="/settings/themes/create"
-            >
-              <IconPlus className="size-4" />
-            </Link>
+            <IconPlus className="size-4" />
           </Button>
         </ButtonGroup>
       </PanelRow>

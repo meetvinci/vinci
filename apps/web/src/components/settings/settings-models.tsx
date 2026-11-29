@@ -41,23 +41,23 @@ export function SettingsModels() {
               <PanelDescription>{m.settings_models_usage({ primary: usage.primary.length, fallbacks: usage.fallbacks.length })}</PanelDescription>
             </PanelContent>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  aria-label={m.settings_models_actions({ model: model?.name ?? usage.model.modelId })}
-                  size="icon-sm"
-                  title={m.settings_models_actions({ model: model?.name ?? usage.model.modelId })}
-                  type="button"
-                  variant="ghost"
-                >
-                  <IconEllipsisVertical className="opacity-50" />
-                </Button>
+              <DropdownMenuTrigger
+                render={(
+                  <Button
+                    aria-label={m.settings_models_actions({ model: model?.name ?? usage.model.modelId })}
+                    size="icon-sm"
+                    title={m.settings_models_actions({ model: model?.name ?? usage.model.modelId })}
+                    type="button"
+                    variant="ghost"
+                  />
+                )}
+              >
+                <IconEllipsisVertical className="opacity-50" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link {...scope.settings.model(key)}>
-                    <IconReplace />
-                    {m.settings_models_replace()}
-                  </Link>
+                <DropdownMenuItem render={<Link {...scope.settings.model(key)} />}>
+                  <IconReplace />
+                  {m.settings_models_replace()}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

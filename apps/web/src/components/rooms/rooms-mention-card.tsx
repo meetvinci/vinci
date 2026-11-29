@@ -18,24 +18,24 @@ interface RoomsMentionCardProps {
 export function RoomsMentionCard({ bot, children }: RoomsMentionCardProps) {
   const [open, setOpen] = useState(false);
   const { isAdmin } = useSectionScope();
-  const openOnTap = () => setOpen(true);
+
+  const trigger = (
+    <button
+      className="align-baseline outline-none focus-visible:*:ring-2 focus-visible:*:ring-ring"
+      type="button"
+      onClick={() => setOpen(true)}
+    >
+      {children}
+    </button>
+  );
 
   return (
-    <HoverCard
-      closeDelay={100}
-      open={open}
-      openDelay={200}
-      onOpenChange={setOpen}
-    >
-      <HoverCardTrigger asChild>
-        <button
-          className="align-baseline outline-none focus-visible:*:ring-2 focus-visible:*:ring-ring"
-          type="button"
-          onClick={openOnTap}
-        >
-          {children}
-        </button>
-      </HoverCardTrigger>
+    <HoverCard open={open} onOpenChange={setOpen}>
+      <HoverCardTrigger
+        closeDelay={100}
+        delay={200}
+        render={trigger}
+      />
       <HoverCardContent className="flex w-auto min-w-44 flex-col gap-3" side="top">
         <div className="flex min-w-0 items-center gap-3">
           <BotAvatar
@@ -50,15 +50,13 @@ export function RoomsMentionCard({ bot, children }: RoomsMentionCardProps) {
         </div>
         {isAdmin ? null : (
           <Button
-            asChild
             className="w-full"
+            render={<Link {...roomsLink(bot)} />}
             size="xs"
             variant="outline"
           >
-            <Link {...roomsLink(bot)}>
-              <IconMessageCircle />
-              {m.rooms_mention_direct()}
-            </Link>
+            <IconMessageCircle />
+            {m.rooms_mention_direct()}
           </Button>
         )}
       </HoverCardContent>

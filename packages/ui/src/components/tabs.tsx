@@ -1,5 +1,5 @@
+import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import { cva } from 'cva';
-import { Tabs as TabsPrimitive } from 'radix-ui';
 import { cn } from '../lib/cn';
 import type { VariantProps } from 'cva';
 import type { ComponentProps } from 'react';
@@ -31,7 +31,7 @@ const tabsTriggerVariants = cva({
     'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 sm:min-w-fit sm:flex-none',
     'rounded-md px-2 py-1 text-sm whitespace-nowrap',
     'transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring',
-    'disabled:cursor-not-allowed disabled:opacity-50',
+    'data-disabled:cursor-not-allowed data-disabled:opacity-50',
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     'cursor-pointer',
   ],
@@ -39,9 +39,9 @@ const tabsTriggerVariants = cva({
     variant: {
       default: [
         'h-[calc(100%-1px)] border border-transparent font-medium text-muted-foreground hover:text-foreground focus-visible:border-ring',
-        'data-[state=active]:border-input data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs dark:data-[state=active]:bg-input/30',
+        'data-active:border-input data-active:bg-background data-active:text-foreground data-active:shadow-xs dark:data-active:bg-input/30',
       ],
-      muted: 'min-h-7 flex-auto whitespace-normal text-muted-foreground hover:text-foreground data-[state=active]:bg-foreground/5 data-[state=active]:text-foreground sm:min-w-0 sm:flex-auto',
+      muted: 'min-h-7 flex-auto whitespace-normal text-muted-foreground hover:text-foreground sm:min-w-0 sm:flex-auto data-active:bg-foreground/5 data-active:text-foreground',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -53,15 +53,15 @@ function TabsList({
   variant,
   ...props
 }: ComponentProps<typeof TabsPrimitive.List> & { columns?: 1 | 2 | 3 | 4 } & VariantProps<typeof tabsListVariants>) {
-  return <TabsPrimitive.List className={cn(tabsListVariants({ variant }), columnsMap[columns], className)} data-slot="tabs-list" {...props} />;
+  return <TabsPrimitive.List activateOnFocus className={cn(tabsListVariants({ variant }), columnsMap[columns], className)} data-slot="tabs-list" {...props} />;
 }
 
-function TabsTrigger({ className, variant, ...props }: ComponentProps<typeof TabsPrimitive.Trigger> & VariantProps<typeof tabsTriggerVariants>) {
-  return <TabsPrimitive.Trigger className={cn(tabsTriggerVariants({ variant }), className)} data-slot="tabs-trigger" {...props} />;
+function TabsTrigger({ className, variant, ...props }: ComponentProps<typeof TabsPrimitive.Tab> & VariantProps<typeof tabsTriggerVariants>) {
+  return <TabsPrimitive.Tab className={cn(tabsTriggerVariants({ variant }), className)} data-slot="tabs-trigger" {...props} />;
 }
 
-function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn('flex-1 outline-none', className)} data-slot="tabs-content" {...props} />;
+function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Panel>) {
+  return <TabsPrimitive.Panel className={cn('flex-1 outline-none', className)} data-slot="tabs-content" {...props} />;
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };

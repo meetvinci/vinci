@@ -83,7 +83,7 @@ export function RoomsChatActions({
   return (
     <div className="flex shrink-0 items-center">
       {speech && speech.phase !== 'idle' ? speechButton : null}
-      <div className="flex items-center opacity-0 transition-opacity duration-100 group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 motion-reduce:transition-none pointer-coarse:hidden">
+      <div className="flex items-center opacity-0 transition-opacity duration-100 group-hover:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 motion-reduce:transition-none pointer-coarse:hidden">
         {onReact ? <RoomsChatReactionPicker disabled={reacting} onPick={onReact} /> : null}
         {onReply ? (
           <Button
@@ -107,15 +107,13 @@ export function RoomsChatActions({
           {clipboard.isCopied ? <IconCheck className="size-3.5" /> : <IconCopy className="size-3.5" />}
         </Button>
         <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              aria-label={m.rooms_chat_info()}
+          <PopoverTrigger
+            render={<Button aria-label={m.rooms_chat_info()}
               size="icon-xs"
               title={m.rooms_chat_info()}
-              variant="quiet"
-            >
-              <IconInfo className="size-3.5" />
-            </Button>
+              variant="quiet" />}
+          >
+            <IconInfo className="size-3.5" />
           </PopoverTrigger>
           <PopoverContent
             align="start"
@@ -126,14 +124,12 @@ export function RoomsChatActions({
       </div>
       {touch || sheet ? (
         <Drawer open={sheet} onOpenChange={onSheetChange}>
-          <DrawerTrigger asChild>
-            <Button
-              aria-label={m.rooms_chat_actions()}
+          <DrawerTrigger
+            render={<Button aria-label={m.rooms_chat_actions()}
               size="icon-xs"
-              variant="quiet"
-            >
-              <IconEllipsisVertical className="size-3.5" />
-            </Button>
+              variant="quiet" />}
+          >
+            <IconEllipsisVertical className="size-3.5" />
           </DrawerTrigger>
           <DrawerContent aria-describedby={undefined}>
             <DrawerTitle className="sr-only">{m.rooms_chat_actions()}</DrawerTitle>
@@ -199,12 +195,12 @@ export function RoomsChatActions({
       ) : null}
       {selectable ? (
         <Drawer open={selecting} onOpenChange={setSelecting}>
-          <DrawerContent aria-describedby={undefined} className="data-[vaul-drawer-direction=bottom]:h-[calc(var(--app-height)-env(safe-area-inset-top)-4rem)] data-[vaul-drawer-direction=bottom]:max-h-none">
+          <DrawerContent aria-describedby={undefined} className="data-[swipe-direction=down]:h-[calc(var(--app-height)-env(safe-area-inset-top)-4rem)] data-[swipe-direction=down]:max-h-none">
             <DrawerHeader>
               <DrawerTitle>{m.rooms_chat_select_text()}</DrawerTitle>
             </DrawerHeader>
             <div
-              data-vaul-no-drag
+              data-base-ui-swipe-ignore
               className="scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[max(--spacing(4),env(safe-area-inset-bottom))] text-sm leading-relaxed wrap-break-word whitespace-pre-wrap select-text [--scrollbar-thumb:color-mix(in_oklab,var(--muted-foreground)_20%,transparent)] [--scrollbar-track:transparent] scrollbar-h-1 scrollbar-thumb-rounded-full scrollbar-w-1"
             >
               {roomsMessageText(message)}

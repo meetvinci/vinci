@@ -62,66 +62,64 @@ export function RoutinesItem({ bot, routine }: RoutinesItemProps) {
 
   const pending = update.isPending || run.isPending;
 
-  return (
-    <HoverCard
-      closeDelay={100}
-      open={isOpen}
-      openDelay={200}
-      onOpenChange={(open) => setIsOpen(open && !isFailedOpen)}
+  const failedTrigger = (
+    <button
+      aria-label={m.rooms_routines_failed()}
+      className="shrink-0 rounded-sm text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      type="button"
+      onClick={() => changeFailedOpen(true)}
     >
+      <IconTriangleAlert aria-hidden className="size-3.5" />
+    </button>
+  );
+
+  return (
+    <HoverCard open={isOpen} onOpenChange={(open) => setIsOpen(open && !isFailedOpen)}>
       <HoverCardTrigger
-        asChild
+        closeDelay={100}
+        delay={200}
+        render={<Item size="sm" />}
         onFocus={(event) => {
           if (!title.current?.contains(event.target)) {
-            event.preventDefault();
+            event.preventBaseUIHandler();
           }
         }}
       >
-        <Item size="sm">
-          <ItemContent className="min-w-0">
-            <ItemTitle className="w-full">
-              {isFailed ? (
-                <HoverCard
+        <ItemContent className="min-w-0">
+          <ItemTitle className="w-full">
+            {isFailed ? (
+              <HoverCard open={isFailedOpen} onOpenChange={changeFailedOpen}>
+                <HoverCardTrigger
                   closeDelay={100}
-                  open={isFailedOpen}
-                  openDelay={200}
-                  onOpenChange={changeFailedOpen}
-                >
-                  <HoverCardTrigger asChild>
-                    <button
-                      aria-label={m.rooms_routines_failed()}
-                      className="shrink-0 rounded-sm text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      type="button"
-                      onClick={() => changeFailedOpen(true)}
-                    >
-                      <IconTriangleAlert aria-hidden className="size-3.5" />
-                    </button>
-                  </HoverCardTrigger>
-                  <HoverCardContent className="w-auto" side="top">
-                    <p className="text-xs">{m.rooms_routines_failed()}</p>
-                  </HoverCardContent>
-                </HoverCard>
-              ) : null}
-              <button
-                className="min-w-0 truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                ref={title}
-                type="button"
-                onClick={() => setIsOpen(true)}
-              >
-                {routine.name}
-              </button>
-            </ItemTitle>
-          </ItemContent>
-          <ItemActions>
-            <Switch
-              aria-label={m.rooms_routines_toggle({ name: routine.name })}
-              checked={routine.isEnabled}
-              disabled={pending || !rooms}
-              onCheckedChange={(isEnabled) => update.mutate({ ...params, isEnabled })}
-            />
-            {rooms ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+                  delay={200}
+                  render={failedTrigger}
+                />
+                <HoverCardContent className="w-auto" side="top">
+                  <p className="text-xs">{m.rooms_routines_failed()}</p>
+                </HoverCardContent>
+              </HoverCard>
+            ) : null}
+            <button
+              className="min-w-0 truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              ref={title}
+              type="button"
+              onClick={() => setIsOpen(true)}
+            >
+              {routine.name}
+            </button>
+          </ItemTitle>
+        </ItemContent>
+        <ItemActions>
+          <Switch
+            aria-label={m.rooms_routines_toggle({ name: routine.name })}
+            checked={routine.isEnabled}
+            disabled={pending || !rooms}
+            onCheckedChange={(isEnabled) => update.mutate({ ...params, isEnabled })}
+          />
+          {rooms ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(
                   <Button
                     aria-label={m.rooms_routines_actions()}
                     disabled={pending}
@@ -129,41 +127,46 @@ export function RoutinesItem({ bot, routine }: RoutinesItemProps) {
                     title={m.rooms_routines_actions()}
                     type="button"
                     variant="ghost"
-                  >
-                    <IconEllipsisVertical />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => run.mutate(params)}>
-                    <IconRotateCw />
-                    {m.rooms_routines_run()}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
+                  />
+                )}
+              >
+                <IconEllipsisVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => run.mutate(params)}>
+                  <IconRotateCw />
+                  {m.rooms_routines_run()}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={(
                     <Link
                       {...rooms.routineEdit(bot.id, routine.id)}
                       replace={isInBotDialog}
                       resetScroll={false}
-                    >
-                      <IconPencil />
-                      {m.rooms_routines_edit()}
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild variant="destructive">
+                    />
+                  )}
+                >
+                  <IconPencil />
+                  {m.rooms_routines_edit()}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  render={(
                     <Link
                       {...rooms.routineDelete(bot.id, routine.id)}
                       replace={isInBotDialog}
                       resetScroll={false}
-                    >
-                      <IconTrash />
-                      {m.rooms_routines_delete()}
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </ItemActions>
-        </Item>
+                    />
+                  )}
+                  variant="destructive"
+                >
+                  <IconTrash />
+                  {m.rooms_routines_delete()}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </ItemActions>
       </HoverCardTrigger>
       <HoverCardContent className="flex flex-col gap-1" side="top">
         <span className="text-sm font-medium wrap-break-word">{routine.name}</span>

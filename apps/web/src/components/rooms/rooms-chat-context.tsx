@@ -5,10 +5,10 @@ import { Button } from '@repo/ui/button';
 import { ButtonLoading } from '@repo/ui/button-loading';
 import { cn } from '@repo/ui/cn';
 import { Item, ItemActions, ItemContent, ItemLink, ItemTitle, ItemValue } from '@repo/ui/item';
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { Progress } from '@repo/ui/progress';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import IconChevronRight from '~icons/lucide/chevron-right';
 import IconFoldVertical from '~icons/lucide/fold-vertical';
@@ -59,19 +59,21 @@ export function RoomsChatContext({ bot, conversationId, latestEntryId, isBusy, i
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <PromptInputButton
-          aria-label={label}
-          className="group"
-          size={percent === null ? 'sm' : 'icon-sm'}
-          title={label}
-        >
-          <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums transition-colors', ROOMS_CHAT_CONTEXT_HOVER_TONES[tone])}>
-            {compacting ? <IconSpinner aria-hidden className="size-4 animate-spin" /> : null}
-            {percent === null ? `~${used}` : null}
-            {percent === null || compacting ? null : <RoomsChatContextRing percent={percent} />}
-          </span>
-        </PromptInputButton>
+      <PopoverTrigger
+        render={(
+          <PromptInputButton
+            aria-label={label}
+            className="group"
+            size={percent === null ? 'sm' : 'icon-sm'}
+            title={label}
+          />
+        )}
+      >
+        <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums transition-colors', ROOMS_CHAT_CONTEXT_HOVER_TONES[tone])}>
+          {compacting ? <IconSpinner aria-hidden className="size-4 animate-spin" /> : null}
+          {percent === null ? `~${used}` : null}
+          {percent === null || compacting ? null : <RoomsChatContextRing percent={percent} />}
+        </span>
       </PopoverTrigger>
       <RoomsChatContextPanel
         align="end"
@@ -101,33 +103,29 @@ export function RoomsChatContextItem({ bot, chat }: RoomsChatContextItemProps) {
   });
 
   const context = usage.context;
+  const row = useRef<HTMLLIElement>(null);
 
   return (
     <Popover open={context ? isOpen : false} onOpenChange={setIsOpen}>
-      <PopoverAnchor asChild>
-        <Item size="sm">
-          <ItemContent className="min-w-0">
-            <ItemTitle>
-              <PopoverTrigger asChild>
-                <ItemLink asChild>
-                  <button aria-label={context?.label} type="button">{m.rooms_context_title()}</button>
-                </ItemLink>
-              </PopoverTrigger>
-            </ItemTitle>
-          </ItemContent>
-          <ItemActions>
-            {context ? (
-              <span className={cn('flex items-center gap-1.5 text-sm tabular-nums', ROOMS_CHAT_CONTEXT_TONES[context.tone])}>
-                {context.percent === null ? null : <RoomsChatContextRing percent={context.percent} />}
-                {context.shown ?? `~${context.used}`}
-              </span>
-            ) : null}
-            <ItemValue><IconChevronRight /></ItemValue>
-          </ItemActions>
-        </Item>
-      </PopoverAnchor>
+      <Item ref={row} size="sm">
+        <ItemContent className="min-w-0">
+          <ItemTitle>
+            <PopoverTrigger render={<ItemLink render={<button aria-label={context?.label} type="button" />} />}>{m.rooms_context_title()}</PopoverTrigger>
+          </ItemTitle>
+        </ItemContent>
+        <ItemActions>
+          {context ? (
+            <span className={cn('flex items-center gap-1.5 text-sm tabular-nums', ROOMS_CHAT_CONTEXT_TONES[context.tone])}>
+              {context.percent === null ? null : <RoomsChatContextRing percent={context.percent} />}
+              {context.shown ?? `~${context.used}`}
+            </span>
+          ) : null}
+          <ItemValue><IconChevronRight /></ItemValue>
+        </ItemActions>
+      </Item>
       <RoomsChatContextPanel
         align="center"
+        anchor={row}
         bot={bot}
         isCompacting={false}
         side="bottom"
@@ -170,14 +168,14 @@ function RoomsChatContextRing({ percent }: RoomsChatContextRingProps) {
   );
 }
 
-interface RoomsChatContextPanelProps extends Pick<ComponentProps<typeof PopoverContent>, 'align' | 'side'> {
+interface RoomsChatContextPanelProps extends Pick<ComponentProps<typeof PopoverContent>, 'align' | 'anchor' | 'side'> {
   bot: Bot
   usage: ReturnType<typeof useChatContextUsage>
   isCompacting: boolean
   onClose: () => void
 }
 
-function RoomsChatContextPanel({ bot, usage, isCompacting, onClose, align, side }: RoomsChatContextPanelProps) {
+function RoomsChatContextPanel({ bot, usage, isCompacting, onClose, align, anchor, side }: RoomsChatContextPanelProps) {
   const navigate = useNavigate();
 
   if (!usage.context) {
@@ -188,7 +186,11 @@ function RoomsChatContextPanel({ bot, usage, isCompacting, onClose, align, side 
   const compacting = isCompacting || usage.isCompacting;
 
   return (
-    <PopoverContent align={align} side={side}>
+    <PopoverContent
+      align={align}
+      anchor={anchor}
+      side={side}
+    >
       <div className="grid gap-3">
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="font-medium">{m.rooms_context_title()}</span>

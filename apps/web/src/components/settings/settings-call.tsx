@@ -87,6 +87,7 @@ function SettingsCallMinutes({ title, description, options, value, disabled, onC
       </PanelContent>
       <Select
         disabled={disabled}
+        items={minutes.map((count) => ({ value: String(count), label: m.settings_call_minutes({ count }) }))}
         value={String(value)}
         onValueChange={(next) => onChange(Number(next))}
       >

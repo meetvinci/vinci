@@ -148,12 +148,10 @@ function AdminGlobalStatusRow({ userId, name, isSignInOff, sections }: AdminGlob
         {failed.length > 0 ? <Badge variant="destructive">{m.admin_global_status_failed_badge()}</Badge> : null}
       </div>
       <Button
-        asChild
+        render={<Link params={{ userId }} to="/admin/users/$userId/settings" />}
         size="sm"
         variant="outline"
-      >
-        <Link params={{ userId }} to="/admin/users/$userId/settings">{m.admin_users_open()}</Link>
-      </Button>
+      >{m.admin_users_open()}</Button>
     </PanelRow>
   );
 }

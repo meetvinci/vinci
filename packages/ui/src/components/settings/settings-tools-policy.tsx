@@ -47,7 +47,7 @@ function SettingsToolsPolicyServer({ server, policy }: SettingsToolsPolicyServer
     <Collapsible className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
         <CollapsibleTrigger className="group flex min-w-0 flex-1 items-start gap-2 text-left">
-          <IconChevronRight className="mt-0.5 size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none" />
+          <IconChevronRight className="mt-0.5 size-4 shrink-0 transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none" />
           <PanelContent>
             <PanelTitle>{server.title}</PanelTitle>
             <PanelDescription className="font-mono break-all">{server.key}</PanelDescription>

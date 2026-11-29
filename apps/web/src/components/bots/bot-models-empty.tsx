@@ -41,12 +41,10 @@ export function BotModelsEmpty() {
       <p className="text-sm text-muted-foreground">{target.hint}</p>
       {target.link ? (
         <Button
-          asChild
+          render={<Link {...target.link} />}
           size="sm"
           variant="outline"
-        >
-          <Link {...target.link}>{target.action}</Link>
-        </Button>
+        >{target.action}</Button>
       ) : null}
     </div>
   );

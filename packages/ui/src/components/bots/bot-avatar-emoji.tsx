@@ -25,18 +25,16 @@ export function BotAvatarEmoji({ density = 'default', disabled, onPick }: BotAva
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          aria-label={m.avatars_emoji()}
+      <PopoverTrigger
+        render={<Button aria-label={m.avatars_emoji()}
           disabled={disabled}
           size={density === 'compact' ? 'icon-sm' : 'sm'}
           title={m.avatars_emoji()}
           type="button"
-          variant="ghost"
-        >
-          <IconSmile />
-          {density === 'compact' ? null : m.avatars_emoji()}
-        </Button>
+          variant="ghost" />}
+      >
+        <IconSmile />
+        {density === 'compact' ? null : m.avatars_emoji()}
       </PopoverTrigger>
       <PopoverContent arrow={false} className="w-auto p-0">
         <Suspense fallback={<RoomsChatEmojiLoading onRetry={retry} />} key={attempt}>

@@ -1,6 +1,6 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { m } from '@repo/i18n/client';
 import { cva } from 'cva';
-import { Dialog as DialogPrimitive } from 'radix-ui';
 import { createContext, use, useEffect, useEffectEvent, useState } from 'react';
 import X from '~icons/lucide/x';
 import { cn } from '../lib/cn';
@@ -62,7 +62,7 @@ function PaneHost({ host, insetBottom = 0, className, style, ...props }: Compone
   );
 }
 
-function Pane({ open, onOpenChange, ...props }: Omit<DialogPrimitive.DialogProps, 'modal'>) {
+function Pane({ open, onOpenChange, ...props }: Omit<DialogPrimitive.Root.Props, 'modal' | 'disablePointerDismissal' | 'onOpenChange'> & { onOpenChange?: (open: boolean) => void }) {
   const host = use(paneHostContext);
   const close = useEffectEvent(() => onOpenChange?.(false));
 
@@ -72,49 +72,54 @@ function Pane({ open, onOpenChange, ...props }: Omit<DialogPrimitive.DialogProps
 
   return (
     <DialogPrimitive.Root
+      disablePointerDismissal
       data-slot="pane"
       modal={false}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next, details) => {
+        // Escape while renaming leaves the title input, not the pane.
+        if (details.reason === 'escape-key' && document.activeElement?.matches('[data-slot=pane-title-input]')) {
+          details.cancel();
+
+          return;
+        }
+
+        onOpenChange?.(next);
+      }}
       {...props}
     />
   );
 }
 
-function PaneContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
+function PaneContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Popup>) {
   const host = use(paneHostContext);
 
   return (
     <DialogPrimitive.Portal container={host?.element ?? document.querySelector<HTMLElement>('[data-slot=sidebar-inset]')}>
       {/* Above the chat and below its composer, under the shell's sidebar toggle, as a private chat sits. */}
-      <DialogPrimitive.Content
-        aria-describedby={undefined}
-        className={cn('absolute inset-0 z-25 flex min-h-0 flex-col overflow-hidden bg-background outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none', className)}
+      <DialogPrimitive.Popup
+        className={cn('absolute inset-0 z-25 flex min-h-0 flex-col overflow-hidden bg-background outline-none motion-reduce:animate-none data-open:animate-in data-open:fade-in-0', className)}
         data-slot="pane-content"
-        onEscapeKeyDown={(event) => {
-          if (document.activeElement?.matches('[data-slot=pane-title-input]')) {
-            event.preventDefault();
-          }
-        }}
-        onInteractOutside={(event) => event.preventDefault()}
         {...props}
       >
         {/* The desktop window still drags from the top of the column, like the shell beneath. */}
         <div aria-hidden="true" className="absolute inset-x-0 top-0 hidden h-13 cursor-default electrobun-webkit-app-region-drag select-none desktop:block" />
         {children}
         {/* Top left, matching the sidebar's header buttons in size, style and inset; on a phone the sidebar toggle holds that corner, so it moves right. */}
-        <DialogPrimitive.Close asChild>
-          <Button
-            aria-label={m.ui_close()}
-            className="absolute top-2 right-2 z-10 electrobun-webkit-app-region-no-drag md:right-auto md:left-2"
-            size="icon-sm"
-            title={m.ui_close()}
-            variant="outline"
-          >
-            <X className="size-4" />
-          </Button>
+        <DialogPrimitive.Close
+          render={(
+            <Button
+              aria-label={m.ui_close()}
+              className="absolute top-2 right-2 z-10 electrobun-webkit-app-region-no-drag md:right-auto md:left-2"
+              size="icon-sm"
+              title={m.ui_close()}
+              variant="outline"
+            />
+          )}
+        >
+          <X className="size-4" />
         </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+      </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   );
 }

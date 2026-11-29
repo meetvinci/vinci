@@ -144,7 +144,7 @@ const { registry } = defineRegistry(defineCatalog(schema, { components: artifact
               <Checkbox
                 checked={item.done}
                 id={`${id}-${index}`}
-                onCheckedChange={(checked) => setItems(items.map((entry, position) => (position === index ? { ...entry, done: checked === true } : entry)))}
+                onCheckedChange={(checked) => setItems(items.map((entry, position) => (position === index ? { ...entry, done: checked } : entry)))}
               />
               <ArtifactViewRowText description={item.description}>
                 <label className={cn('cursor-pointer', item.done && 'text-muted-foreground line-through')} htmlFor={`${id}-${index}`}>{item.title}</label>
@@ -229,20 +229,20 @@ const { registry } = defineRegistry(defineCatalog(schema, { components: artifact
     ),
     LinkButton: ({ props }) => (
       <Button
-        asChild
         className="self-start"
         size="sm"
         variant="outline"
-      >
-        <a
-          href={props.url}
-          rel="noreferrer"
-          target="_blank"
-        >
-          {props.label}
-          <IconExternalLink />
-        </a>
-      </Button>
+        render={(
+          <a
+            href={props.url}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {props.label}
+            <IconExternalLink />
+          </a>
+        )}
+      />
     ),
     Image: ({ props }) => {
       const isOutside = htmlIsOutside(props.url);
@@ -276,7 +276,7 @@ const { registry } = defineRegistry(defineCatalog(schema, { components: artifact
       return (
         <div className="flex flex-col gap-2">
           <label className="text-sm font-medium" htmlFor={id}>{props.label}</label>
-          <Select value={value} onValueChange={setValue}>
+          <Select items={props.options} value={value} onValueChange={setValue}>
             <SelectTrigger id={id} variant="field">
               <SelectValue />
             </SelectTrigger>

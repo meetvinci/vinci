@@ -39,15 +39,13 @@ export function RoomsActivity({ botId }: RoomsActivityProps) {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <header className="relative z-20 flex cursor-default items-center gap-3 border-b px-4 py-3 electrobun-webkit-app-region-drag">
         <Button
-          asChild
           aria-label={m.rooms_activity_back()}
+          render={<Link className="electrobun-webkit-app-region-no-drag" {...roomsLink(bot)} />}
           size="icon-sm"
           title={m.rooms_activity_back()}
           variant="outline"
         >
-          <Link className="electrobun-webkit-app-region-no-drag" {...roomsLink(bot)}>
-            <IconChevronLeft className="size-4" />
-          </Link>
+          <IconChevronLeft className="size-4" />
         </Button>
         <BotAvatar bot={bot} size={28} />
         <div className="flex min-w-0 flex-col">

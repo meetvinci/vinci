@@ -54,6 +54,7 @@ export function SettingsToolsRules({ disabled }: SettingsToolsRulesProps) {
       <div className="flex items-center justify-between gap-2" data-slot="settings-draft">
         <Select
           disabled={disabled}
+          items={toolApprovalRules.element.shape.behavior.options.map((behavior) => ({ value: behavior, label: SETTINGS_TOOLS_RULE_BEHAVIOR[behavior]() }))}
           value={draft.behavior}
           onValueChange={(next) => setDraft({ ...draft, behavior: toolApprovalRules.element.shape.behavior.parse(next) })}
         >

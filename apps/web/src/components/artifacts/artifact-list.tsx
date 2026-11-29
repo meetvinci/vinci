@@ -73,20 +73,22 @@ export function ArtifactList({ selected, onClose }: ArtifactListProps) {
           ...artifacts.map((artifact) => (
             <Tooltip key={artifact.id}>
               <SectionDialogNavItem className={cn(collapsed.has(bot.id) && '@min-[720px]/section-dialog:hidden')} isActive={artifact.id === selected?.artifactId}>
-                <TooltipTrigger asChild>
-                  <Link
-                    replace
-                    params={{ botId: artifact.botId, conversationId: artifact.conversationId, artifactId: artifact.id }}
-                    resetScroll={false}
-                    to="/artifacts/$botId/$conversationId/$artifactId"
-                  >
-                    <span className="flex min-w-0 flex-col @min-[720px]/section-dialog:py-1.5">
-                      <span className="truncate">{artifact.title}</span>
-                      <span className="hidden truncate text-xs text-muted-foreground @min-[720px]/section-dialog:block">
-                        {m.artifacts_meta({ version: artifact.version, date: hydrated ? dates.format(new Date(artifact.updatedAt)) : '' })}
-                      </span>
+                <TooltipTrigger
+                  render={(
+                    <Link
+                      replace
+                      params={{ botId: artifact.botId, conversationId: artifact.conversationId, artifactId: artifact.id }}
+                      resetScroll={false}
+                      to="/artifacts/$botId/$conversationId/$artifactId"
+                    />
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col @min-[720px]/section-dialog:py-1.5">
+                    <span className="truncate">{artifact.title}</span>
+                    <span className="hidden truncate text-xs text-muted-foreground @min-[720px]/section-dialog:block">
+                      {m.artifacts_meta({ version: artifact.version, date: hydrated ? dates.format(new Date(artifact.updatedAt)) : '' })}
                     </span>
-                  </Link>
+                  </span>
                 </TooltipTrigger>
               </SectionDialogNavItem>
               <TooltipContent className="flex flex-col" side="right">

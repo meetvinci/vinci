@@ -1,7 +1,7 @@
 import { m } from '@repo/i18n/client';
 import IconQuote from '~icons/lucide/quote';
 import { Button } from '../button';
-import { Popover, PopoverAnchor, PopoverContent } from '../popover';
+import { Popover, PopoverContent } from '../popover';
 
 interface RoomsChatQuoteProps {
   rect: DOMRect
@@ -12,14 +12,14 @@ interface RoomsChatQuoteProps {
 export function RoomsChatQuote({ rect, onQuote, onDismiss }: RoomsChatQuoteProps) {
   return (
     <Popover open onOpenChange={(open) => (open ? undefined : onDismiss())}>
-      <PopoverAnchor virtualRef={{ current: { getBoundingClientRect: () => rect } }} />
       <PopoverContent
         align="center"
+        anchor={{ getBoundingClientRect: () => rect }}
         arrow={false}
+        finalFocus={false}
+        initialFocus={false}
         className="w-auto p-1"
         side={window.matchMedia('(pointer: coarse)').matches ? 'bottom' : 'top'}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <Button
           size="xs"

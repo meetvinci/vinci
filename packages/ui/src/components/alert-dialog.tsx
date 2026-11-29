@@ -1,6 +1,6 @@
+import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { m } from '@repo/i18n/client';
-import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
 import { cn } from '../lib/cn';
 import { Button } from './button';
@@ -19,11 +19,11 @@ function AlertDialogPortal({ ...props }: ComponentProps<typeof AlertDialogPrimit
   return <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />;
 }
 
-function AlertDialogOverlay({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+function AlertDialogOverlay({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Backdrop>) {
   return (
-    <AlertDialogPrimitive.Overlay
+    <AlertDialogPrimitive.Backdrop
       className={cn(
-        'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+        'data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
         'fixed inset-0 z-50 bg-black/50 backdrop-blur-xs duration-200',
         className,
       )}
@@ -37,15 +37,15 @@ function AlertDialogContent({
   className,
   size = 'default',
   ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Content> & {
+}: ComponentProps<typeof AlertDialogPrimitive.Popup> & {
   size?: 'default' | 'sm' | 'md'
 }) {
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
-      <AlertDialogPrimitive.Content
+      <AlertDialogPrimitive.Popup
         className={cn(
-          'group/alert-dialog-content data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'group/alert-dialog-content data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           'fixed top-1/2 left-1/2 z-50 grid w-full -translate-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none',
           'data-[size=default]:max-w-xs data-[size=md]:max-w-md data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm',
           className,
@@ -134,11 +134,14 @@ function AlertDialogAction({
   variant = 'primary',
   size = 'default',
   ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Action> & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
+}: ComponentProps<typeof AlertDialogPrimitive.Close> & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
   return (
-    <Button asChild size={size} variant={variant}>
-      <AlertDialogPrimitive.Action className={cn(className)} data-slot="alert-dialog-action" {...props} />
-    </Button>
+    <AlertDialogPrimitive.Close
+      className={cn(className)}
+      data-slot="alert-dialog-action"
+      render={<Button size={size} variant={variant} />}
+      {...props}
+    />
   );
 }
 
@@ -147,11 +150,14 @@ function AlertDialogCancel({
   variant = 'outline',
   size = 'default',
   ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Cancel> & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
+}: ComponentProps<typeof AlertDialogPrimitive.Close> & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
   return (
-    <Button asChild size={size} variant={variant}>
-      <AlertDialogPrimitive.Cancel className={cn(className)} data-slot="alert-dialog-cancel" {...props} />
-    </Button>
+    <AlertDialogPrimitive.Close
+      className={cn(className)}
+      data-slot="alert-dialog-cancel"
+      render={<Button size={size} variant={variant} />}
+      {...props}
+    />
   );
 }
 
@@ -173,11 +179,12 @@ interface ConfirmationDialogProps extends Omit<ComponentProps<typeof AlertDialog
 function ConfirmationDialog(props: ConfirmationDialogProps) {
   const { title, confirmLabel, pending, onConfirm, onOpenChange, variant, confirmText, error, details, canConfirm = true, size = 'sm', children, ...rootProps } = props;
   const [typed, setTyped] = useState('');
+  const cancel = useRef<HTMLButtonElement>(null);
   const isConfirmed = confirmText === undefined || (confirmText !== '' && typed.trim() === confirmText);
 
   return (
     <AlertDialog open onOpenChange={(open) => !pending && onOpenChange(open)} {...rootProps}>
-      <AlertDialogContent size={size}>
+      <AlertDialogContent initialFocus={cancel} size={size}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{children}</AlertDialogDescription>
@@ -196,12 +203,12 @@ function ConfirmationDialog(props: ConfirmationDialogProps) {
         ) : null}
         {error ? <p className="text-center text-xs text-destructive" role="alert">{error}</p> : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{m.ui_cancel()}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending} ref={cancel}>{m.ui_cancel()}</AlertDialogCancel>
           <AlertDialogAction
             disabled={pending || !isConfirmed || !canConfirm}
             variant={variant}
             onClick={(event) => {
-              event.preventDefault();
+              event.preventBaseUIHandler();
               onConfirm();
             }}
           >

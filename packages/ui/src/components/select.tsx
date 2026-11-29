@@ -1,5 +1,5 @@
+import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { cva } from 'cva';
-import { Select as SelectPrimitive } from 'radix-ui';
 import Check from '~icons/lucide/check';
 import ChevronDown from '~icons/lucide/chevron-down';
 import { cn } from '../lib/cn';
@@ -24,8 +24,19 @@ const selectTriggerVariants = cva({
   },
 });
 
-function Select({ ...props }: ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+/** A single choice; it never reports an empty value, since no item carries one. */
+function Select<Value>({ onValueChange, ...props }: Omit<SelectPrimitive.Root.Props<Value>, 'onValueChange'> & { onValueChange?: (value: Value) => void }) {
+  return (
+    <SelectPrimitive.Root
+      data-slot="select"
+      onValueChange={(value) => {
+        if (value !== null) {
+          onValueChange?.(value);
+        }
+      }}
+      {...props}
+    />
+  );
 }
 
 function SelectValue({ ...props }: ComponentProps<typeof SelectPrimitive.Value>) {
@@ -42,31 +53,49 @@ function SelectTrigger({ className, variant, children, ...props }: SelectTrigger
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-4 opacity-50" />
-      </SelectPrimitive.Icon>
+      <SelectPrimitive.Icon render={<ChevronDown className="size-4 opacity-50" />} />
     </SelectPrimitive.Trigger>
   );
 }
 
-function SelectContent({ className, children, position = 'popper', ...props }: ComponentProps<typeof SelectPrimitive.Content>) {
+type SelectPositionerProps = Pick<ComponentProps<typeof SelectPrimitive.Positioner>, 'align' | 'alignOffset' | 'side' | 'sideOffset' | 'collisionPadding'>;
+
+function SelectContent({
+  className,
+  children,
+  align = 'start',
+  alignOffset,
+  side,
+  sideOffset = 0,
+  collisionPadding = 10,
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Popup> & SelectPositionerProps) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Content
-        className={cn(
-          'relative z-50 scrollbar max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md [--scrollbar-thumb:color-mix(in_oklab,var(--muted-foreground)_20%,transparent)] [--scrollbar-track:transparent] scrollbar-h-1 scrollbar-thumb-rounded-full scrollbar-w-1',
-          'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
-          position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
-          className,
-        )}
-        data-slot="select-content"
-        position={position}
-        {...props}
+      <SelectPrimitive.Positioner
+        align={align}
+        alignItemWithTrigger={false}
+        alignOffset={alignOffset}
+        className="z-50 min-w-max"
+        collisionPadding={collisionPadding}
+        side={side}
+        sideOffset={sideOffset}
       >
-        <SelectPrimitive.Viewport className={cn('p-1', position === 'popper' && 'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1')}>
-          {children}
-        </SelectPrimitive.Viewport>
-      </SelectPrimitive.Content>
+        <SelectPrimitive.Popup
+          className={cn(
+            'relative z-50 scrollbar max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md [--scrollbar-thumb:color-mix(in_oklab,var(--muted-foreground)_20%,transparent)] [--scrollbar-track:transparent] scrollbar-h-1 scrollbar-thumb-rounded-full scrollbar-w-1',
+            'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
+            className,
+          )}
+          data-slot="select-content"
+          {...props}
+        >
+          <SelectPrimitive.List className="w-full min-w-(--anchor-width) scroll-my-1 p-1">
+            {children}
+          </SelectPrimitive.List>
+        </SelectPrimitive.Popup>
+      </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
   );
 }
@@ -75,7 +104,7 @@ function SelectItem({ className, children, ...props }: ComponentProps<typeof Sel
   return (
     <SelectPrimitive.Item
       className={cn(
-        'relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground',
+        'relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground',
         'data-disabled:pointer-events-none data-disabled:opacity-50',
         className,
       )}
