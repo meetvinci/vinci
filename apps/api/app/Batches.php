@@ -53,7 +53,7 @@ class Batches extends KnowledgeController
                 foreach ($ops as $index => [$definition, $op]) {
                     $where = "operations.$index ($op->ref)";
                     $args = clone $op->args;
-                    $producer = in_array($op->op, ['create_entity', 'upsert_entity'], true);
+                    $producer = in_array($op->op, ['create_entry', 'upsert_entry'], true);
                     $schema = in_array($definition[1], [EntityTypes::class, EntityFields::class], true);
                     if ($phase === 'schema' && !$schema || $phase === 'entity' && !$producer || $phase === 'links' && $schema) {
                         continue;
@@ -66,10 +66,10 @@ class Batches extends KnowledgeController
                             if (!isset($op->args->related)) {
                                 continue;
                             }
-                            $definition = $this->catalog()['update_entity'];
-                            $args = (object) ['entity' => $ids[$op->ref], 'related' => $args->related];
+                            $definition = $this->catalog()['update_entry'];
+                            $args = (object) ['entry_id' => $ids[$op->ref], 'related' => $args->related];
                         }
-                        foreach (['entity', 'entity_id', 'from_entity_id', 'to_entity_id'] as $keyName) {
+                        foreach (['entry_id', 'from_entry_id', 'to_entry_id'] as $keyName) {
                             if (isset($args->$keyName)) {
                                 $args->$keyName = $this->resolve($args->$keyName, $ids, "args.$keyName");
                             }
@@ -88,7 +88,7 @@ class Batches extends KnowledgeController
                     if ($producer && $phase === 'links') {
                         continue;
                     }
-                    $row = $op->op === 'upsert_entity' ? $result['entity'] : $result;
+                    $row = $op->op === 'upsert_entry' ? $result['entry'] : $result;
                     $item = ['ref' => $op->ref, 'op' => $op->op];
                     if (is_object($row) && isset($row->id)) {
                         $item['id'] = $row->id;
@@ -96,7 +96,7 @@ class Batches extends KnowledgeController
                     if ($producer) {
                         $ids[$op->ref] = $item['id'];
                     }
-                    if ($op->op === 'upsert_entity') {
+                    if ($op->op === 'upsert_entry') {
                         $item['outcome'] = $result['outcome'];
                     }
                     $results[$index] = $item;
@@ -153,7 +153,7 @@ class Batches extends KnowledgeController
             return $value;
         }
         abort_unless(count((array) $value) === 1 && is_string($value->ref ?? null) && isset($ids[$value->ref]),
-            422, "Unknown entity reference at $path.");
+            422, "Unknown entry reference at $path.");
         return $ids[$value->ref];
     }
 

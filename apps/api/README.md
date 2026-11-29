@@ -89,33 +89,35 @@ Adding a field validates and moves existing extra values into its column. Removi
 
 ## MCP
 
-Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. The same 23 tools run behind the private bot endpoint. For example, call `create_model` with `{"key":"contact"}`, then `create_entity` with `{"type":"contact","name":"Ada"}`. Use `get_model` to inspect available attributes before writing records.
+Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. A data model contains tables, fields, entries and relations. The same 23 tools run behind the private bot endpoint. For example, call `create_table` with `{"table_key":"contact"}`, then `create_entry` with `{"table_key":"contact","name":"Ada"}`. Use `get_table` to inspect available fields before writing entries. A relation field such as Employer belongs to the Contacts table. A saved relation such as “Ada works at Acme” connects two entries. `update_field` edits the shared field. `update_entry` edits one entry’s values.
 
 For unattended clients, issue a named bearer token with `php artisan vinci:mcp-token <email> <name>` inside the API container. [CLI example and revocation](../../docs/install/configuration.md#unattended-mcp-clients).
 
 ### Import and query data
 
-Declare a scalar attribute unique with `{"key":"external_id","kind":"text","unique":true}`. Uniqueness covers active and archived records in that model. Null values may repeat. `POST /api/entities/upsert` and `upsert_entity` accept one non-null unique value in `match`. Supply `name` for a new record. The result contains `entity` and an `outcome` of `created` or `updated`. An archived match returns a conflict.
+Call `create_field` with `{"table_key":"contact","field_key":"external_id","kind":"text","unique":true}`. Uniqueness covers active and archived entries in that table. Null values may repeat. `upsert_entry` accepts one non-null unique value in `match`. Supply `name` for a new entry. The result contains `entry` and an `outcome` of `created` or `updated`. An archived match returns a conflict.
 
-Use `query_entities` or `POST /api/entities/query` with `name`, `name_mode` (`exact` or case-insensitive `contains`), and `state` (`active`, `archived`, or `all`). For an archive time range, select archived or all records and use inclusive `archived_after` and exclusive `archived_before`. For a model-specific comparison, send e.g. `{"type":"invoice","comparisons":[{"field":"due_date","op":"lt","value":"2027-01-01"}]}`. All filters apply together. Use `GET /api/entities/{id}?include_archived=1` or the boolean `include_archived` tool argument to inspect a hidden record.
+Use `query_entries` with `name`, `name_mode` (`exact` or case-insensitive `contains`), and `state` (`active`, `archived`, or `all`). For an archive time range, select archived or all entries and use inclusive `archived_after` and exclusive `archived_before`. For a table-specific comparison, send e.g. `{"table_key":"invoice","comparisons":[{"field_key":"due_date","op":"lt","value":"2027-01-01"}]}`. All filters apply together. Use `GET /api/entities/{id}?include_archived=1` or the boolean `include_archived` tool argument to inspect a hidden entry.
+
+The direct REST endpoints `POST /api/entities/upsert` and `POST /api/entities/query` use the REST keys described above, including `type`, `properties` and `comparisons[].field`. REST upsert returns `entity` and `outcome`.
 
 ### Batch reads and writes
 
 `POST /api/batch/read` and `batch_read` accept 1–100 operations with unique labels. Each supplies `op`, `ref`, and the named read tool’s `args`. A valid read operation returns either `data` or `error` under its own label. Requests and combined results are limited to 1 MiB.
 
-For `POST /api/batch/write` or `batch_write`, send the following arguments after defining the contact and company models and their unique external IDs:
+For `POST /api/batch/write` or `batch_write`, send the following arguments after defining the contact and company tables and their unique external IDs:
 
 ```json
 {
   "idempotency_key": "crm-import-42-1",
   "operations": [
-    {"op":"upsert_entity","ref":"ada","args":{"type":"contact","match":{"external_id":"P-42"},"name":"Ada"}},
-    {"op":"upsert_entity","ref":"acme","args":{"type":"company","match":{"external_id":"C-7"},"name":"Acme"}},
-    {"op":"create_relation","ref":"employment","args":{"from_entity_id":{"ref":"ada"},"label":"works_at","to_entity_id":{"ref":"acme"}}}
+    {"op":"upsert_entry","ref":"ada","args":{"table_key":"contact","match":{"external_id":"P-42"},"name":"Ada"}},
+    {"op":"upsert_entry","ref":"acme","args":{"table_key":"company","match":{"external_id":"C-7"},"name":"Acme"}},
+    {"op":"create_relation","ref":"employment","args":{"from_entry_id":{"ref":"ada"},"label":"works_at","to_entry_id":{"ref":"acme"}}}
   ]
 }
 ```
 
-The transaction applies schema edits first, allocates entities for every create and upsert, then applies their links and the remaining operations. Each phase preserves input order. Entity ID arguments and relation attribute values accept local entity references, including forward references. Relation constraints are checked against the final graph. Results follow input order and include each operation’s label, operation name, new IDs where available and upsert outcomes. An invalid operation rolls back the transaction. An account can retry the identical ordered payload with the same key for 24 hours to retrieve the committed result. A changed payload under that key returns a conflict. Larger imports should use a distinct key per chunk.
+The transaction applies schema edits first, allocates entries for every create and upsert, then applies their links and the remaining operations. Each phase preserves input order. Entry ID arguments and relation field values accept local entry references, including forward references. Relation constraints are checked against the final graph. Results follow input order and include each operation’s label, operation name, new IDs where available and upsert outcomes. An invalid operation rolls back the transaction. An account can retry the identical ordered payload with the same key for 24 hours to retrieve the committed result. A changed payload under that key returns a conflict. Larger imports should use a distinct key per chunk.
 
 For the discovery contract and design sources, see [Describing Vinci data tools](../../.agents/references/mcp-tool-design.md).
