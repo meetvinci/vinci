@@ -172,3 +172,12 @@ export function callApprovalSentence({ tool, serverName }: { tool: string; serve
     .with(P.string, (server) => `use ${words} on ${server}`)
     .otherwise(() => `use ${words}`);
 }
+
+export function callCap(text: string, maxChars: number) {
+  const trimmed = text.trim();
+
+  return match(trimmed.length > maxChars)
+    .with(true, () => `${trimmed.slice(0, maxChars)}…`)
+    .with(false, () => trimmed)
+    .exhaustive();
+}

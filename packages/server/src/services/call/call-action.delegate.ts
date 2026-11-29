@@ -4,8 +4,8 @@ import { log } from '@repo/logger/server';
 import { match } from 'ts-pattern';
 import { CALL_SERVICE } from './call.constants';
 import { callPromptsLonger, callPromptsRequest, callPromptsSlow, callPromptsUnanswered, callPromptsUnheard, callPromptsWorking } from './call.prompts';
-import { callHeardBefore, callSpokenCut } from './call.utils';
-import type { CallDelegateParams, CallServiceDeps } from '../../types/call.types';
+import { callCap, callHeardBefore, callSpokenCut } from './call.utils';
+import type { CallDelegateParams, CallRequest, CallServiceDeps } from '../../types/call.types';
 
 export async function callActionDelegate(deps: CallServiceDeps, { call, delegationId, offsetMs }: CallDelegateParams) {
   const { signal } = call.aborts;
@@ -32,14 +32,23 @@ export async function callActionDelegate(deps: CallServiceDeps, { call, delegati
     await match(text)
       .with('', async () => callInstruct(callPromptsUnheard))
       .otherwise(async (request) => {
-        await deps.bots.actions.configure({ botId: call.botId });
+        const work: CallRequest = { text: request, reply: null, isDone: false, tools: [], approvals: [] };
+        call.requests.push(work);
 
-        const result = await deps.runtime.actions.ask({
-          botId: call.botId,
-          requestId: `bots.call:${call.id}:${delegationId}`,
-          content: callPromptsRequest(request),
-          entry: { kind: ENTRY.callRequest, data: { callId: call.id, text: request } },
-        }, withAbortSignal(AbortSignal.any([signal, answerTimeout]), BACKGROUND_CONTEXT));
+        const result = await deps.bots.actions.configure({ botId: call.botId })
+          .then(() => deps.runtime.actions.ask({
+            botId: call.botId,
+            requestId: `bots.call:${call.id}:${delegationId}`,
+            content: callPromptsRequest(request),
+            entry: { kind: ENTRY.callRequest, data: { callId: call.id, text: request } },
+          }, withAbortSignal(AbortSignal.any([signal, answerTimeout]), BACKGROUND_CONTEXT)))
+          .finally(() => {
+            work.isDone = true;
+          });
+
+        work.reply = match(result)
+          .with({ status: 'answered' }, ({ text: answer }) => callCap(answer, CALL_SERVICE.replyMaxChars))
+          .otherwise(() => null);
 
         const spoken = match(result)
           .with({ status: 'answered' }, ({ text: answer }) => deps.speech.queries.spoken(answer))

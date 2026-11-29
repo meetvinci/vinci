@@ -22,4 +22,7 @@ export const CALL_SERVICE = {
   heardLeadMs: 500,
   spokenMaxChars: 1600,
   transcriptMaxChars: 48_000,
+  replyMaxChars: 1200,
+  toolOutputMaxChars: 240,
+  requestMaxTools: 12,
 } as const;

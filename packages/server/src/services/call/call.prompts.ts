@@ -1,3 +1,4 @@
+import { match, P } from 'ts-pattern';
 import type * as CallTypes from '../../types/call.types';
 
 export function callPromptsPersona(botName: string) {
@@ -29,25 +30,55 @@ ${text}`;
 }
 
 export function callPromptsSummarySystem(botName: string) {
-  return `You are ${botName}, an assistant. You just had a voice call with the person you work for; the requests you handled during it are already in your chat. Write the call's entry for that chat: a summary in a few short lines of what was asked, what you did and what is still open. Plain sentences, no heading, no greeting, nothing new.`;
+  return `You are ${botName}, an assistant. You just had a voice call with the person you work for; the requests you handled during it are already in your chat. Write the call's entry for that chat: a summary in a few short lines of what was asked, what you did and what is still open. Plain sentences, no heading, no greeting, nothing new.
+
+Where answers came from matters:
+- The list of requests is your own record of the work: your actual replies and the tools, internet lookups and other bots behind them. Those replies are real results. Report them as facts and say where they came from when a tool, a lookup or another bot produced them (for example "Check tempo looked it up: partly cloudy, 14 degrees"). Never call them unverified, uncertain or estimated unless the reply itself says so.
+- The transcript is only what the voice heard and said. Anything the voice said on its own, outside those replies (small talk, acknowledgements), is not a result: never present it as one.`;
 }
 
-export function callPromptsSummary({ transcript, minutes, language, approvals }: CallTypes.CallSummaryPromptParams) {
-  const onScreen = approvals.length > 0
-    ? `Approvals asked for on the person's screen during the call, with what happened to each (they answer by tapping, so this is not in the transcript):\n${approvals.map((line) => `- ${line}`).join('\n')}`
-    : 'No approvals were asked for on screen during the call.';
+export function callPromptsSummary({ transcript, minutes, language, requests, approvals }: CallTypes.CallSummaryPromptParams) {
+  const work = requests.length > 0
+    ? `What you actually did for each request the voice handed to you, from your own record (not the voice's retelling):\n${requests.join('\n')}`
+    : 'The voice handed no requests to you during the call.';
+
+  const onScreen = match({ hasApprovals: approvals.length > 0, hasRequests: requests.length > 0 })
+    .with({ hasApprovals: true }, () => `Other approvals asked for on the person's screen during the call, with what happened to each (they answer by tapping, so this is not in the transcript):\n${approvals.map((line) => `- ${line}`).join('\n')}`)
+    .with({ hasRequests: true }, () => '')
+    .otherwise(() => 'No approvals were asked for on screen during the call.');
 
   const written = language
     ? `Write the summary in ${language}, the language of the person's app, whatever language other text here is in.`
     : 'Write the summary in the language the person speaks in the transcript, whatever language other text here is in.';
 
-  return `Transcript of the call (about ${String(minutes)} min), as heard by the voice model, which may mishear:
+  return [
+    `Transcript of the call (about ${String(minutes)} min), as heard by the voice model, which may mishear:\n\n${transcript}`,
+    work,
+    onScreen,
+    written,
+  ].filter(Boolean).join('\n\n');
+}
 
-${transcript}
+export function callPromptsSummaryRequest({ request, index, names, approvals }: CallTypes.CallSummaryRequestParams) {
+  const tools = request.tools.map(({ botId, name, consultedId, output }) => {
+    const who = names.get(botId) ?? 'another bot';
 
-${onScreen}
+    return match(consultedId)
+      .with(P.string, (id) => `${who} asked ${names.get(id) ?? 'another bot'}, another of the person's bots, for help`)
+      .otherwise(() => `${who} used the tool ${name}${output ? `, which returned «${output}»` : ''}`);
+  });
 
-${written}`;
+  const work = [...tools, ...approvals.map((line) => `on-screen approval: ${line}`)];
+
+  return [
+    `${String(index + 1)}. The person asked: «${request.text}»`,
+    match(request.reply)
+      .with(P.string, (reply) => `   Your actual reply: «${reply}»`)
+      .otherwise(() => '   No reply: it was not answered before the call ended or it failed.'),
+    work.length > 0
+      ? `   Work done for it: ${work.join('; ')}.`
+      : '   No tools or other bots were used for it.',
+  ].join('\n');
 }
 
 export function callPromptsSummaryNote({ text, minutes }: CallTypes.CallSummaryNoteParams) {
