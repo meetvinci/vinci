@@ -65,9 +65,13 @@ Base a standalone PR or the first PR in a stack on the target. Base each success
 
 Write PR titles independently from commit titles. For a chain of two or more PRs, use `[n/N]` plus a short topic, such as `[5/9] Durable indexing`. Standalone PRs use the short topic alone.
 
-Lead with one sentence explaining what someone can now do. Show how it works through one concrete example. For a data model, a small table of actual columns can explain storage. For an API, show a real method, path, payload and the relevant part of the response. Use plain language and keep setup, risks and verification to the details reviewers need. Honor the repository template without repeating the same point across sections.
+Use the [PR template](../../../.github/pull_request_template.md) for the body. Keep headings literal: `Goal`, `Example`, and, when relevant, `Tools` or `API`. Keep routine verification and review checklists in the handoff. If a limitation changes the example's outcome, put it beside the example.
 
-Every PR needs a visual that answers its review question. For a new feature, illustrate the model, interaction or result directly. Use a before/after comparison or diff when both states exist and the difference explains the change. For example, one labeled relation between a person and a company explains a new data model; a diff of an existing endpoint's response explains a contract change.
+Write the example from the user's side. For a bot, quote the prompt. For a UI or CLI, show the action. Follow it immediately with the visible or persisted result. Start creation workflows with an empty workspace and account for the schema and records created along the way. For an edit or migration, show the smallest relevant starting state and its before/after. Use a screenshot, table, diagram or focused diff that makes the outcome easy to inspect.
+
+For storage changes, check the migrations and write path. Use actual table and field names, distinguish shared rows from type-specific rows, show the relationship direction, and label illustrative IDs. For example, a prompt to add a contact and their employer can create model definitions, two typed records and a link. Show where those values land.
+
+For a new API or MCP server, cover every exposed endpoint or tool. For an update, cover the affected operations. Group by domain. Give each a one-line purpose and valid example input. For HTTP, include method, path and the relevant response. For MCP, show the tool name and its JSON arguments. Use a table for short calls and a code block for nested batches. Keep the user example above this reference.
 
 For a changelog entry, link to the Markdown on the PR branch and embed a screenshot of the **rendered docs page** in the description. Reviewers must be able to see it before merge. The preview can serve as the PR visual. Refresh it when the example, diagram or entry changes. If capture or upload fails, show a verified diagram, table or excerpt inline, retain the branch link, and disclose the preview gap.
 
@@ -79,7 +83,7 @@ For multi-PR chains, once URLs exist, put position, ordered links, dependencies,
 
 Read back every URL, base, head, body, and diff. Verify target/predecessor bases, remote heads against local branches, and that incremental diffs account for each batch exactly once. Resume partial publication from the missing step, retaining existing PRs.
 
-Assess the title, opening sentence, and visual together: do they explain this PR's purpose? Check accuracy, legibility, useful context, and actual rendering. Confirm required media verification from the reference is complete.
+Read the rendered body as a first-time user. Can you tell what to ask or do, and see the result? For data examples, trace the rows and links to their physical tables. For an API or tool catalog, compare the documented names against the routes or tool registry and check each example against its input contract. Confirm that the preview shows what its caption promises.
 
 **Done:** each PR has the correct base and a useful rendered visual. A stack also has review-order links.
 
