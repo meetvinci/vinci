@@ -155,21 +155,35 @@ function EventReveal({ className, children }: { className?: string; children: Re
   );
 }
 
-const eventContext = createContext<{ open: boolean; toggle?: () => void }>({ open: false });
+// A previewed event shows its body cut to about three lines of muted markdown, with a fade at the cut; opening shows it whole.
+const EVENT_PREVIEW = { closedHeight: 84, fadeHeight: 32 } as const;
+
+interface EventState {
+  open: boolean;
+  toggle?: () => void;
+  hasPreview?: boolean;
+  isClamped?: boolean;
+  setClamped?: (isClamped: boolean) => void;
+}
+
+const eventContext = createContext<EventState>({ open: false });
 
 interface EventProps {
   /** Opens on its own until the reader toggles it, such as reasoning while it streams. */
   defaultOpen?: boolean;
+  /** Shows the body cut to a few lines while closed. Text that fits shows whole, with nothing to open. */
+  hasPreview?: boolean;
   children: ReactNode;
 }
 
 /** An event that opens a card under its line. */
-export function Event({ defaultOpen = false, children }: EventProps) {
+export function Event({ defaultOpen = false, hasPreview = false, children }: EventProps) {
   const [open, setOpen] = useState<boolean>();
+  const [isClamped, setClamped] = useState(false);
   const isOpen = open ?? defaultOpen;
 
   return (
-    <eventContext.Provider value={{ open: isOpen, toggle: () => setOpen(!isOpen) }}>
+    <eventContext.Provider value={{ open: isOpen, toggle: () => setOpen(!isOpen), hasPreview, isClamped, setClamped }}>
       <Animated.View className="w-full items-center" layout={LinearTransition.duration(EVENT_MOTION.durationMs)}>{children}</Animated.View>
     </eventContext.Provider>
   );
@@ -182,7 +196,11 @@ interface EventTriggerProps {
 
 /** The line that opens an event. */
 export function EventTrigger({ status, children }: EventTriggerProps) {
-  const { open, toggle } = use(eventContext);
+  const { open, toggle, hasPreview, isClamped } = use(eventContext);
+
+  if (hasPreview && !isClamped) {
+    return <EventLine status={status}>{children}</EventLine>;
+  }
 
   return (
     <Pressable
@@ -202,23 +220,41 @@ export function EventTrigger({ status, children }: EventTriggerProps) {
   );
 }
 
-/** The card under an open event's line. */
+/** The card under an open event's line, or under a previewed one at all times. */
 export function EventContent({ children }: { children: ReactNode }) {
-  const { open } = use(eventContext);
+  const { open, hasPreview } = use(eventContext);
 
-  return open ? (
+  return open || hasPreview ? (
     <EventReveal className="w-full px-5 pt-1 pb-2">
       <View className={cn('overflow-hidden', messageSurface)} style={{ borderCurve: 'continuous' }}>{children}</View>
     </EventReveal>
   ) : null;
 }
 
-/** Detail text in an open card: a note, an error, or a thought. */
+/** Detail text in an open card: a note, an error, or a thought. A previewed event shows it cut while closed. */
 export function EventBody({ children }: { children: ReactNode }) {
+  const { open, toggle, hasPreview, isClamped, setClamped } = use(eventContext);
+  const body = <textContext.Provider value={{ variant: 'item-description', tone: 'muted' }}>{children}</textContext.Provider>;
+
+  if (!hasPreview || open) {
+    return (
+      <ScrollView className="max-h-72 grow-0" contentContainerClassName="px-4 py-3" nestedScrollEnabled>{body}</ScrollView>
+    );
+  }
+
+  // The trigger stays the control for assistive tech; a tap on the cut text opens it too.
   return (
-    <ScrollView className="max-h-72 grow-0" contentContainerClassName="px-4 py-3" nestedScrollEnabled>
-      <textContext.Provider value={{ variant: 'item-description', tone: 'muted' }}>{children}</textContext.Provider>
-    </ScrollView>
+    <Pressable accessible={false} className="overflow-hidden" disabled={!isClamped} style={{ maxHeight: EVENT_PREVIEW.closedHeight }} onPress={toggle}>
+      {/* Sized by its content, so the outer view clips it and the measure is the whole text. */}
+      <View className="shrink-0 px-4 py-3" onLayout={({ nativeEvent }) => setClamped?.(nativeEvent.layout.height > EVENT_PREVIEW.closedHeight + 1)}>{body}</View>
+      {isClamped ? (
+        <View
+          className="absolute inset-x-0 bg-linear-to-b from-secondary/0 to-secondary"
+          pointerEvents="none"
+          style={{ top: EVENT_PREVIEW.closedHeight - EVENT_PREVIEW.fadeHeight, height: EVENT_PREVIEW.fadeHeight }}
+        />
+      ) : null}
+    </Pressable>
   );
 }
 
