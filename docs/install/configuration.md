@@ -183,3 +183,25 @@ bun scripts/deploy.ts cloudflare destroy --zone <domain> --hostname <team>.<doma
 Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Approving gives it access to all models, attributes, entities and relations. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
 
 Applying the updated deployment provisions the data server for every person's daemon. Existing and new bots discover its tools as `vinci-data`.
+
+### Unattended MCP clients
+
+From the install directory, issue a bearer token for an existing Vinci account. The command writes the token once to stdout. Put it in the job's secret store. Set the URL and email below to match your install.
+
+```sh
+VINCI_URL=https://vinci.example.com
+VINCI_EMAIL=operator@example.com
+VINCI_MCP_TOKEN="$(docker compose exec -T api php artisan vinci:mcp-token "$VINCI_EMAIL" overnight)"
+
+curl --fail-with-body "$VINCI_URL/mcp" \
+  -H "Authorization: Bearer $VINCI_MCP_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+The token grants the same full data access as an approved OAuth app and expires after one year. To stop a job, revoke its label. This invalidates all tokens issued to that account with that label. Other labels and OAuth apps keep their access.
+
+```sh
+docker compose exec -T api php artisan vinci:mcp-token "$VINCI_EMAIL" overnight --revoke
+```

@@ -90,3 +90,5 @@ Adding a field validates and moves existing extra values into its column. Removi
 ## MCP
 
 Connect an external client to `https://<install-host>/mcp`. Approve full data access in the browser and disconnect individual clients at `/oauth/apps`. The same 20 tools run behind the private bot endpoint. For example, call `create_model` with `{"key":"contact"}`, then `create_entity` with `{"type":"contact","name":"Ada"}`. Use `get_model` to inspect available attributes before writing records.
+
+For unattended clients, issue a named bearer token with `php artisan vinci:mcp-token <email> <name>` inside the API container. [CLI example and revocation](../../docs/install/configuration.md#unattended-mcp-clients).
