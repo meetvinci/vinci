@@ -19,7 +19,7 @@ class Files extends Controller
         ['upload_file', self::class, 'upload', '', 'filename! size! tags', 'Save an original in the private Files library only when the user explicitly asks to upload or save it there. Chat attachments remain conversation-local until requested. PUT the original bytes as application/octet-stream to the returned upload_url with the upload_token as a Bearer token. The transfer returns the saved file and queues indexing.'],
         ['list_files', self::class, 'index', '', 'tag page', 'List your saved originals, tags, indexing status and authenticated download links.'],
         ['set_file_tags', self::class, 'tag', '', 'file_id! tags!', 'Replace the tags on one of your saved files.'],
-        ['search_files', self::class, 'search', '', 'query! mode tag', 'Search your indexed files by meaning or literal passage. Results include the original download link and page number when available.'],
+        ['search_files', self::class, 'search', '', 'query! mode tag', 'Search your indexed passages by meaning or literal text. Text mode also finds saved files by filename or exact tag. Results include the original download link and page number when available.'],
         ['retry_file_index', self::class, 'retry', '', 'file_id!', 'Retry indexing a file whose indexing failed.'],
     ];
 

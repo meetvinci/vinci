@@ -59,7 +59,12 @@ class VisibleHTML(HTMLParser):
 
 def decoded(path):
     raw = path.read_bytes()
-    return raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252")
 
 
 def extract(path, depth=0, budget=None):
@@ -214,7 +219,7 @@ def image_ocr(path, page=1):
         if command.returncode:
             warnings.append(f"OCR language {language} is unavailable.")
             continue
-        words = [row for row in csv.DictReader(io.StringIO(command.stdout), delimiter="\t") if row.get("text", "").strip() and float(row["conf"]) >= 0]
+        words = [row for row in csv.DictReader(io.StringIO(command.stdout), delimiter="\t", quoting=csv.QUOTE_NONE) if row.get("text", "").strip() and float(row["conf"]) >= 0]
         if not words:
             continue
         score = sum(float(word["conf"]) * len(word["text"]) for word in words) / sum(len(word["text"]) for word in words)
