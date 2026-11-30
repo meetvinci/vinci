@@ -170,7 +170,7 @@ One Pi task per routine ends each wait in a stored sleep, with no model calls (`
 
 ## Silent replies
 
-Assistant text that is only `NO_REPLY` or `<|eos|>` (`replySilent` in `contracts/src/types/reply.types.ts`) is hidden in chat, ignored by the chat-list preview and notifications, and dropped from peer and subagent answers. The reactions prompt asks bots to reply `NO_REPLY`.
+Assistant text that is only `NO_REPLY` or `<|eos|>` (`replySilent` in `contracts/src/types/reply.types.ts`) is hidden in chat, ignored by the chat-list preview and notifications, and dropped from peer and subagent answers. The reactions prompt asks bots to reply `NO_REPLY`, and so do the runtime instructions and the routine tools' descriptions for a routine run with nothing to report. The runtime instructions also tell the bot who is notified and when, and that an approval or `bot_question` expires after a few minutes, so it asks in its reply when the owner may be away.
 
 ## History clear
 
