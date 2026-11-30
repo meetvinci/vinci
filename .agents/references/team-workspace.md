@@ -46,9 +46,9 @@ flowchart TB
 - A page load whose cookie the hub refuses with 401 goes to the login page too. RPC and file requests keep the 401.
 - A login is a Sanctum personal access token, valid 7 days (`App\Accounts\Sessions`). The cookie is HttpOnly, Secure and SameSite=Lax. `/auth/logout` deletes the token.
 - Wrong passwords: 5 per email and address a minute, 20 per email an hour (`LoginLimits`); `php artisan cache:clear` lifts the locks.
-- Open sockets are checked again every 5 s and closed with 1008 when the API refuses the token.
+- Open sockets are checked again every 5 s and closed with 1008 when the API refuses the login.
 - The admin panel changes people through the API's `/internal/daemons` and `/internal/admins` routes, and resets passwords with `/internal/users/{email}/password`. A reset or removal ends every login of that person.
-- The hub resolves each request with `GET /internal/session` (the API's internal token, `Authorization: Bearer`). Answers are cached 5 s per token (at most 1000).
+- The hub resolves each request with `GET /internal/session` (the API's internal token, `Authorization: Bearer`). Answers are cached 5 s per cookie value (at most 1000). The hub never decodes the cookie: it sends it as it came, with the browser's `User-Agent` and `X-Forwarded-For`.
 - The hub trusts no identity header, so the web app's SSR calls and open sockets cannot bypass it. It hands the cookie to the web app and strips it before a daemon.
 - `POST /hub/password` changes a person's own password (current and new, 12 to 200 characters) and ends their other logins. Rate limits count with the login's.
 - Disabling a person in the API (`users.disabled_at`) ends every token, and `/auth/login` refuses them like a wrong password. Enabling turns the login back on. An admin keeps their login while their daemon is disabled.

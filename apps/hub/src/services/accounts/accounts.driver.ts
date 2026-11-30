@@ -7,7 +7,7 @@ import type { z } from 'zod';
 
 export async function accountsDriverRequest<T extends z.ZodType>(
   config: AccountsTypes.AccountsConfig,
-  { method, path, body, cookie, schema }: AccountsTypes.AccountsRequest<T>,
+  { method, path, body, session, schema }: AccountsTypes.AccountsRequest<T>,
 ): Promise<z.output<T>> {
   const headers = new Headers({
     'authorization': `Bearer ${config.token}`,
@@ -15,8 +15,18 @@ export async function accountsDriverRequest<T extends z.ZodType>(
     'content-type': 'application/json',
   });
 
-  if (cookie !== undefined) {
-    headers.set('cookie', cookie);
+  if (session !== undefined) {
+    const { userAgent, forwardedFor } = session.client;
+
+    headers.set('cookie', `${ACCOUNTS.sessionCookie}=${session.cookie}`);
+
+    if (userAgent !== null) {
+      headers.set('user-agent', userAgent);
+    }
+
+    if (forwardedFor !== null) {
+      headers.set('x-forwarded-for', forwardedFor);
+    }
   }
 
   const response = await fetch(new URL(path, config.url), {

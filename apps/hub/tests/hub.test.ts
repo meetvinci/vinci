@@ -121,8 +121,8 @@ const it = test.extend<HubTestFixtures>({
 describe('login verification', () => {
   it.for([
     ['a missing cookie', async () => ({})],
-    ['a malformed token', async () => ({ 'cookie': hubFixtureCookie('not-a-token') })],
-    ['a token the API does not know', async () => ({ 'cookie': hubFixtureCookie('7|unknown0token') })],
+    ['a made-up value', async () => ({ 'cookie': hubFixtureCookie('not-a-login') })],
+    ['an oversized value', async () => ({ 'cookie': hubFixtureCookie('x'.repeat(5000)) })],
     ['an ended login', async (fixture: HubFixture) => ({ 'cookie': hubFixtureCookie(await fixture.mint({ email: emails.alice, exp: Date.now() / 1000 - 3600 })) })],
     ['an Access JWT, which is no login any more', async () => ({ 'cf-access-jwt-assertion': 'a.b.c', 'cookie': 'CF_Authorization=a.b.c' })],
   ] as const)('rejects %s with an empty 401', async ([, headers], { fixture }) => {
@@ -130,6 +130,22 @@ describe('login verification', () => {
 
     expect(response.status).toBe(401);
     expect(await response.text()).toBe('');
+  });
+
+  it('asks the API with the login cookie unchanged and the browser behind it', async ({ fixture }) => {
+    const login = await fixture.mint({ email: emails.bob });
+
+    await hubTestGet('/hub/whoami', {
+      'cookie': `a=1; ${hubFixtureCookie(login)}; b=2`,
+      'user-agent': 'Browser/1',
+      'x-forwarded-for': '203.0.113.7',
+    });
+
+    const check = fixture.api.calls.filter((call) => call.url === '/internal/session').at(-1);
+
+    expect(check?.headers.cookie).toBe(hubFixtureCookie(login));
+    expect(check?.headers['user-agent']).toBe('Browser/1');
+    expect(check?.headers['x-forwarded-for']).toBe('203.0.113.7');
   });
 
   it('trusts no identity header', async () => {

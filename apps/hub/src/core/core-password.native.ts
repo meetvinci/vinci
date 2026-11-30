@@ -26,7 +26,8 @@ export async function corePassword(services: CoreTypes.CoreServices, { request, 
   try {
     await services.accounts.actions.change({
       ...input.data,
-      token: identity.token,
+      cookie: identity.cookie,
+      client: identity.client,
       email: identity.email,
       by: identity.email,
     });

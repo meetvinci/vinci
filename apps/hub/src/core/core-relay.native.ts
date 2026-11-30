@@ -55,12 +55,12 @@ export function makeCoreRelay(services: CoreTypes.CoreServices): WebSocketHandle
 async function coreRelayRecheck(services: CoreTypes.CoreServices, socket: ServerWebSocket<CoreTypes.CoreSocket>): Promise<void> {
   const { identity } = socket.data;
 
-  const fresh = await services.accounts.queries.session({ token: identity.token })
+  const fresh = await services.accounts.queries.session({ cookie: identity.cookie, client: identity.client })
     .catch((error: unknown) => (isAppError(error) && error.code === 'UNAUTHORIZED' ? null : identity));
 
   const user = fresh && services.users.queries.session({ identity: fresh });
 
-  if (fresh?.email !== identity.email || Date.now() >= identity.expiresAt || user?.id !== socket.data.userId) {
+  if (fresh?.email !== identity.email || user?.id !== socket.data.userId) {
     socket.close(1008);
   }
 }

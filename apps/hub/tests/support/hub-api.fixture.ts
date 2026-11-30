@@ -149,7 +149,6 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
 
         reply(200, {
           email: session.email,
-          expires_at: session.exp,
           admin: admins.has(session.email.toLowerCase()),
           daemon: row ? { slug: row.slug, name: row.name, enabled: row.enabled, advanced: row.advanced } : null,
         });

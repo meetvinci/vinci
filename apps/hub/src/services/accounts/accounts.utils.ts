@@ -28,7 +28,7 @@ export async function accountsRecord(
 }
 
 export function accountsForget({ sessions }: AccountsTypes.AccountsServiceDeps, { email, keep }: AccountsTypes.AccountsForgetParams): void {
-  [...sessions].filter(([token, entry]) => entry.email === email && token !== keep).forEach(([token]) => sessions.delete(token));
+  [...sessions].filter(([cookie, entry]) => entry.email === email && cookie !== keep).forEach(([cookie]) => sessions.delete(cookie));
 }
 
 export async function accountsWrite<T>(deps: AccountsTypes.AccountsServiceDeps, email: string, call: Promise<T>): Promise<T> {
