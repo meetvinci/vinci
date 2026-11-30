@@ -7,6 +7,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        app(ClientRepository::class)->createPersonalAccessGrantClient('Vinci CLI tokens', 'oauth');
+        app(ClientRepository::class)->createPersonalAccessGrantClient('Vinci CLI tokens', 'users');
     }
 };
