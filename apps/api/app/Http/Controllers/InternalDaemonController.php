@@ -60,7 +60,8 @@ class InternalDaemonController
         return response()->json(['removed' => true]);
     }
 
-    // The provisioner could not apply a new person: their row goes, and their account when this create made it.
+    // The provisioner could not apply a new person: they are removed (the slug stays taken until purge), and their
+    // account goes when this create made it.
     public function undo(Request $request, string $slug): JsonResponse
     {
         $withAccount = $request->validate(['account' => ['required', 'boolean']])['account'];

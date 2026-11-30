@@ -73,9 +73,9 @@ export async function coreNativeRun(): Promise<void> {
 
   const server = coreServer(services, publicUrl);
 
-  const dataServer = env.HUB_DATA_MCP ? Bun.serve({
+  const daemonServer = Bun.serve({
     hostname: env.HUB_HOST,
-    port: 47191,
+    port: env.HUB_DAEMON_PORT,
     routes: {
       '/mcp/files': { PUT: (request) => fetch(new URL('/api/files/upload-content', accountsConfig.url), {
         method: 'PUT',
@@ -110,7 +110,7 @@ export async function coreNativeRun(): Promise<void> {
       } },
     },
     fetch: () => new Response(null, { status: 405 }),
-  }) : undefined;
+  });
 
   const adopting = setInterval(() => void coreNativeGlobalAdopt(services), ADOPT_CHECK_MS);
 
@@ -122,6 +122,7 @@ export async function coreNativeRun(): Promise<void> {
     message: 'Hub started',
     host: env.HUB_HOST,
     port: server.port,
+    daemonPort: daemonServer.port,
     web: env.HUB_WEB_URL,
     provisioner: env.PROVISIONER_URL ?? null,
     accounts: accountsConfig.url,
@@ -130,7 +131,7 @@ export async function coreNativeRun(): Promise<void> {
 
   await stopped;
   clearInterval(adopting);
-  await dataServer?.stop(true);
+  await daemonServer.stop(true);
   await server.stop(true);
   log.info({ tag: 'hub', message: 'Hub stopped' });
 }

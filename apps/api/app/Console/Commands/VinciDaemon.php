@@ -26,6 +26,13 @@ class VinciDaemon extends Command
             return self::FAILURE;
         }
 
+        $own = Daemon::query()->where('user_id', $user->getKey())->first();
+        if ($own !== null && $own->slug !== $slug) {
+            $this->error("{$user->email} already has the daemon {$own->slug}: a slug names its volumes and never moves.");
+
+            return self::FAILURE;
+        }
+
         $taken = Daemon::query()->where('slug', $slug)->first();
         if ($taken !== null && $taken->user_id !== $user->getKey()) {
             $this->error("The daemon {$slug} belongs to someone else, or to a removed person: purge it first.");

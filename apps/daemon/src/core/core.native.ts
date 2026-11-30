@@ -190,7 +190,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
       root: paths.root,
       isSandboxed,
       internalAllow: env.VINCI_INTERNAL_ALLOW,
-      dataServer: store.daemon.hasUser ? { url: `${api.url.replace(/\/+$/u, '')}/internal/mcp`, token: api.token } : undefined,
+      dataServer: store.daemon.mcpToken === null ? undefined : { url: `${api.url.replace(/\/+$/u, '')}/internal/mcp`, token: store.daemon.mcpToken },
       settings,
       clients: mcpClients,
       credentials,

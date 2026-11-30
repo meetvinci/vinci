@@ -34,6 +34,8 @@ class Telemetry extends DaemonStore
             'spans.*.events' => self::JSON,
             'spans.*.links' => self::JSON,
             'spans.*.status' => self::JSON,
+            // The recorder that aggregated these intervals: it sends each interval once, so a resend is a duplicate.
+            'scope' => ['required', 'uuid'],
             'metrics' => ['present', 'array', 'max:2000'],
             'metrics.*.interval_ms' => ['required', 'integer'],
             'metrics.*.series_key' => ['required', 'string', 'max:4096'],
@@ -55,16 +57,12 @@ class Telemetry extends DaemonStore
             ...collect($span)->except('id')->all(),
         ]), $input['spans']));
 
-        foreach ($input['metrics'] as $metric) {
-            DB::statement(
-                'INSERT INTO daemon_telemetry_metrics (id, daemon_id, bot_id, interval_ms, series_key, name, kind, unit, attributes, count, sum, min, max)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
-                ON CONFLICT (daemon_id, bot_id, interval_ms, series_key) DO UPDATE SET count = daemon_telemetry_metrics.count + excluded.count,
-                sum = daemon_telemetry_metrics.sum + excluded.sum, min = least(daemon_telemetry_metrics.min, excluded.min), max = greatest(daemon_telemetry_metrics.max, excluded.max)',
-                [(string) Str::uuid7(), $this->daemon()->id, $bot, $metric['interval_ms'], $metric['series_key'], $metric['name'], $metric['kind'], $metric['unit'], $metric['attributes'],
-                    $metric['count'], $metric['sum'], $metric['min'], $metric['max']],
-            );
-        }
+        DB::table(self::METRICS)->insertOrIgnore(array_map(fn (array $metric) => $this->owned([
+            'id' => (string) Str::uuid7(),
+            'bot_id' => $bot,
+            'scope' => $input['scope'],
+            ...$metric,
+        ]), $input['metrics']));
 
         return response()->noContent();
     }
@@ -141,12 +139,15 @@ class Telemetry extends DaemonStore
             'start_max' => ['sometimes', 'numeric'],
         ]);
 
+        // Each recorder's intervals added up, as one recorder's store would hold them.
         return $this->rows(self::METRICS)->where('bot_id', $bot)->where('name', $query['name'])
             ->when(isset($query['start_min']), fn ($rows) => $rows->where('interval_ms', '>=', $query['start_min']))
             ->when(isset($query['start_max']), fn ($rows) => $rows->where('interval_ms', '<=', $query['start_max']))
             ->when(isset($query['attributes']), fn ($rows) => $rows->whereRaw('attributes @> ?::jsonb', [$query['attributes']]))
+            ->groupBy('interval_ms', 'series_key', 'name', 'kind', 'unit', DB::raw('attributes::text'))
             ->orderBy('interval_ms')->orderByRaw('series_key COLLATE "C"')
-            ->get(['interval_ms', 'name', 'kind', 'unit', DB::raw('attributes::text AS attributes'), 'count', 'sum', 'min', 'max']);
+            ->get(['interval_ms', 'name', 'kind', 'unit', DB::raw('attributes::text AS attributes'), DB::raw('sum(count)::bigint AS count'),
+                DB::raw('sum(sum) AS sum'), DB::raw('min(min) AS min'), DB::raw('max(max) AS max')]);
     }
 
     // What clearing a bot's history removes.

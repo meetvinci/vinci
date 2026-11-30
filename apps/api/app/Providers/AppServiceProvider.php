@@ -34,9 +34,9 @@ class AppServiceProvider extends ServiceProvider
         Passport::loadKeysFrom(storage_path('oauth'));
         Passport::authorizationView(fn ($parameters) => response()->view('authorize', $parameters)
             ->withHeaders(['Cache-Control' => 'no-store', 'Content-Security-Policy' => "frame-ancestors 'none'"]));
-        // The daemon store: a daemon's token names its person for the data server. The template daemon has none,
-        // and a disabled daemon, or a disabled person's, is refused.
-        Auth::viaRequest('vinci-daemon', fn (Request $request) => Daemon::fromDaemonToken($request->bearerToken())
+        // The daemon store: a daemon's data-server token (never its store token) names its person. The template
+        // daemon has none, and a disabled daemon, or a disabled person's, is refused.
+        Auth::viaRequest('vinci-daemon', fn (Request $request) => Daemon::fromMcpToken($request->bearerToken())
             ?->user()->whereNull('disabled_at')->first());
         // The login token comes in its cookie, never in Authorization: that header carries the hub's internal token.
         Sanctum::getAccessTokenFromRequestUsing(fn (Request $request) => $request->cookie(Sessions::COOKIE));
