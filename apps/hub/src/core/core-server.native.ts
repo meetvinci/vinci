@@ -353,7 +353,7 @@ async function coreServerForward({ request, publicUrl }: CoreTypes.CoreIncoming,
   });
 }
 
-function coreServerTarget(base: string, url: URL): URL {
+export function coreServerTarget(base: string, url: URL): URL {
   const target = new URL(base);
   target.pathname = url.pathname;
   target.search = url.search;

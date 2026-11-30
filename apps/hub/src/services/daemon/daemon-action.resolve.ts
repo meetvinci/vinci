@@ -46,7 +46,7 @@ export async function daemonActionResolve(deps: DaemonTypes.DaemonServiceDeps, {
         state.pins = null;
         throw new Errors.SERVER_MISMATCH({ internal: `The API refused to pin ${serverId} to ${user.id}`, cause: error });
       });
-      state.pins = { ...pins, [user.id]: serverId };
+      state.pins = { ...state.pins, [user.id]: serverId };
       log.info({
         tag: 'hub',
         message: 'Daemon server ID pinned',

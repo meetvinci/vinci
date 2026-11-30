@@ -12,6 +12,7 @@ import { makePairingService } from '../services/pairing/pairing.service';
 import { makeProvisionerService } from '../services/provisioner/provisioner.service';
 import { makeUserService } from '../services/user/user.service';
 import { coreAuditRecord, coreAuditStatus } from './core-audit.native';
+import { coreDaemonServer } from './core-daemon.native';
 import { coreServer } from './core-server.native';
 import type * as CoreTypes from '../types/core.types';
 
@@ -76,44 +77,7 @@ export async function coreNativeRun(): Promise<void> {
 
   const server = coreServer(services, publicUrl);
 
-  const daemonServer = Bun.serve({
-    hostname: env.HUB_HOST,
-    port: env.HUB_DAEMON_PORT,
-    routes: {
-      '/mcp/files': { PUT: (request) => fetch(new URL('/api/files/upload-content', accountsConfig.url), {
-        method: 'PUT',
-        headers: {
-          authorization: request.headers.get('authorization') ?? '',
-          'content-type': 'application/octet-stream',
-          'content-length': request.headers.get('content-length') ?? '0',
-        },
-        body: request.body,
-        redirect: 'error',
-      }) },
-      // SAFETY: a daemon's own rows, forwarded as they come (method, body, Authorization); the API answers each only for the daemon its token names. No other /internal path is forwarded.
-      '/internal/daemon': (request) => coreNativeDaemonStore(request, accountsConfig.url),
-      '/internal/daemon/*': (request) => coreNativeDaemonStore(request, accountsConfig.url),
-      '/internal/mcp': { POST: (request) => {
-        const headers = new Headers();
-
-        for (const name of ['authorization', 'accept', 'content-type', 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'origin']) {
-          const value = request.headers.get(name);
-
-          if (value !== null) {
-            headers.set(name, value);
-          }
-        }
-
-        return fetch(new URL('/internal/mcp', accountsConfig.url), {
-          method: 'POST',
-          headers,
-          body: request.body,
-          redirect: 'error',
-        });
-      } },
-    },
-    fetch: () => new Response(null, { status: 405 }),
-  });
+  const daemonServer = coreDaemonServer(accountsConfig.url);
 
   const adopting = setInterval(() => void coreNativeGlobalAdopt(services), ADOPT_CHECK_MS);
 
@@ -209,29 +173,4 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
       error,
     })))
     .otherwise(() => undefined);
-}
-
-async function coreNativeDaemonStore(request: Request, api: string): Promise<Response> {
-  const url = new URL(request.url);
-  const target = new URL(`${url.pathname}${url.search}`, api);
-  const headers = new Headers();
-
-  if (target.pathname !== '/internal/daemon' && !target.pathname.startsWith('/internal/daemon/')) {
-    return new Response(null, { status: 404 });
-  }
-
-  for (const name of ['authorization', 'accept', 'content-type']) {
-    const value = request.headers.get(name);
-
-    if (value !== null) {
-      headers.set(name, value);
-    }
-  }
-
-  return fetch(target, {
-    method: request.method,
-    headers,
-    body: request.body,
-    redirect: 'error',
-  });
 }

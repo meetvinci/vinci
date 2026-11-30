@@ -30,11 +30,8 @@ export interface AdminServiceParams {
 
 export type AdminServiceDeps = AdminServiceParams;
 
-export interface AdminEmailParams {
+export interface AdminChangeParams {
   email: string;
-}
-
-export interface AdminChangeParams extends AdminEmailParams {
   by: string;
 }
 

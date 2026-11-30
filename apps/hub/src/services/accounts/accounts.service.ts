@@ -120,14 +120,14 @@ export function makeAccountsService({ url, token, audit }: AccountsTypes.Account
         body: { account },
         schema: accountsUndoneReply,
       })),
-      addAdmin: (target: AccountsTypes.AccountsAdminParams) => accountsWrite(deps, target.email, accountsActionCall(deps, {
+      addAdmin: (target: AccountsTypes.AccountsTarget) => accountsWrite(deps, target.email, accountsActionCall(deps, {
         ...target,
         action: 'accounts/admin',
         method: 'PUT',
         path: `${ACCOUNTS.adminsPath}/${encodeURIComponent(target.email)}`,
         schema: accountsPutReply,
       })),
-      removeAdmin: (target: AccountsTypes.AccountsAdminParams) => accountsWrite(deps, target.email, accountsActionCall(deps, {
+      removeAdmin: (target: AccountsTypes.AccountsTarget) => accountsWrite(deps, target.email, accountsActionCall(deps, {
         ...target,
         action: 'accounts/unadmin',
         method: 'DELETE',

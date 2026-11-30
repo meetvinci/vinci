@@ -104,10 +104,6 @@ export interface AccountsTarget {
   by: string;
 }
 
-export interface AccountsAdminParams extends AccountsTarget {
-  email: string;
-}
-
 export interface AccountsCreateParams extends AccountsTarget {
   userId: string;
   name: string;
