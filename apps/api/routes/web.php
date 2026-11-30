@@ -8,6 +8,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\InternalSessionController;
 use App\Http\Controllers\InternalUserController;
 use App\Http\Middleware\InternalToken;
+use App\Http\Middleware\ReadSession;
 // The daemon store.
 use App\DaemonStore\BotPreferences;
 use App\DaemonStore\Bots;
@@ -19,6 +20,7 @@ use App\DaemonStore\Settings;
 use App\DaemonStore\SidebarSections;
 use App\DaemonStore\Telemetry;
 use App\Http\Middleware\DaemonToken;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => 'ok');
@@ -34,9 +36,10 @@ Route::prefix('auth')->group(function () {
 });
 
 // The hub only: the edge never routes /internal, and only the hub shares a network with this app besides Caddy.
-// A browser's login, from the vinci_session cookie the hub passes on. The hub's token is checked before the session
-// starts, so a call without it writes no session.
-Route::prefix('internal/session')->middleware([InternalToken::class, 'web', 'auth'])->group(function () {
+// A browser's login, from the vinci_session cookie the hub passes on. The hub's token is checked before the session is
+// read. Not the web group: ReadSession reads the session and never saves it (see there). Neither route writes the
+// session: the password change deletes the other logins' rows itself and leaves the current one as it is.
+Route::prefix('internal/session')->middleware([InternalToken::class, EncryptCookies::class, ReadSession::class, 'auth'])->group(function () {
     Route::get('/', [InternalSessionController::class, 'show']);
     Route::post('password', [InternalSessionController::class, 'password'])->middleware('throttle:30,1');
 });
