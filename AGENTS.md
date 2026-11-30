@@ -26,6 +26,7 @@ A bot backend. Vinci installs one way: Docker, with a hub (`apps/hub`) that take
 - `bun run dev:web` needs Docker: it starts PostgreSQL and the Laravel API (`scripts/api.ts`), the daemon, the hub and the web app and prints a login link; open it once and you are signed in as the dev user. Pass `--url <origin>` for another origin, and `--sandbox` to run bot tools in the Linux sandbox.
   `--built` serves the built web app as an install does, with no hot reload: use it to check, not to code. It shows what only the build has (service worker and push, caching, bundling) and is the only way to see an admin without a workspace, through the second login link it prints.
 - A new native dependency on mobile needs a rebuild of the iOS dev app before its JavaScript can load; say so when you add one.
+- Pending work goes in `.agents/docs/todos.md`, which git ignores. In a worktree that file is temporary: it goes when the worktree is removed. Write what must last in the main checkout's copy (the first path `git worktree list` prints).
 - Add tests only when the user asks.
 - After a substantial set of code changes, run the `vinci-review` skill in full (simplify, code, blast), fix its findings within the task, and rerun the affected checks before reporting completion.
 
