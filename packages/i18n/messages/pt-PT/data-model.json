@@ -97,7 +97,7 @@
   "data_model_field_save_failed": "Não foi possível guardar o campo.",
   "data_model_field_unique": "Sem duplicados",
   "data_model_field_unique_hint": "Duas entradas não podem ter o mesmo valor.",
-  "data_model_keys_hint": "As setas movem. Enter edita. Retrocesso limpa.",
+  "data_model_keys_hint": "As setas movem. Enter edita. Retrocesso limpa. Espaço abre.",
   "data_model_kind_text": "Texto",
   "data_model_kind_text_hint": "Palavras, notas, qualquer texto",
   "data_model_kind_number": "Número",
@@ -133,7 +133,57 @@
   "data_model_problem_reason": "{failed} O servidor respondeu: {reason}",
   "data_model_problem_signed_out": "{failed} A sua sessão terminou. Inicie sessão novamente.",
   "data_model_problem_unreachable": "{failed} O servidor não respondeu.",
+  "data_model_record_open": "Abrir {name}",
+  "data_model_record_expand": "Abrir em página inteira",
+  "data_model_record_collapse": "Mostrar ao lado da tabela",
+  "data_model_record_back": "Voltar a {table}",
+  "data_model_record_previous": "Entrada anterior",
+  "data_model_record_next": "Entrada seguinte",
+  "data_model_record_position": "{position} de {count}",
+  "data_model_record_position_more": "{position} das primeiras {count}",
+  "data_model_record_saved": "Guardado",
+  "data_model_record_unsaved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} alteração por guardar",
+        "countPlural=other": "{count} alterações por guardar"
+      }
+    }
+  ],
   "data_model_record_field_failed": "Não foi possível guardar «{field}».",
+  "data_model_record_dismiss": "Ignorar",
+  "data_model_record_empty_show": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Mostrar {count} campo vazio",
+        "countPlural=other": "Mostrar {count} campos vazios"
+      }
+    }
+  ],
+  "data_model_record_empty_hide": "Ocultar os campos vazios",
+  "data_model_record_archived": "Esta entrada está arquivada. Restaure-a para a alterar.",
+  "data_model_record_missing": "Esta entrada não existe.",
+  "data_model_record_load_failed": "Não foi possível carregar a entrada.",
+  "data_model_record_link_existing": "Ligar existente",
+  "data_model_record_link_new": "Criar nova",
+  "data_model_record_create_submit": "Criar e ligar",
+  "data_model_record_links_empty": "Ainda não há nada ligado.",
+  "data_model_record_links_all": "Mostrar as {count}",
+  "data_model_record_unlink": "Desligar {name}",
   "data_model_relation_target": "A que tabela quer ligar?",
   "data_model_relation_amount": "Quantos registos de {to} pode ter cada {from}?",
   "data_model_relation_one": "Apenas um",
