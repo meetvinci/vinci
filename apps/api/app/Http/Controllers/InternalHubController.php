@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\DaemonStore\GlobalSettings;
 use App\Models\Daemon;
 use App\Models\DaemonSection;
 use App\Models\StartSync;
@@ -56,7 +57,8 @@ class InternalHubController
     }
 
     // The whole state at once, as the hub keeps it: rows of daemons it does not name go, slugs without a daemon are
-    // skipped.
+    // skipped. A section that read the template's rows and is now overridden gets those values as its own, in the same
+    // transaction, so the person starts from what they saw.
     public function saveSections(Request $request): JsonResponse
     {
         $input = $request->validate([
@@ -69,14 +71,25 @@ class InternalHubController
 
         DB::transaction(function () use ($input) {
             $daemons = Daemon::query()->whereIn('slug', array_keys($input['users']))->pluck('id', 'slug');
+            $followed = DaemonSection::query()->where('mode', 'global')->get(['daemon_id', 'section'])->map(fn (DaemonSection $row) => "{$row->daemon_id}/{$row->section}")->flip();
+            $overridden = [];
             DaemonSection::query()->delete();
 
             foreach ($input['users'] as $slug => $sections) {
                 foreach (array_intersect_key($sections, array_flip(self::SECTIONS)) as $section => $state) {
                     if (isset($daemons[$slug])) {
                         DaemonSection::query()->create(['daemon_id' => $daemons[$slug], 'section' => $section, 'mode' => $state['mode'], 'sync' => $state['sync'], 'error' => $state['error'] ?? null]);
+
+                        if ($state['mode'] === 'overridden' && isset($followed["{$daemons[$slug]}/{$section}"])) {
+                            $overridden[] = [$daemons[$slug], $section];
+                        }
                     }
                 }
+            }
+
+            // In one order, so two saves never wait on each other's daemon locks.
+            foreach (collect($overridden)->sortBy(fn (array $pair) => implode('/', $pair))->values() as [$daemon, $section]) {
+                GlobalSettings::override($daemon, $section);
             }
         });
 

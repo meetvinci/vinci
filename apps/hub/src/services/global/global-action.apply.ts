@@ -1,7 +1,9 @@
+import { adminCopiedSection } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
 import { globalActionCopy } from './global-action.copy';
+import { globalActionRefresh } from './global-action.refresh';
 import { globalActionSave } from './global-action.save';
 import { globalQueryPreview } from './global-query.preview';
 import { GLOBAL } from './global.constants';
@@ -14,7 +16,15 @@ export async function globalActionApply(deps: GlobalTypes.GlobalServiceDeps, { i
 
     const user = await deps.users.queries.get({ id });
 
-    await globalSerial(sections, async (section) => {
+    await globalSerial(sections, async (anySection) => {
+      const section = adminCopiedSection.safeParse(anySection).data;
+
+      if (!section) {
+        await globalActionSave(deps, { change: (file) => (globalSectionState(file, id, anySection).mode === 'global' ? globalWithSection(file, id, anySection, { mode: 'global', sync: 'in-sync' }) : file) });
+
+        return;
+      }
+
       if (marker !== undefined) {
         if ((await globalQueryPreview(deps, { id, section })).marker !== marker) {
           throw new Errors.CONFLICT({ internal: `The ${section} preview of ${id} is stale` });
@@ -54,5 +64,9 @@ export async function globalActionApply(deps: GlobalTypes.GlobalServiceDeps, { i
         error: failure,
       });
     });
+
+    if (user) {
+      await globalActionRefresh(deps, { ids: [id] });
+    }
   });
 }

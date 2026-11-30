@@ -7,7 +7,7 @@ import { globalActionSave } from './global-action.save';
 import { GLOBAL } from './global.constants';
 import { globalSections, globalSectionState, globalWithSection } from './global.utils';
 import type * as GlobalTypes from '../../types/global.types';
-import type { UserListed } from '../../types/user.types';
+import type { UserDaemon, UserListed } from '../../types/user.types';
 
 export async function globalActionStart(deps: GlobalTypes.GlobalServiceDeps, { by, attempts }: GlobalTypes.GlobalStartParams): Promise<void> {
   const deadline = Date.now() + GLOBAL.startWaitMs;
@@ -79,13 +79,20 @@ export async function globalActionStart(deps: GlobalTypes.GlobalServiceDeps, { b
     templateAnswers ??= deps.users.queries.template().then((template) => template !== null && globalAnswers({ user: template }));
     await templateAnswers;
 
-    const isStopped = user !== null && !(await globalAnswers({ user }))
-      && await deps.users.queries.list().then((listed) => listed.find((entry) => entry.id === id)?.state, () => state) === 'stopped';
+    const listedState = await deps.users.queries.list().then((listed) => listed.find((entry) => entry.id === id)?.state, () => state);
+    const isListedStopped = listedState === 'stopped';
+
+    const globalStartAnswers = async (daemon: UserDaemon) => (isListedStopped
+      ? deps.daemons.actions.resolve({ user: daemon }).then(() => true, () => false)
+      : globalAnswers({ user: daemon }));
+
+    const isAnswering = user !== null && await globalStartAnswers(user);
+    const isStopped = user !== null && !isAnswering && isListedStopped;
 
     if (isStopped) {
       await globalActionSave(deps, {
         change: (file) => sections.reduce((next, section) => (globalSectionState(next, id, section).mode === 'global'
-          ? globalWithSection(next, id, section, { mode: 'global', sync: 'pending' })
+          ? globalWithSection(next, id, section, { mode: 'global', sync: GLOBAL.readSections.has(section) ? 'in-sync' : 'pending' })
           : next), file),
       });
       log.warn({

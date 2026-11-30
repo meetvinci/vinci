@@ -37,6 +37,9 @@ function hubFixtureConfig(base: number) {
     web: `http://127.0.0.1:${ports.web}`,
     daemons: { alice: `http://127.0.0.1:${ports.alice}`, bob: `http://127.0.0.1:${ports.bob}` },
     template: `http://127.0.0.1:${ports.template}`,
+    // The real API that also gets the global settings modes this suite's hub saves, so its daemons read the template's rows by them.
+    // SAFETY: null widened to the one object HUB_GLOBAL_FIXTURE sets.
+    sectionsApi: null as { url: string; internalToken: string } | null,
     emails: { alice: 'alice@team.example', bob: 'bob@team.example' },
     admin: 'root@team.example',
     byHand: `http://127.0.0.1:${ports.byHand}`,
@@ -52,11 +55,13 @@ export const HUB_FIXTURE = hubFixtureConfig(HUB_PORT_BASE);
 
 export const HUB_ADMIN_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 10);
 
-export const HUB_GLOBAL_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 20);
+export const HUB_GLOBAL_FIXTURE = { ...hubFixtureConfig(HUB_PORT_BASE + 20), sectionsApi: { url: HUB_API.url, internalToken: HUB_API.internalToken } };
 
 export const HUB_RELAY_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 30);
 
 export const HUB_AUDIT_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 40);
+
+export const HUB_TEMPLATE_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 50);
 
 export type HubFixtureConfig = ReturnType<typeof hubFixtureConfig>;
 
@@ -92,6 +97,8 @@ export interface HubFixtureMintClaims {
 export function hubFixtureCookie(token: string): string {
   return `vinci_session=${token}`;
 }
+
+type HubFixtureDaemonName = 'alice' | 'bob' | 'template';
 
 type HubFixtureHandler = (request: IncomingMessage, response: ServerResponse, body: string) => void;
 
@@ -156,7 +163,7 @@ function hubFixtureModelReply(body: string): string {
   return events.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join('');
 }
 
-async function hubFixtureDaemon(config: HubFixtureConfig, root: string, name: 'alice' | 'bob' | 'template'): Promise<HubFixtureChild> {
+async function hubFixtureDaemon(config: HubFixtureConfig, root: string, name: HubFixtureDaemonName, isRestart = false): Promise<HubFixtureChild> {
   const data = join(root, name);
   const pi = join(data, 'pi');
 
@@ -166,8 +173,12 @@ async function hubFixtureDaemon(config: HubFixtureConfig, root: string, name: 'a
     .otherwise(() => ({ providers: {}, auth: {} }));
 
   await mkdir(pi, { recursive: true });
-  await writeFile(join(pi, 'models.json'), JSON.stringify({ providers: { anthropic: { baseUrl: `http://127.0.0.1:${config.ports.model}` }, ...extra.providers } }));
-  await writeFile(join(pi, 'auth.json'), JSON.stringify({ anthropic: { type: 'api_key', key: `hub-test-${name}` }, ...extra.auth }), { mode: 0o600 });
+
+  // A restart keeps the daemon's files, as a container restart keeps its volume.
+  if (!isRestart) {
+    await writeFile(join(pi, 'models.json'), JSON.stringify({ providers: { anthropic: { baseUrl: `http://127.0.0.1:${config.ports.model}` }, ...extra.providers } }));
+    await writeFile(join(pi, 'auth.json'), JSON.stringify({ anthropic: { type: 'api_key', key: `hub-test-${name}` }, ...extra.auth }), { mode: 0o600 });
+  }
 
   // A team daemon prints no pairing PIN, and its keys are dummies; hubFixtureReport still redacts both.
   return hubFixtureSpawn({
@@ -368,6 +379,28 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     api.sessions.delete(token);
   }
 
+  // Stops one daemon, as `docker stop` does; the provisioner then lists it as stopped.
+  async function stopDaemon(name: HubFixtureDaemonName): Promise<void> {
+    const running = children.find((child) => child.label === `daemon ${name}` && !child.isStopping);
+
+    provisioner.stopped.add(name);
+
+    if (running) {
+      await hubFixtureExit(running);
+    }
+  }
+
+  // Stops one daemon and starts it again on the same data, as `docker restart` does.
+  async function restartDaemon(name: HubFixtureDaemonName): Promise<void> {
+    await stopDaemon(name);
+    provisioner.stopped.delete(name);
+
+    const daemon = await hubFixtureDaemon(config, root, name, true);
+
+    children.push(daemon);
+    await hubFixtureReady(daemon);
+  }
+
   async function restartHub(extra: Record<string, string>): Promise<void> {
     restarted = extra;
     await hubFixtureExit(booted.hub);
@@ -402,6 +435,8 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     revoke,
     writeUsers,
     restartHub,
+    restartDaemon,
+    stopDaemon,
     stop,
   };
 }

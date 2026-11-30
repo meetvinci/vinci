@@ -1,7 +1,7 @@
+import { adminReadSection } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert';
 import { Badge } from '@repo/ui/badge';
-import { Button } from '@repo/ui/button';
 import { ButtonLoading } from '@repo/ui/button-loading';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -22,6 +22,7 @@ interface AdminSectionActionsProps {
 export function AdminSectionActions({ userId, section }: AdminSectionActionsProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const change = useAdminSectionMode({ userId, section });
+  const isRead = adminReadSection.safeParse(section.id).success;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -38,16 +39,19 @@ export function AdminSectionActions({ userId, section }: AdminSectionActionsProp
           {m.admin_section_override()}
         </ButtonLoading>
       ) : (
-        <Button
+        <ButtonLoading
+          loading={change.isPending}
           size="sm"
           variant="outline"
-          onClick={() => setIsConfirming(true)}
+          onClick={() => (isRead ? change.mutate({ mode: 'global' }) : setIsConfirming(true))}
         >
           {m.admin_section_back()}
-        </Button>
+        </ButtonLoading>
       )}
-      {section.mode === 'global' && change.isError ? (
-        <span className="text-xs text-destructive" role="alert">{adminProblem({ error: change.error, failed: m.admin_section_override_failed() })}</span>
+      {change.isError ? (
+        <span className="text-xs text-destructive" role="alert">
+          {adminProblem({ error: change.error, failed: section.mode === 'global' ? m.admin_section_override_failed() : m.admin_section_back_failed() })}
+        </span>
       ) : null}
       {isConfirming ? (
         <AdminSectionBack

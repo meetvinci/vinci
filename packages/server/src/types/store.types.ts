@@ -20,6 +20,16 @@ const storeCredential = z.object({
 
 export const storeCredentialValue = z.object({ value: z.string() });
 
+export const storeGlobal = z.object({
+  sections: z.array(z.object({ section: z.string(), mode: z.string() })),
+  settings: z.array(z.object({ key: z.string(), value: z.string().nullable() })),
+  credentials: z.array(z.object({
+    key: z.string(),
+    createdAt: storeMs.nullable(),
+    updatedAt: storeMs.nullable(),
+  })),
+});
+
 export const storeDevice = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -82,6 +92,7 @@ export const storeWebPushSubscription = z.object({ subscription: z.object({ endp
 export type StoreDaemon = z.infer<typeof storeDaemon>;
 export type StoreSetting = z.infer<typeof storeSetting>;
 export type StoreCredential = z.infer<typeof storeCredential>;
+export type StoreGlobal = z.infer<typeof storeGlobal>;
 export type StoreDevice = z.infer<typeof storeDevice>;
 export type StoreBot = z.infer<typeof storeBot>;
 export type StoreBotPreference = z.infer<typeof storeBotPreference>;
@@ -102,10 +113,18 @@ export interface StoreDriverParams extends StoreServiceParams {
   body?: object;
 }
 
+export interface StoreGlobalRows {
+  modes: string;
+  settings: Map<string, string | null>;
+  credentials: Map<string, StoreCredential | null>;
+  values: Map<string, string>;
+}
+
 export interface StoreRows {
   settings: Map<string, string>;
   credentials: Map<string, StoreCredential>;
   values: Map<string, string>;
+  global: StoreGlobalRows;
   devices: Map<string, StoreDevice>;
   bots: Map<string, StoreBot>;
   starts: Set<string>;
@@ -117,7 +136,10 @@ export interface StoreServiceDeps extends StoreServiceParams {
   rows: StoreRows;
   queue: { current: Promise<void> };
   stale: { isStale: boolean };
+  reloaded: Set<StoreReloadListener>;
 }
+
+export type StoreReloadListener = () => void;
 
 export type StoreQueueRun<T> = () => Promise<T>;
 
@@ -140,6 +162,10 @@ export type StoreSidebarSectionCreateParams = Omit<StoreSidebarSection, 'isColla
 
 export interface StoreTarget {
   id: string;
+}
+
+export interface StoreSettingsGetParams {
+  keys: string[];
 }
 
 export interface StoreCredentialTarget {
@@ -199,8 +225,11 @@ export interface StoreBotArrangement {
 export interface StoreService {
   daemon: StoreDaemon;
   isStale: () => boolean;
+  reload: () => Promise<void>;
+  onReload: (listener: StoreReloadListener) => () => void;
   settings: {
     get: (keys: string[]) => StoreSetting[];
+    own: (keys: string[]) => StoreSetting[];
     set: (records: StoreSetting[]) => Promise<void>;
     ensure: (record: StoreSetting) => Promise<StoreSetting>;
   };

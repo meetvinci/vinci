@@ -1,3 +1,4 @@
+import { adminReadSection } from '@repo/contracts/universal';
 import type { AdminSectionId } from '@repo/contracts/universal';
 
 export const GLOBAL = {
@@ -21,6 +22,7 @@ export const GLOBAL = {
       ],
     },
   ] satisfies { id: AdminSectionId; procedures: string[] }[],
+  readSections: new Set<AdminSectionId>(adminReadSection.options),
   reads: ['list', 'settings', 'session'],
   ownWrites: ['secrets/remove'],
   errorMaxLength: 300,

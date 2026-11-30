@@ -16,3 +16,5 @@ export interface SettingsGetParams {
 export interface SettingsSetParams {
   records: SettingsRecord[];
 }
+
+export type SettingsReloadListener = () => void;

@@ -1,5 +1,5 @@
 import { rpcTeamRefuse } from './rpc-team.utils';
-import { localRouter, ownerRouter } from './rpc.procedures';
+import { ownerRouter } from './rpc.procedures';
 
 export const secrets = {
   list: ownerRouter.secrets.list.handler(async ({ context }) => context.secrets.queries.rules()),
@@ -28,6 +28,4 @@ export const secrets = {
     });
     return context.secrets.actions.configure(input);
   }),
-  export: localRouter.secrets.export.handler(async ({ context }) => context.secrets.queries.export()),
-  import: localRouter.secrets.import.handler(async ({ context, input }) => context.secrets.actions.import(input)),
 };

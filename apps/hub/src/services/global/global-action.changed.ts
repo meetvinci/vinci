@@ -1,5 +1,7 @@
 import { log } from '@repo/logger/server';
+import { globalActionRefresh } from './global-action.refresh';
 import { globalActionSync } from './global-action.sync';
+import { GLOBAL } from './global.constants';
 import { globalWrittenSection } from './global.utils';
 import type * as GlobalTypes from '../../types/global.types';
 
@@ -7,6 +9,17 @@ export function globalActionChanged(deps: GlobalTypes.GlobalServiceDeps, { proce
   const section = globalWrittenSection(procedure);
 
   if (!section) {
+    return;
+  }
+
+  if (GLOBAL.readSections.has(section)) {
+    void globalActionRefresh(deps, {}).catch((error: unknown) => log.warn({
+      tag: 'hub',
+      message: 'People\'s daemons did not read the global settings again; they do on their own within a minute',
+      section,
+      error,
+    }));
+
     return;
   }
 

@@ -1,7 +1,9 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { globalActionApply } from './global-action.apply';
+import { globalActionRefresh } from './global-action.refresh';
 import { globalActionSave } from './global-action.save';
+import { GLOBAL } from './global.constants';
 import { globalQueue, globalSectionState, globalWithSection } from './global.utils';
 import type * as GlobalTypes from '../../types/global.types';
 import type { AdminSection } from '@repo/contracts/universal';
@@ -18,8 +20,9 @@ export async function globalActionMode(
     });
   }
 
-  if (mode === 'overridden') {
+  if (mode === 'overridden' || GLOBAL.readSections.has(section)) {
     await globalQueue(deps, id, async () => globalActionSave(deps, { change: (file) => globalWithSection(file, id, section, { mode, sync: 'in-sync' }) }));
+    await globalActionRefresh(deps, { ids: [id] });
   } else if (marker === undefined && globalSectionState(deps.state.file, id, section).mode === 'overridden') {
     throw new Errors.VALIDATION_ERROR({ fields: { marker: { message: 'validation_invalid' } }, internal: `Switching ${section} of ${id} back to global needs the marker of its preview` });
   } else {

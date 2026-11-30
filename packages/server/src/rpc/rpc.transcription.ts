@@ -1,5 +1,5 @@
 import { rpcTeamRefuse } from './rpc-team.utils';
-import { authedRouter, localRouter, ownerRouter } from './rpc.procedures';
+import { authedRouter, ownerRouter } from './rpc.procedures';
 
 export const transcription = {
   settings: ownerRouter.transcription.settings.handler(async ({ context }) => context.transcription.queries.settings()),
@@ -11,6 +11,5 @@ export const transcription = {
     });
     return context.transcription.actions.configure(input);
   }),
-  export: localRouter.transcription.export.handler(async ({ context }) => context.transcription.queries.export()),
   transcribe: authedRouter.transcription.transcribe.handler(async ({ context, input }) => context.transcription.actions.transcribe(input)),
 };

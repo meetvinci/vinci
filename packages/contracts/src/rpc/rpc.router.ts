@@ -109,8 +109,9 @@ import {
   providerSessionId,
 } from '../types/provider.types';
 import { routine, routineCreate, routineList, routineRemoveResult, routineTarget, routineUpdate } from '../types/routine.types';
-import { secretConfigure, secretExport, secretRemove, secretRules, secretSave, secretSettings, secretVoid } from '../types/secret.types';
+import { secretConfigure, secretRemove, secretRules, secretSave, secretSettings, secretVoid } from '../types/secret.types';
 import { serverConfigure, serverInfo } from '../types/server.types';
+import { settingsReloaded } from '../types/settings.types';
 import {
   sidebarSection,
   sidebarSectionArrange,
@@ -130,13 +131,12 @@ import {
   toolApprovalList,
   toolConfigure,
   toolControlChange,
-  toolExport,
   toolPending,
   toolServers,
   toolSettings,
   toolTrust,
 } from '../types/tool.types';
-import { transcriptionConfigure, transcriptionExport, transcriptionResult, transcriptionSettings, transcriptionTranscribe } from '../types/transcription.types';
+import { transcriptionConfigure, transcriptionResult, transcriptionSettings, transcriptionTranscribe } from '../types/transcription.types';
 import { workspaceExport, workspaceFiles, workspaceImportResult } from '../types/workspace.types';
 
 const oc = baseContract.errors({
@@ -187,6 +187,9 @@ export const contract = {
     logout: ocFind.input(mcpAuthTarget).output(mcpAuthLogoutResult),
     status: ocFind.input(mcpAuthTarget).output(mcpAuthStatusResult),
   },
+  settings: {
+    reload: ocAdmin.output(settingsReloaded),
+  },
   credentials: {
     list: ocAuth.output(credentialsList),
     set: ocAuth.errors(ocTeam).input(credentialsSet).output(credentialsSetResult),
@@ -197,9 +200,6 @@ export const contract = {
     remove: ocAuth.errors(ocTeam).input(secretRemove).output(secretVoid),
     settings: ocAuth.output(secretSettings),
     configure: ocAuth.errors(ocTeam).input(secretConfigure).output(secretSettings),
-
-    export: ocAdmin.output(secretExport),
-    import: ocAdmin.input(secretExport).output(secretVoid),
   },
   artifacts: {
     blocks: ocAuth.output(artifactBlocks),
@@ -339,16 +339,12 @@ export const contract = {
     control: ocAuth.input(toolControlChange).output(toolSettings),
 
     trust: ocAuth.input(toolTrust).output(toolSettings),
-
-    export: ocAdmin.output(toolExport),
   },
 
   transcription: {
     settings: ocAuth.output(transcriptionSettings),
 
     configure: ocAuth.errors(ocTeam).input(transcriptionConfigure).output(transcriptionSettings),
-
-    export: ocAdmin.output(transcriptionExport),
 
     transcribe: ocValidate.errors({ TRANSCRIPTION_FAILED: errorSchemas.TRANSCRIPTION_FAILED }).input(transcriptionTranscribe).output(transcriptionResult),
   },

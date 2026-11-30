@@ -10,9 +10,10 @@ export interface HubFixtureCall {
   body: string;
 }
 
-// The provisioner as the hub calls it: an apply always succeeds, and every enabled daemon the API lists is running.
+// The provisioner as the hub calls it: an apply always succeeds, and every enabled daemon the API lists is running, except the ones a test put in `stopped`.
 export function hubFixtureProvisioner({ provisionerToken }: HubFixtureConfig, daemons: () => HubFixtureDaemonRow[]) {
   const calls: HubFixtureCall[] = [];
+  const stopped = new Set<string>();
 
   const handle = (request: IncomingMessage, response: ServerResponse, body: string) => {
     const reply = (answer: object) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
@@ -30,11 +31,11 @@ export function hubFixtureProvisioner({ provisionerToken }: HubFixtureConfig, da
     }
 
     match({ method: request.method, url: request.url })
-      .with({ method: 'GET', url: '/states' }, () => reply({ states: Object.fromEntries(daemons().filter((row) => row.enabled).map((row) => [row.slug, 'running'])) }))
+      .with({ method: 'GET', url: '/states' }, () => reply({ states: Object.fromEntries(daemons().filter((row) => row.enabled).map((row) => [row.slug, stopped.has(row.slug) ? 'stopped' : 'running'])) }))
       .with({ method: 'POST', url: '/apply' }, () => reply({ applied: true }))
       .with({ method: 'DELETE', url: '/admin-password' }, () => reply({ removed: false }))
       .otherwise(() => response.writeHead(404).end());
   };
 
-  return { calls, handle };
+  return { calls, stopped, handle };
 }

@@ -1,4 +1,4 @@
-import { adminOutsideInput, adminSectionId, adminTemplateId, attachmentGet, SERVER_PROTOCOL } from '@repo/contracts/universal';
+import { adminCopiedSection, adminOutsideInput, adminSectionId, adminTemplateId, attachmentGet, SERVER_PROTOCOL } from '@repo/contracts/universal';
 import { env } from '@repo/env/server';
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
@@ -15,7 +15,7 @@ import type { z } from 'zod';
 const API_PREFIX = '/admin/api/';
 const RELAY_PATH = /^[A-Za-z\d]+(?:\/[A-Za-z\d]+)*$/u;
 const RELAY_ACTION_MAX = 200;
-const RELAY_REFUSED = /^(?:pairing(?:\/|$)|providers\/(?:export|import)$|secrets\/(?:export|import)$|tools\/export$|transcription\/export$|workspace\/|bots\/(?:exportFiles|importFiles)$|attachments\/)/iu;
+const RELAY_REFUSED = /^(?:pairing(?:\/|$)|providers\/(?:export|import)$|settings\/reload$|workspace\/|bots\/(?:exportFiles|importFiles)$|attachments\/)/iu;
 const RELAY_READS = /^(?:conversation\/(?:list|history|search|reactions|questions)|artifacts\/(?:get|versions)|tools\/pending|routines\/list|todos\/list)$/iu;
 const RELAY_UNAUDITED = /^(?:conversation\/reactions|artifacts\/versions)$/iu;
 const RELAY_WAITING = /^(?:tools\/pending|conversation\/questions)$/iu;
@@ -127,7 +127,7 @@ export function coreAdminApi(services: CoreTypes.CoreServices, context: CoreType
       })] }, { headers: NO_STORE });
     })))
     .with({ method: 'GET', segments: ['users', P.string, 'sections', P.string, 'preview'] }, async ({ segments: [, id, , encoded] }) => {
-      const section = adminSectionId.safeParse(encoded);
+      const section = adminCopiedSection.safeParse(encoded);
 
       return section.success && id !== adminTemplateId && await coreAdminPerson(services, id)
         ? Response.json(await services.global.queries.preview({ id, section: section.data }), { headers: NO_STORE })
