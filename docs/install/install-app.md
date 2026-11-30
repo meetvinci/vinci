@@ -39,7 +39,7 @@ Open your team's address in **Edge** or **Chrome**, log in, then click the insta
 
 One device gets each notification, so your phone and computer do not ring together:
 
-- The device you are using right now, if Vinci is open on it.
+- The device you are using right now, if Vinci is open on it and you used it in the last few minutes. On a computer, Vinci counts as open only while it can show notifications there, or while its window is in front.
 - Otherwise the one chosen in **Settings → General → Send notifications to**: *Phone* or *Computer*. If you have no app of that kind with notifications on, the other one gets it.
 
 Muted chats never notify. Tapping a notification opens that chat; a waiting approval or question is at the bottom.

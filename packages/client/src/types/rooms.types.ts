@@ -162,3 +162,7 @@ export interface RoomsQuoteSelection {
   text: string;
   rect: DOMRect;
 }
+
+export interface RoomsPresenceParams {
+  canNotify: boolean;
+}

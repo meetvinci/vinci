@@ -3,6 +3,7 @@ export const NOTIFICATION = {
   preferSetting: 'notification.prefer',
   openMs: 150_000,
   idleMs: 30 * 60_000,
+  idleComputerMs: 5 * 60_000,
   targetsMax: 500,
   holdMs: 15_000,
   webPushRetryMs: [2_000, 8_000],

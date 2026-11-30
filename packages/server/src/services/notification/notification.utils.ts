@@ -21,6 +21,14 @@ export function notificationActiveAt(presence: NotificationPresence) {
   return presence.seenAt - presence.idleMs;
 }
 
+// A computer left alone for a few minutes is not where the user is; a phone page only counts while it is visible.
+export function notificationIdleMs({ platform }: NotificationPresence) {
+  return match(platform)
+    .with('computer', () => NOTIFICATION.idleComputerMs)
+    .with('phone', () => NOTIFICATION.idleMs)
+    .exhaustive();
+}
+
 export function notificationHeldTake(deps: NotificationServiceDeps, { deviceId, isDue }: NotificationReleaseParams) {
   const due = [...deps.held.entries()].filter(([, held]) => held.deviceId === deviceId && isDue(held));
 

@@ -13,3 +13,5 @@ export interface PushShowParams {
   payload: NotificationWebPushPayload;
   icon: string;
 }
+
+export type PushListener = () => void;
