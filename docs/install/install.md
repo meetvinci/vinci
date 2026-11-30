@@ -97,29 +97,16 @@ Expected: a Bun version such as `1.4.4`. The copy goes through `bun.new` because
 
 > On `root@<server>`, pull `ghcr.io/meetvinci/vinci-daemon`, `vinci-sandbox`, `vinci-web`, `vinci-hub`, `vinci-provisioner`, `vinci-firewall`, `vinci-api` and `vinci-indexer` at tag `<tag>`. From a checkout of `<tag>`, create `/opt/vinci` (mode 700) and copy `deploy/compose/compose.yaml`, `deploy/compose/daemon.yaml`, `deploy/compose/sandbox.yaml`, `deploy/caddy/caddy.compose.yaml` and `scripts/deploy.ts` into it. Only if `/opt/vinci/.env` does not exist yet, copy `deploy/.env.example` there as `.env` with mode 600. Install Bun from the image: `docker run --rm --entrypoint cat ghcr.io/meetvinci/vinci-daemon:<tag> /usr/local/bin/bun > /usr/local/bin/bun.new && chmod 755 /usr/local/bin/bun.new && mv /usr/local/bin/bun.new /usr/local/bin/bun`. Report the tag, `bun --version` on the server, and `docker images`.
 
-## 4. Write the team list
+## 4. Choose the first admin
 
-`/opt/vinci/users.yaml` is the one list of people. It decides who gets their own Vinci. One line per person: a short user id and their login email. The id names the person's container and volume and cannot be changed later; use lowercase letters, digits and dashes.
+Vinci keeps its list of people in its own database, the Laravel API's PostgreSQL, not in a file. Nothing is written on the server in this step: you only choose who comes first. In step 7 you create the first admin, with their own Vinci, and they add everyone else in the admin panel.
 
-Under `admins:`, list the email of the first admin of the admin panel. An admin gets no Vinci of their own unless they are also under `users:`. Later admins are added in the admin panel.
+Choose two things:
 
-To show a name in the admin panel instead of the id, use the long form for that person (`name:` and `email:` on their own lines, see [the user list](admin.md#the-user-list)). You can also list only yourself now and add everyone else later in the admin panel.
+- The first admin's login email.
+- A short id for their own Vinci, for example `alice`. The id names their container and volume and cannot be changed later; use lowercase letters, digits and dashes. `template` is taken.
 
-People listed here follow every section of [Global settings](admin.md#global-settings-and-suggested-bots), like people added in the panel: what you set there in step 8 reaches them within seconds. So does a line you add here later, once you run `apply`.
-
-```sh
-ssh root@<server> 'cat > /opt/vinci/users.yaml' <<'LIST'
-users:
-  alice: alice@example.com
-  bob: bob@example.com
-admins:
-  - admin@example.com
-LIST
-```
-
-**Give this to your agent:**
-
-> Write `/opt/vinci/users.yaml` on `root@<server>` with `users:` and one `  <id>: <email>` line for each of `<people>`, and `admins:` with one `  - <email>` line for `<first admin email>`. Ids are short, lowercase letters, digits and dashes, and each email appears once under `users:`. Don't print the emails anywhere public.
+People added later in the admin panel get an id made from their name. They follow every section of [Global settings](admin.md#global-settings-and-suggested-bots): what you set there in step 8 reaches them within seconds.
 
 ## 5. Point the hostname at the server
 
@@ -147,7 +134,7 @@ ssh root@<server> 'set -e; cd /opt/vinci; set_env() { sed -i "/^$1=/d" .env; pri
   grep -q "^API_APP_KEY=." .env || set_env API_APP_KEY "base64:$(openssl rand -base64 32)"'
 ```
 
-`API_INTERNAL_TOKEN` is the secret the hub uses to check logins with the API; `API_APP_KEY` encrypts the login form's own session. Nobody types either. How login works: [Logins](#logins).
+`API_INTERNAL_TOKEN` is the secret the hub uses with the API, and it signs each person's Vinci token; `API_APP_KEY` encrypts the login form's own session and every secret saved in the database, so never change it later. Nobody types either. How login works: [Logins](#logins).
 
 **Give this to your agent:**
 
@@ -163,10 +150,9 @@ ssh root@<server> "sed -i 's/^VINCI_TAG=.*/VINCI_TAG=$TAG/' /opt/vinci/.env"
 
 Write each model key the same way, for example `ANTHROPIC_API_KEY=`, reading it from your password manager inside the command. Leave a key empty to skip that provider. Without any key, set one per person in the admin panel (**Settings → Models**), or make them an advanced user so they can add their own. Every setting is explained in the file and in [configuration](configuration.md).
 
-Set the first admin of the admin panel (the same email as under `admins:` in `users.yaml`), and create the secret the hub uses to reach the provisioner, the service that adds and removes people for the admin panel. Nobody types this secret; it never leaves the server:
+Create the secret the hub uses to reach the provisioner, the service that adds and removes people for the admin panel. Nobody types this secret; it never leaves the server:
 
 ```sh
-ssh root@<server> 'cd /opt/vinci && sed -i "/^HUB_ADMIN_EMAILS=/d" .env && echo "HUB_ADMIN_EMAILS=admin@example.com" >> .env'
 ssh root@<server> 'cd /opt/vinci && { grep -q "^PROVISIONER_TOKEN=." .env || { sed -i "/^PROVISIONER_TOKEN=/d" .env && echo "PROVISIONER_TOKEN=$(openssl rand -hex 32)" >> .env; }; } && grep -c "^PROVISIONER_TOKEN=.\{64\}$" .env'
 ```
 
@@ -184,15 +170,18 @@ Start everything:
 ssh root@<server> 'cd /opt/vinci && bun deploy.ts apply'
 ```
 
-This checks the login secrets first and names what is missing. Then it writes the per-person files from `users.yaml`, starts Caddy, the Laravel API and PostgreSQL, the web app, the firewall that keeps bots off the server's internal addresses ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)), one container per person and one more for the template workspace (`daemon-template`, which holds the admin panel's global settings and suggested bots; nobody logs into it), each with a sandbox and a sandbox disk for their bots' files and home ([disk limits](admin.md#disk-limits): `disks/` and the boot unit `vinci-disks.service`), then the hub and the provisioner, and waits until all are healthy. It takes about 15 seconds and ends with `Applied 2 users: alice, bob (and the template workspace)`. The first time, it also downloads the Caddy and PostgreSQL images from Docker Hub, so the server needs to reach Docker Hub. Every container restarts on its own after a crash or a reboot. Only Caddy listens on the server's network, on ports 80 and 443.
+This checks the login secrets first and names what is missing. Then it starts PostgreSQL and the Laravel API, which holds the people, writes the per-person files from that list, starts Caddy, the web app, the firewall that keeps bots off the server's internal addresses ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)), one container per person (none yet) and one for the template workspace (`daemon-template`, which holds the admin panel's global settings and suggested bots; nobody logs into it), each with a sandbox and a sandbox disk for their bots' files and home ([disk limits](admin.md#disk-limits): `disks/` and the boot unit `vinci-disks.service`), then the hub and the provisioner, and waits until all are healthy. It takes about 15 seconds and ends with `Applied 0 users:  (and the template workspace)`. The first time, it also downloads the Caddy and PostgreSQL images from Docker Hub, so the server needs to reach Docker Hub. Every container restarts on its own after a crash or a reboot. Only Caddy listens on the server's network, on ports 80 and 443.
 
-Then create the first admin's login. The password is printed once, so put it in your password manager, and change it after your first login (avatar menu → **Settings** → **General** → **Change password**):
+Then create the first admin with the email and id from step 4: their login, their own Vinci and the admin role, then apply again to start their Vinci. The password is printed once, so put it in your password manager, and change it after your first login (avatar menu → **Settings** → **General** → **Change password**):
 
 ```sh
-ssh root@<server> 'cd /opt/vinci && docker compose exec -T api php artisan vinci:user admin@example.com'
+ssh root@<server> 'cd /opt/vinci && docker compose exec -T api php artisan vinci:user alice@example.com'
+ssh root@<server> 'cd /opt/vinci && docker compose exec -T api php artisan vinci:daemon alice alice@example.com --admin && bun deploy.ts apply'
 ```
 
-The same command gives an existing account a new password, and ends its logins. With `--quiet` it prints only the password; with `--new` it only creates an account and leaves an existing one alone. Accounts for other people come from the admin panel: **Add user**, and **Add admin** for an admin who is not a user, show the new password once.
+Expected: `Daemon alice belongs to alice@example.com.` and `Applied 1 users: alice (and the template workspace)`. `vinci:daemon` also takes `--name="Alice Example"` for the name the admin panel shows, and `--advanced` for an [advanced user](admin.md#what-people-see). For a first admin with no Vinci of their own, run `docker compose exec -T api php artisan vinci:admin <email>` instead of `vinci:daemon`, and skip the second `apply`.
+
+`vinci:user` gives an existing account a new password, and ends its logins. With `--quiet` it prints only the password; with `--new` it only creates an account and leaves an existing one alone. Accounts for other people come from the admin panel: **Add user**, and **Add admin** for an admin who is not a user, show the new password once.
 
 Check it:
 
@@ -202,18 +191,16 @@ ssh root@<server> 'cd /opt/vinci && docker compose ps --format "{{.Name}} {{.Sta
 
 Expected: `vinci-hub-1`, `vinci-provisioner-1`, `vinci-web-1`, `vinci-api-1`, `vinci-caddy-1`, `vinci-postgres-1`, `vinci-firewall-1`, `vinci-daemon-template-1` and `vinci-sandbox-template-1`, and one `vinci-daemon-<id>-1` and one `vinci-sandbox-<id>-1` per person, each `Up … (healthy)`.
 
-The hub creates `hub/audit.sqlite` on its first start: the admin panel's [audit trail](admin.md#activity). `ssh root@<server> 'ls -l /opt/vinci/hub/audit.sqlite'` shows it owned by uid 1000 with mode `-rw-------`.
-
 If it differs:
 
 - `pull access denied` or `manifest unknown` for an image: the server has no image of the tag in `.env`. Check `VINCI_TAG` and `VINCI_REGISTRY` in `.env`, `docker images`, and pull it as in step 3; `unauthorized` or `denied` from `ghcr.io` means that image's package is not public yet ([images from CI](admin.md#images-from-ci)).
-- `.env needs API_INTERNAL_TOKEN` or `API_APP_KEY`: step 6 did not run. `set VINCI_PUBLIC_HOST in .env`, `set PROVISIONER_TOKEN in .env` or `set HUB_ADMIN_EMAILS in .env`: step 6 or the commands above did not run.
+- `.env needs API_INTERNAL_TOKEN` or `API_APP_KEY`: step 6 did not run. `set VINCI_PUBLIC_HOST in .env` or `set PROVISIONER_TOKEN in .env`: step 6 or the commands above did not run.
 - Caddy healthy but no HTTPS: `docker compose logs caddy` names the certificate error; usually the DNS record of step 5 does not point here yet, or port 80 is closed.
-- The hub log warns `The provisioner did not take the admin list yet; trying again` a few times: normal on the first start, while `apply` still holds its lock. It stops once `docker compose logs provisioner` shows `PUT /admins 200`. If it goes on for more than a minute, read the provisioner log.
+- `No account <email>` or `Supply a daemon slug`: run `vinci:user` first, and use an id of lowercase letters, digits and dashes that is not `template`.
 
 **Give this to your agent:**
 
-> On `root@<server>`, in `/opt/vinci`: set `VINCI_TAG=<tag>` in `.env`, and the model keys from `<where you keep them>` without printing secrets. Set `HUB_ADMIN_EMAILS=<first admin email>`, and, only if `PROVISIONER_TOKEN`, `VINCI_DB_PASSWORD`, `VINCI_POSTGRES_PASSWORD` or `FILES_S3_SECRET` have no value yet, generate them with `openssl rand -hex 32` without printing them. Run `bun deploy.ts apply`. Confirm `docker compose ps` shows the hub, the provisioner, web, Caddy, the API, PostgreSQL, the firewall, `vinci-daemon-template-1`, `vinci-sandbox-template-1` and one `vinci-daemon-<id>-1` and `vinci-sandbox-<id>-1` per person in `users.yaml`, all healthy (`bun deploy.ts status` exits 0). Then create the first admin's account with `docker compose exec -T api php artisan vinci:user <first admin email>` and tell me its password is in the output, once, without repeating it in a summary.
+> On `root@<server>`, in `/opt/vinci`: set `VINCI_TAG=<tag>` in `.env`, and the model keys from `<where you keep them>` without printing secrets. Only if `PROVISIONER_TOKEN`, `VINCI_DB_PASSWORD`, `VINCI_POSTGRES_PASSWORD` or `FILES_S3_SECRET` have no value yet, generate them with `openssl rand -hex 32` without printing them. Run `bun deploy.ts apply`. Then create the first admin's account with `docker compose exec -T api php artisan vinci:user <first admin email>` and tell me its password is in the output, once, without repeating it in a summary. Give them their own Vinci with `docker compose exec -T api php artisan vinci:daemon <id> <first admin email> --admin` and run `bun deploy.ts apply` again. Confirm `docker compose ps` shows the hub, the provisioner, web, Caddy, the API, PostgreSQL, the firewall, `vinci-daemon-template-1`, `vinci-sandbox-template-1`, `vinci-daemon-<id>-1` and `vinci-sandbox-<id>-1`, all healthy (`bun deploy.ts status` exits 0).
 
 ## 8. Check it works
 
@@ -249,12 +236,12 @@ Then log in:
 2. Log in with the first admin's email and the password from step 7, and change it right away (avatar menu → **Settings** → **General** → **Change password**, or **Change password** in the admin panel's header for an admin who is not a user).
 3. Add people in the admin panel (**Users** → **Add user**); each gets a password, shown once, to hand over. When one logs in, Vinci opens for them. The browser pairs itself; there is no PIN and no device name to type. Vinci shows no setup steps: the admin sets up keys and bots.
 4. A wrong password says *Wrong email or password*, and so does the right password of a person whose sign-in is off.
-5. Log in as the first admin and open `https://<team>.<domain>/admin`. You should see **Users** with everyone from `users.yaml`, **Global settings**, and **Admins** with your email. A person who is not an admin gets 403 there. If you are an admin but not a user, opening `https://<team>.<domain>` takes you to `/admin`.
-6. Set up the team before people log in. First, in **Global settings → Models**, add a model provider's API key: until one is there, nobody's bot form has a model to pick, and it says so. Everyone in `users.yaml` follows Global settings, so the key reaches them within seconds, with no other click. Then set Chat, Tools, Secrets and Sources as you want everyone to start, and create the bots you want to offer under **Suggested bots**. Give each person their bots with **Add from suggested bots** on their **Bots** (see [Global settings and suggested bots](admin.md#global-settings-and-suggested-bots)).
+5. Log in as the first admin and open `https://<team>.<domain>/admin`. You should see **Users** with you, **Global settings**, and **Admins** with your email. A person who is not an admin gets 403 there. If you are an admin but not a user, opening `https://<team>.<domain>` takes you to `/admin`.
+6. Set up the team before people log in. First, in **Global settings → Models**, add a model provider's API key: until one is there, nobody's bot form has a model to pick, and it says so. Everyone you add follows Global settings, so the key reaches them within seconds, with no other click. Then set Chat, Tools, Secrets and Sources as you want everyone to start, and create the bots you want to offer under **Suggested bots**. Give each person their bots with **Add from suggested bots** on their **Bots** (see [Global settings and suggested bots](admin.md#global-settings-and-suggested-bots)).
 
 **Give this to your agent:**
 
-> Check the Vinci install on `root@<server>`, in `/opt/vinci`: run the four `curl` checks in step 8 of `docs/install/install.md` from this computer (302, 302, 200, 200) and `bun scripts/deploy.ts check https://<team>.<domain>` (every line `ok`), confirm `docker compose ps` shows every container healthy, that `ss -tlnp` shows nothing but sshd, ports 80 and 443 and the local resolver, and run the isolation check from step 8: every daemon-to-daemon line must say `blocked` and every hub line `200`; then the check in the "What a bot can reach" section of `docs/install/admin.md` for one person: public 200, the rest blocked. Confirm `/opt/vinci/hub/admins.json` lists `<first admin email>` and that `docker compose logs hub` has no `Admins file` error. Then tell me to open `https://<team>.<domain>` in a private window, log in as the first admin, change the password and open `/admin`.
+> Check the Vinci install on `root@<server>`, in `/opt/vinci`: run the four `curl` checks in step 8 of `docs/install/install.md` from this computer (302, 302, 200, 200) and `bun scripts/deploy.ts check https://<team>.<domain>` (every line `ok`), confirm `docker compose ps` shows every container healthy, that `ss -tlnp` shows nothing but sshd, ports 80 and 443 and the local resolver, and run the isolation check from step 8: every daemon-to-daemon line must say `blocked` and every hub line `200`; then the check in the "What a bot can reach" section of `docs/install/admin.md` for one person: public 200, the rest blocked. Confirm `docker compose exec -T api php artisan vinci:daemons` lists the template and `<id>` (without printing its tokens) and that `docker compose logs hub` has no error. Then tell me to open `https://<team>.<domain>` in a private window, log in as the first admin, change the password and open `/admin`.
 
 ## 9. Turn on nightly backups
 
@@ -275,7 +262,7 @@ Expected: the two unit files written, one run of a few seconds per person, and `
 A person on their own installs the same thing as a team. There is no smaller version.
 
 - Follow steps 1 to 9 as written, or [install with cloud-init](#install-with-cloud-init). You still need a Linux server with Docker and a hostname. A Mac or Windows computer is not supported, not even with Docker on it ([why](#before-you-start)).
-- In step 4, put your own email under both `users:` and `admins:`. In step 7, use the same email for `HUB_ADMIN_EMAILS`. You are the only user and the only admin.
+- In steps 4 and 7, the first admin is you, with a Vinci of your own (`vinci:daemon … --admin`). You are the only user and the only admin.
 - Memory: the smallest server in [Before you start](#before-you-start) is plenty. You are one person, plus the template workspace for global settings.
 - You log in with your email and password, and the hub pairs your browser. Your bots' security settings, model keys and shared sources live in the admin panel at `/admin`, on your own page. Global settings are there too; you need them only if you add people later.
 
@@ -290,7 +277,7 @@ Caddy (`deploy/caddy/caddy.compose.yaml`) gets a Let's Encrypt certificate for `
 
 A visitor without the cookie, or whose login ended, is sent to the login page and back to where they were after it. Caddy only checks that the cookie is there; it vouches for nobody, and the hub trusts no header for identity. After 5 wrong passwords for one email from one address in a minute, or 20 for one email from any addresses in an hour, the login page answers *Too many attempts* for that email until the time it names; wrong current passwords at **Change password** count toward the same hourly limit. An email with no account is limited the same way, so the page never tells which accounts exist. A real person locked out by someone else's guesses waits out the hour, or an admin lifts every lock with `docker compose exec api php artisan cache:clear` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)). Caddy tells browsers to use only HTTPS for this hostname for a year (`Strict-Transport-Security`, without subdomains), and the login pages cannot be shown inside another site's frame.
 
-Trust: whoever holds `API_INTERNAL_TOKEN` and reaches the API can ask whose login a token is and manage accounts; the `/internal` routes are reachable only from the hub (Caddy answers 404 for them), and only with that token. Logins are random tokens the API stores only as hashes. `API_APP_KEY` encrypts the login form's own session cookie; changing it only makes open login forms start over.
+Trust: whoever holds `API_INTERNAL_TOKEN` and reaches the API can ask whose login a token is and manage accounts; the `/internal` routes are reachable only from the hub (Caddy answers 404 for them), and only with that token. Logins are random tokens the API stores only as hashes. `API_APP_KEY` encrypts the login form's own session cookie and every secret saved in the database; changing it makes those secrets unreadable.
 
 
 ## Optional: Cloudflare Tunnel
@@ -322,7 +309,7 @@ Behind the tunnel every visitor reaches Caddy from cloudflared, so the login pag
 
 Fill in the angle brackets and paste:
 
-> Install Vinci for my team by following `docs/install/install.md` in my Vinci checkout, steps 1 to 9 in order, and stop at the first step whose check fails. Server: `root@<server>` (`<ssh options, if any>`). Team hostname `<team hostname>`, which already points at the server (or: use the optional Cloudflare Tunnel with zone `<domain>`, tunnel name `vinci-<team>` and the API token at `<op://…>`, read inside the command that needs it, never printed or saved). People (id: email): `<id>: <email>, …`. First admin of the admin panel: `<email>`. Model keys: `<where they are, or "none, people add their own">`. Never print secrets or emails in public places. Create the first admin's login with `vinci:user` and tell me its password is in the output, once, without repeating it. Finish with the step 8 checks and the nightly backup of step 9 and tell me the address to log in at and the admin panel address (`/admin`), and remind me to change the password and to set Global settings and the suggested bots there before people log in.
+> Install Vinci for my team by following `docs/install/install.md` in my Vinci checkout, steps 1 to 9 in order, and stop at the first step whose check fails. Server: `root@<server>` (`<ssh options, if any>`). Team hostname `<team hostname>`, which already points at the server (or: use the optional Cloudflare Tunnel with zone `<domain>`, tunnel name `vinci-<team>` and the API token at `<op://…>`, read inside the command that needs it, never printed or saved). First admin of the admin panel, with their own Vinci (id: email): `<id>: <email>`. Model keys: `<where they are, or "none, people add their own">`. Never print secrets or emails in public places. Create the first admin's login with `vinci:user` and their Vinci with `vinci:daemon <id> <email> --admin`, and tell me the password is in the output, once, without repeating it. Finish with the step 8 checks and the nightly backup of step 9 and tell me the address to log in at and the admin panel address (`/admin`), and remind me to change the password and to set Global settings and the suggested bots there before people log in.
 
 ## Install with cloud-init
 
@@ -338,7 +325,7 @@ Fill in [`deploy/cloud-init/user-data.yaml`](../../deploy/cloud-init/user-data.y
 
 `bun scripts/test-server.ts render --host <hostname> --admin <email> --ref <release> --tag <release>` prints it filled in. The file holds no secret: the server makes every secret itself.
 
-The server installs Docker, the deployment files, `.env` and `users.yaml`, starts everything, creates the admin's login and turns on nightly backups. It takes about two minutes after the server boots, plus the image download. Then:
+The server installs Docker, the deployment files and `.env`, starts everything, creates the admin's login and their own Vinci (an id made from their email) and turns on nightly backups. It takes about two minutes after the server boots, plus the image download. Then:
 
 ```sh
 ssh root@<server> 'cat /var/log/vinci-install.result; grep "^== " /var/log/vinci-install.log'
@@ -347,7 +334,7 @@ ssh root@<server> 'cat /opt/vinci/admin-password'
 
 Expected: `ok` and one line per step with its time. If it says `failed: <step>`, `tail -n 60 /var/log/vinci-install.log` shows why; fix the cause and run `/usr/local/sbin/vinci-install` again, which keeps what it already made, the admin's account and password included. A wrong release goes in `/etc/vinci-install.env` (`VINCI_REF`, `VINCI_TAG`) before the new run. The script installs the release named there: after an [upgrade](admin.md#upgrades), update both values, or running it again puts the old version back. The second command prints the admin's password: open `https://<hostname>`, log in with the admin's email and it, then continue with step 8 and the admin panel.
 
-The password file is readable by root only, and it is temporary: change the password right away (avatar menu → **Settings** → **General** → **Change password**), and the hub has the provisioner delete `/opt/vinci/admin-password`. The rule: a password change by an email in `HUB_ADMIN_EMAILS` (the install's first admins, here `{{admin}}`) deletes the file. Until then it holds a working password, so treat the server's root login as that admin's login.
+The password file is readable by root only, and it is temporary: change the password right away (avatar menu → **Settings** → **General** → **Change password**), and the hub has the provisioner delete `/opt/vinci/admin-password`. The rule: any admin's change of their own password deletes the file. Until then it holds a working password, so treat the server's root login as that admin's login.
 
 ## Next
 

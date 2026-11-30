@@ -3,7 +3,7 @@ title: Configuration
 description: Every setting and file in an install.
 ---
 
-Every setting and file in a team install. "Set by the image" means the container image already has that value. "Set by Compose" means `deploy/compose/` fills it in from `/opt/vinci/.env`. You only edit `.env` and `users.yaml`.
+Every setting and file in a team install. "Set by the image" means the container image already has that value. "Set by Compose" means `deploy/compose/` fills it in from `/opt/vinci/.env`. You only edit `.env`; the people are in the API's database, changed in the admin panel or with `php artisan` ([the user list](admin.md#the-user-list)).
 
 ## The server's `.env`
 
@@ -21,12 +21,11 @@ Every setting and file in a team install. "Set by the image" means the container
 | `LOG_LEVEL` | `info` | Log detail for every container. |
 | `VINCI_INTERNAL_ALLOW` | empty | Internal destinations every person's Vinci and sandbox may still reach, `<IPv4>:<port>` (TCP), comma separated, such as `172.17.0.1:48290`. Empty: none. The firewall and each person's secrets proxy both read it, and an MCP server over plain `http` is accepted only at one of these (written as the IPv4 address, port 80 when omitted). See [what a bot can reach](admin.md#what-a-bot-can-do-and-reach). |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY` | empty | Model keys every person's Vinci gets as environment variables. Bots cannot read them: their tools run in the sandbox, which does not have them. |
-| `HUB_ADMIN_EMAILS` | `admin@example.com` | The admin panel's first admins, comma separated. The hub uses them only while its own admin list is empty. Required. |
 | `PROVISIONER_TOKEN` | 64 hex characters | Secret the hub sends to the provisioner. Made with `openssl rand -hex 32` at install; nobody types it. Required. |
 | `VINCI_DB_PASSWORD`, `VINCI_POSTGRES_PASSWORD` | 64 hex characters each | PostgreSQL passwords for Laravel's database owner and the PostgreSQL administrator. Generate once in [install, step 7](install.md#7-start-vinci). Required. |
 | `TUNNEL_TOKEN` | | Only with the optional Cloudflare Tunnel: lets cloudflared connect it. Written by `cloudflare apply --env-out`. Secret. |
-| `API_APP_KEY` | `base64:` and 32 random bytes | Laravel's `APP_KEY`. Encrypts the login form's own session cookie; changing it only makes open login forms start over. Required. Secret. |
-| `API_INTERNAL_TOKEN` | 64 hex characters | The secret the hub sends to the API's `/internal` routes: `/internal/session` to check each login and change a person's own password, `/internal/users` to add, reset and remove accounts for the admin panel. Required. Secret. |
+| `API_APP_KEY` | `base64:` and 32 random bytes | Laravel's `APP_KEY`. Encrypts the login form's own session cookie and every saved secret in the database (people's secrets, API keys and MCP logins their Vinci keeps). Never change it on a running install: every saved secret becomes unreadable. Required. Secret. |
+| `API_INTERNAL_TOKEN` | 64 hex characters | The secret the hub sends to the API's `/internal` routes: `/internal/session` to check each login and change a person's own password, `/internal/daemons` and `/internal/admins` to change people and admins for the admin panel, and the hub's own state. It also signs each person's Vinci token (`VINCI_API_TOKEN`): after a change, run `bun deploy.ts apply` so every Vinci gets a new one. Required. Secret. |
 | `BACKUP_TIME` | `03:00` | When the nightly backup runs, in server time. Read by `bun deploy.ts nightly install`; run it again after a change. |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | `7`, `4` | How many days and weeks of nightly backups to keep. See [backups](admin.md#nightly-backups). |
 | `BACKUP_S3_BUCKET` | empty | Optional: an S3-compatible bucket that receives an encrypted copy of each good nightly backup. See [off-site copy](admin.md#off-site-copy). |
@@ -40,7 +39,9 @@ A required value that is missing stops `docker compose` with a message naming it
 
 | Setting | Value in a team install | What it does |
 | --- | --- | --- |
-| `DATA_DIR` | `/data` (set by the image) | Where the person's database, bots and files live. On their volume. |
+| `DATA_DIR` | `/data` (set by the image) | Where the person's bots' chats and files live. On their volume. |
+| `VINCI_API_URL` | `http://hub:47191` (set by `apply`) | Where this Vinci keeps its own data: its bots, settings, devices and saved secrets, in the API, reached through the hub. |
+| `VINCI_API_TOKEN` | this Vinci's token (set by `apply`) | Proves to the API which person's Vinci calls. Written by `apply` from `php artisan vinci:daemons`; it stops working once the person is disabled or removed. Secret. |
 | `HOME` | `/data/home` (set by the image) | The person's home folder. Must be on the volume, or skills and tool settings are lost on restart. |
 | `PI_CODING_AGENT_DIR` | `/data/pi` (set by the image) | Model provider settings: `models.json`, `auth.json`. Must be writable. |
 | `DAEMON_HOST` | `0.0.0.0` (set by the image) | Listen on the container's network. |
@@ -67,14 +68,12 @@ A required value that is missing stops `docker compose` with a message naming it
 | --- | --- | --- |
 | `HUB_HOST` | `0.0.0.0` (set by the image) | Listen on the container's network. Outside the image the default is `127.0.0.1`. |
 | `HUB_PORT` | `47192` (set by the image) | The port Caddy connects to. Internal only. |
-| `HUB_DATA_DIR` | `/data` (set by the image) | Holds `users.json`, `admins.json`, `pins.json`, `global.json` and `audit.sqlite`. Compose mounts the server folder `/opt/vinci/hub` there. |
 | `HUB_WEB_URL` | `http://web:47190` (set by Compose) | Where the hub sends everything that is not for a daemon. Not the same as the web app's `WEB_HUB_URL`. |
 | `HUB_PUBLIC_URL` | `https://<team>.<domain>` (set by Compose) | The team address, so the web app knows it is served over HTTPS at that name. Required. |
-| `HUB_ADMIN_EMAILS` | the first admin's email, from `.env` (set by Compose) | Comma-separated emails written to `admins.json` when it is empty, so the first admin can open `/admin`. Ignored once the file lists anyone. Required. |
-| `HUB_VERSION` | the image tag, `VINCI_TAG` from `.env` (set by Compose) | The version whose start the hub copies the global settings on. A restart on the same version copies nothing (`hub/start-sync.json`). Without it every start copies them. Give each upgrade its own tag: new images under the same tag (such as `latest`) count as the same version, so press *Sync now* after such an upgrade. |
+| `HUB_VERSION` | the image tag, `VINCI_TAG` from `.env` (set by Compose) | The version whose start the hub copies the global settings on. A restart on the same version copies nothing (the API records the version). Without it every start copies them. Give each upgrade its own tag: new images under the same tag (such as `latest`) count as the same version, so press *Sync now* after such an upgrade. |
 | `PROVISIONER_URL` | `http://provisioner:47193` (set by Compose) | Where the hub asks for people to be added, changed or removed. Without it (outside Compose) the panel lists people but changes answer 501. |
 | `PROVISIONER_TOKEN` | generated into `.env` at install (set by Compose) | Sent to the provisioner on every call. Required with `PROVISIONER_URL`; the hub won't start without it. Secret. |
-| `HUB_ACCOUNTS_URL`, `HUB_ACCOUNTS_TOKEN` | `http://api:8080` and `API_INTERNAL_TOKEN` (set by `caddy.compose.yaml`) | Where the hub checks every login (the `vinci_session` cookie, trusted for 5 seconds) and manages login accounts, and its secret. Required: the hub won't start without them. |
+| `HUB_ACCOUNTS_URL`, `HUB_ACCOUNTS_TOKEN` | `http://api:8080` and `API_INTERNAL_TOKEN` (set by `caddy.compose.yaml`) | Where the hub checks every login (the `vinci_session` cookie, trusted for 5 seconds), reads and changes the people, admins and its own state, and its secret. Required: the hub won't start without them. |
 
 The hub runs as the same user as the daemons (uid 1000), because it talks to their owner sockets.
 
@@ -104,28 +103,19 @@ It runs on the host network as root with only `NET_ADMIN`, a read-only system, n
 | File | Where | What it holds |
 | --- | --- | --- |
 | `.env` | `/opt/vinci/` | Every setting above. Secret. |
-| `users.yaml` | `/opt/vinci/` | The one list of people (user id, login email, optional name, enabled and advanced) and the admin panel's `admins:`. The admin panel changes it through the provisioner; by hand, edit it and run `bun deploy.ts apply`. Format: [admin tasks](admin.md#the-user-list). |
 | `compose.yaml`, `daemon.yaml`, `sandbox.yaml` | `/opt/vinci/`, copied from `deploy/compose/` | The hub, the provisioner, the web app, the API, the one-off `tools` service, and the two containers every person gets: their Vinci and the sandbox where their bots' tools run. |
 | `caddy.compose.yaml` | `/opt/vinci/`, copied from `deploy/caddy/` | The edge: Caddy with its Caddyfile inline, and the API's and hub's extra settings and networks for the login. |
 | `cloudflared.compose.yaml` | `/opt/vinci/`, copied from `deploy/cloudflare/` | Only with the optional Cloudflare Tunnel: the tunnel connector, and Caddy on plain HTTP without published ports. |
 | `deploy.ts` | `/opt/vinci/`, copied from `scripts/deploy.ts` | `apply`, `status`, `backup`, `nightly`, `restore` and `purge`. Runs with Bun. The provisioner image has its own copy from the same tag. |
-| `hub/` | `/opt/vinci/hub/` | The hub's folder: owned by uid 1000, group root, mode 770. `apply` sets this when run as root. |
-| `users.compose.yaml` | `/opt/vinci/` | Per person, plus the same for the template workspace (`daemon-template`, `sandbox-template`): their container, network and volume, and their sandbox with its own network and shared-folder volume (`sandbox-<id>`). Written by `apply`; do not edit. |
-| `hub/users.json` | `/opt/vinci/hub/`, `/data/` in the hub | Each enabled person's email, user id, daemon address (`http://daemon-<id>:47191`), owner socket (`/ipc/<id>/rpc.sock`) and `advanced: true` for an advanced user, and under `template` the template workspace's address and socket (no email). Written by `apply`; do not edit. |
-| `hub/global.json` | `/opt/vinci/hub/`, `/data/` in the hub | For each person and settings section: follows global or overridden, and whether the last copy worked. Written by the hub; `purge` removes a person's entry. If it is unreadable or invalid, the panel refuses section changes until it is fixed (reads keep working). |
-| `hub/new-users.json` | `/opt/vinci/hub/`, `/data/` in the hub | The people an `apply` created with an empty Vinci, until the hub acts on them. Written only by `apply`; the hub makes each of them who has no entry in `global.json` follow every section, then deletes the file. Usually absent. If it is unreadable or invalid, the hub logs it and makes nobody follow; the next `apply` replaces or removes it. |
-| `hub/admins.json` | `/opt/vinci/hub/`, `/data/` in the hub | `{"admins": ["<email>", ...]}`: who may open the admin panel at `/admin`. An admin does not need to be a user. Written by the hub when admins change in the panel; seeded from `HUB_ADMIN_EMAILS` while empty. If it is unreadable or invalid nobody is an admin until it is fixed. |
-| `hub/pins.json` | `/opt/vinci/hub/`, `/data/` in the hub | The ID of each person's Vinci, saved the first time the hub reaches it. The hub refuses to forward if the ID changes. Written by the hub; `purge` removes a person's line. |
-| `hub/audit.sqlite` | `/opt/vinci/hub/`, `/data/` in the hub | The admin panel's audit trail: one row per admin read or change, never content or values. Written by the hub only; kept by upgrades, `apply`, rollbacks and `purge`. See [Activity](admin.md#activity). |
-| `hub/start-sync.json` | `/opt/vinci/hub/`, `/data/` in the hub | The version (`HUB_VERSION`) whose start copied the global settings to everyone, and that copy's row in the audit trail. Written by the hub; delete it to make the next start copy again. |
-| `backups/<time>/` | `/opt/vinci/backups/` | One nightly run: every person's and the template's volume, the hub folder, the deployment files with `.env`, and `manifest.json` with sizes and checksums. Secret. See [backups](admin.md#nightly-backups). |
+| `users.compose.yaml` | `/opt/vinci/` | Per person, plus the same for the template workspace (`daemon-template`, `sandbox-template`): their container, network and volume, and their sandbox with its own network and shared-folder volume (`sandbox-<id>`). Written by `apply` from the people in the API, with each Vinci's `VINCI_API_URL` and `VINCI_API_TOKEN`; do not edit. Secret. |
+| `apply.lock` | `/opt/vinci/` | Exists only while an `apply` or an admin panel change runs. |
+| `backups/<time>/` | `/opt/vinci/backups/` | One nightly run: every person's and the template's volume, the API's database, the file library, the deployment files with `.env`, and `manifest.json` with sizes and checksums. Secret. See [backups](admin.md#nightly-backups). |
 | `backups/nightly.json` | `/opt/vinci/backups/` | The last nightly run's time, result and error, for `bun deploy.ts nightly status`. |
 | `backups/offsite.json` | `/opt/vinci/backups/` | The last off-site upload and the last off-site failure with its reason, and the bucket and prefix they were for, for `bun deploy.ts nightly status`. |
-| `backups/<id>-<time>.tar.gz` | `/opt/vinci/backups/` | One person's whole volume, from `backup <id>` or the copy `restore` saves first. Secret. Never deleted by retention. |
+| `backups/<id>-<time>.tar.gz` | `/opt/vinci/backups/` | One person's whole volume and sandbox disk (not their rows in the API), from `backup <id>` or the copy `restore` saves first. Secret. Never deleted by retention. |
 | `/etc/systemd/system/vinci-backup.service`, `.timer` | the host | The nightly backup timer. Written by `bun deploy.ts nightly install`, removed by `nightly remove`. |
 | `models.json` | `/data/pi/` in each person's volume | Model provider settings, such as a different address for a provider. Read only at start. |
 | `auth.json` | `/data/pi/` in each person's volume | Keys and logins the person adds in Settings. Plain text. |
-| `data/credentials.key` | `/data/` in each person's volume | Encryption key for secrets the person's bots saved. |
 | `data/ipc/rpc.sock` | the `vinci_ipc` volume, folder `<id>` | The owner socket: the private door for pairing and admin changes to settings and bots, never chats. The person's container sees only its own folder, at `/data/data/ipc`; the hub sees all of them at `/ipc/<id>`, and nothing else of anyone's volume. |
 | `.agents/skills/`, `.agents/AGENTS.md`, `.agents/mcp.json` | `/data/home/` in each person's volume | Skills, instructions and MCP servers for all of the person's bots. |
 | tunnel route | in Cloudflare, not on the server | Only with the tunnel: sends `<team>.<domain>` to Caddy, `http://caddy:80`. Set by `bun scripts/deploy.ts cloudflare apply`; don't edit it in the dashboard, the next run puts it back. The tunnel's only credential is `TUNNEL_TOKEN` in `.env`. |
