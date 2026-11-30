@@ -12,8 +12,8 @@ An agent can also do the whole install at once: see [the whole install in one pr
 You need:
 
 - **A server.** Ubuntu 24.04 on x86 (amd64), with root SSH access. It must run Docker Engine directly on Linux (step 2). Keeping each person's Vinci away from the others relies on Docker Engine's own network rules; OrbStack and other Mac or Windows Docker apps do not enforce them, so never run a team there.
-  - Memory: 4 GB for up to 5 people, 8 GB for up to about 13. The server also runs one workspace for the global settings, sized like a person. A "4 GB" server shows about 3.7 GiB in `free -h`; that is enough. MCP servers that run a command (`npx`, `uvx`) cost more: each bot runs its own copy from the moment its person's Vinci starts, about 150 MiB per bot for one `npx` and one `uvx` server. With such servers in Global settings, plan 4 GB for about 3 people with two bots each ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)).
-  - Add capacity for file search to the workspace estimates above. The indexer alone has a 2 GiB memory limit. Allow space for the indexer image, plus originals, vectors and their backups.
+  - Memory: at least 8 GB, for up to 5 people; 16 GB for up to about 20. Both include the indexer of saved files, which may use 4 GiB while it reads one. The server also runs one workspace for the global settings, sized like a person. An "8 GB" server shows about 7.6 GiB in `free -h`; that is enough. MCP servers that run a command (`npx`, `uvx`) cost more: each bot runs its own copy from the moment its person's Vinci starts, about 150 MiB per bot for one `npx` and one `uvx` server. With such servers in Global settings, plan 8 GB for about 3 people with two bots each ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)).
+  - For saved files, allow 5 GB of disk for the indexer image, plus originals, page images, vectors and their backups.
   - Disk: at least 40 GB.
   - The CPU must support AVX2. Most current servers do.
 - **A hostname for the team**, for example `acme.example.com`, whose DNS you can change, and ports 80 and 443 of the server open to the internet: Caddy, on the server, gets a Let's Encrypt certificate for it and serves Vinci there. A server without a public address or open ports can use the [Cloudflare Tunnel](#optional-cloudflare-tunnel) instead.
@@ -39,13 +39,13 @@ Host vinci-server
 ssh root@<server> 'uname -m; lsb_release -d; grep -m1 -o avx2 /proc/cpuinfo; free -h | sed -n 2p; df -h / | tail -1'
 ```
 
-Expected: `x86_64`, `Ubuntu 24.04…`, `avx2`, a total memory of at least 3.7Gi, and at least 40G available. If `avx2` is missing, the images cannot run on this server.
+Expected: `x86_64`, `Ubuntu 24.04…`, `avx2`, a total memory of at least 7.5Gi, and at least 40G available. If `avx2` is missing, the images cannot run on this server.
 
 Once Bun is on the server (step 3), `bun deploy.ts check` in `/opt/vinci` runs the same checks and says `ok`, `warning` or `failed` for each. A later Ubuntu than 24.04, or 30 to 40 GB free, is a `warning`: enough for a test server (a 40 GB disk shows about 35 GB free), not for a team's production install. Less memory, less disk, no AVX2 or another system `failed`, and the command exits non-zero.
 
 **Give this to your agent:**
 
-> SSH to `root@<server>` and run `uname -m; lsb_release -d; grep -m1 -o avx2 /proc/cpuinfo; free -h; df -h /`. Confirm it is `x86_64`, Ubuntu 24.04, prints `avx2`, has at least 3.7 GiB of memory in total and 40 GB of free disk. Report what you find. Change nothing.
+> SSH to `root@<server>` and run `uname -m; lsb_release -d; grep -m1 -o avx2 /proc/cpuinfo; free -h; df -h /`. Confirm it is `x86_64`, Ubuntu 24.04, prints `avx2`, has at least 7.5 GiB of memory in total and 40 GB of free disk. Report what you find. Change nothing.
 
 ## 2. Install Docker
 
