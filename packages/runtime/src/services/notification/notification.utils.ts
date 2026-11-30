@@ -80,13 +80,19 @@ export function notificationCommitIsRelevant(changes: readonly PiDurableTypes.Co
   return attention.replies.length > 0 || attention.failures.length > 0 || attention.shouldRebuild;
 }
 
-export async function notificationReplyIsForOwner({ harness, botId }: NotificationServiceDeps, entry: PiDurableTypes.EntryRecord, context: Context) {
-  const input = await harness.commit(async (tx) => {
-    const conversation = await tx.conversation(entry.conversationId);
+export async function notificationIsSubagent({ harness }: NotificationServiceDeps, conversationId: PiDurableTypes.ConversationId, context: Context) {
+  return harness.commit(async (tx) => (await tx.conversation(conversationId))?.owner !== undefined, context);
+}
 
-    return match(conversation?.owner)
-      .with(P.nonNullable, () => null)
-      .otherwise(() => notificationReadInput());
+export async function notificationReplyIsForOwner(deps: NotificationServiceDeps, entry: PiDurableTypes.EntryRecord, context: Context) {
+  const { harness, botId } = deps;
+
+  if (await notificationIsSubagent(deps, entry.conversationId, context)) {
+    return false;
+  }
+
+  const input = await harness.commit(async (tx) => {
+    return notificationReadInput();
 
     async function notificationReadInput(cursor?: PiDurableTypes.Cursor): Promise<PiDurableTypes.EntryRecord | undefined> {
       const page = await tx.scanEntries({
@@ -103,7 +109,6 @@ export async function notificationReplyIsForOwner({ harness, botId }: Notificati
   }, context);
 
   return match(input)
-    .with(null, () => false)
     .with({ kind: P.union(COLLABORATION.message, COLLABORATION.reply) }, async () => (
       (await harness.snapshot(runtimeBotConversations, botId, context))?.conversationId === entry.conversationId
     ))
