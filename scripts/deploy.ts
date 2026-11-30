@@ -723,14 +723,19 @@ async function applyTeam(waitFor?: string[]) {
 
   const waited = (waitFor ?? []).filter((id) => ids.includes(id)).flatMap((id) => [`daemon-${id}`, `sandbox-${id}`]);
 
-  await docker(['compose', 'up', '--detach', ...(waitFor === undefined ? ['--wait'] : []), '--remove-orphans', ...others]);
+  // A daemon exits when it cannot reach the hub (http://hub:47191) at start, so the hub is up and on every daemon's
+  // network before any daemon starts: create the rest without starting it (which makes the networks, and removes
+  // the containers of people no longer listed), bring up the hub and the provisioner, connect the hub, then start.
+  // Starting a daemon or sandbox still waits for the firewall to be healthy (depends_on), so this fails closed as before.
+  await docker(['compose', 'up', '--no-start', '--remove-orphans', ...others]);
   await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', ...singletons]);
+  await connectHub(daemons);
+  await docker(['compose', 'up', '--detach', ...(waitFor === undefined ? ['--wait'] : []), ...others]);
 
   if (waited.length > 0) {
     await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', ...waited]);
   }
 
-  await connectHub(daemons);
   console.log(`Applied ${ids.length} users: ${ids.join(', ')} (and the template workspace)`);
 }
 
