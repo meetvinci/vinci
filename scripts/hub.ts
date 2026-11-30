@@ -171,16 +171,40 @@ async function devLogin(api: string, email: string, password: string): Promise<R
     : new Response(`The API refused the dev login of ${email} (${login.status}).\n`, { status: 500 });
 }
 
-// The API's login cookie is always Secure; over plain HTTP (--url http://<address>) a browser would drop it.
-function devCookies(response: Response, secure: boolean): Response {
-  if (secure) {
-    return response;
-  }
+// A browser shares cookies across the ports of one host, so each door keeps the login under its own name (the
+// session cookie's name plus the door's port): a login to another checkout's stack never replaces this one. The hub and
+// the API see the name they know.
+function devCookieName(door: number): string {
+  return `${DEV.sessionCookie}_${door}`;
+}
 
+// The browser's Cookie header as the hub and the API read it: this door's login under the session cookie's own name,
+// and none of another door's.
+function devCookieHeader(headers: Headers, door: number): void {
+  const own = `${devCookieName(door)}=`;
+
+  const pairs = (headers.get('cookie') ?? '').split(';').map((pair) => pair.trim())
+    .filter((pair) => pair && !pair.startsWith(`${DEV.sessionCookie}=`))
+    .map((pair) => (pair.startsWith(own) ? `${DEV.sessionCookie}=${pair.slice(own.length)}` : pair));
+
+  if (pairs.length > 0) {
+    headers.set('cookie', pairs.join('; '));
+  } else {
+    headers.delete('cookie');
+  }
+}
+
+// The API's cookies as this door hands them to a browser: the login under the door's name, and over plain HTTP
+// (--url http://<address>, localhost) without the Secure flag, which a browser would drop.
+function devCookies(response: Response, secure: boolean, door: number): Response {
   const headers = new Headers(response.headers);
 
   headers.delete('set-cookie');
-  response.headers.getSetCookie().forEach((line) => headers.append('set-cookie', line.replace(/;\s*secure(?=;|$)/giu, '')));
+  response.headers.getSetCookie().forEach((line) => {
+    const named = line.startsWith(`${DEV.sessionCookie}=`) ? `${devCookieName(door)}${line.slice(DEV.sessionCookie.length)}` : line;
+
+    headers.append('set-cookie', secure ? named : named.replace(/;\s*secure(?=;|$)/giu, ''));
+  });
 
   return new Response(response.body, {
     status: response.status,
@@ -311,10 +335,11 @@ async function dev() {
     const headers = new Headers(request.headers);
 
     headers.delete('host');
+    devCookieHeader(headers, ports.door);
 
     // The hub checks the login with the API's /internal/session; without a cookie there is nothing to check. Having one
     // proves nothing (the login page gives every visitor one): the hub decides.
-    if (!request.headers.get('cookie')?.includes(`${DEV.sessionCookie}=`)) {
+    if (!headers.get('cookie')?.includes(`${DEV.sessionCookie}=`)) {
       return new Response('Not logged in: open the login link that `bun run dev:web` printed, once in this browser.\n', { status: 401 });
     }
 
@@ -362,7 +387,7 @@ async function dev() {
 
     const email = url.searchParams.get('as') === 'admin' ? DEV.adminEmail : DEV.email;
 
-    return devCookies(await devLogin(stack.url, email, passwords[email] ?? ''), secure);
+    return devCookies(await devLogin(stack.url, email, passwords[email] ?? ''), secure, ports.door);
   }
 
   // As the edge does: the login pages, with the visitor's scheme.
@@ -371,6 +396,7 @@ async function dev() {
     const headers = new Headers(request.headers);
 
     headers.delete('host');
+    devCookieHeader(headers, ports.door);
     headers.set('x-forwarded-proto', new URL(publicUrl).protocol.slice(0, -1));
 
     return devCookies(await fetch(new URL(`${url.pathname}${url.search}`, stack.url), {
@@ -378,7 +404,7 @@ async function dev() {
       headers,
       body: request.body,
       redirect: 'manual',
-    }), secure);
+    }), secure, ports.door);
   }
 
   const server = Bun.serve<DevSocket>({
