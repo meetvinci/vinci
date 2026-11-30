@@ -171,8 +171,8 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 
 ### Backups
 
-- A one-person backup (`backup <id>`) is a tar of that person's volume and sandbox disk with their daemon and sandbox stopped. It holds Pi's `auth.json` and stores, the bot folders and `~/.agents`, never their rows in the API.
-  `restore <id>` puts back only that volume and disk. The person's bots, settings, devices and credentials stay as the API has them now, so bots made or deleted since the backup no longer match their folders and Pi stores.
+- A one-person backup (`backup <id>`, and each person in `nightly`) is two files, made with that person's daemon and sandbox stopped: `<id>…tar.gz`, their volume and sandbox disk (Pi's `auth.json` and stores, the bot folders, `~/.agents`), and `<id>….rows.jsonl.gz`, their rows in the API from `php artisan vinci:daemon-export` (bots, preferences, sidebar sections, settings, devices, pairing grants, credentials as ciphertext, telemetry).
+  `restore <id>` imports the rows first (`vinci:daemon-import`, one transaction: the same slug only, and credentials that decrypt with this `API_APP_KEY`, else nothing changes), then fills the volume and disk. It sets the pin to the restored server ID and restarts the hub when that changed. It leaves the `daemons` row, the account, the section modes and the file library alone. An archive without a rows file restores the volume and disk only.
 - `nightly` is a host systemd timer (`nightly install`, `BACKUP_TIME`, default 03:00, 2 hour limit).
   It backs up every person one at a time, PostgreSQL (`pg_dump`, nobody stopped: the people, logins, hub state and every daemon's rows, credentials encrypted with `API_APP_KEY`), the file library, and the deployment files, into `backups/<UTC time>/` with a `manifest.json` (tag, people, sizes, SHA-256).
 - Retention keeps every run of the `BACKUP_KEEP_DAILY` (7) newest days that have one, and the newest run of each of the `BACKUP_KEEP_WEEKLY` (4) newest weeks.
@@ -272,7 +272,7 @@ Most important first. Each is current behavior.
    Any paired device can revoke every other device of that person.
 10. **Backups and restores.**
     - A whole restore puts every volume and the database back before `apply` starts anyone. A restored pin refuses a fresh daemon; a person without one pins the fresh ID.
-    - A one-person restore leaves the API as it is: the person's rows, pin and modes are today's. Global sections hold backup-time values until **Sync now**. A device paired after the backup gets 401 and re-pairs.
+    - A one-person restore puts back the person's rows and pin from its rows file, and restarts the hub when the pin changed. Their modes, `daemons` row and account stay today's. Global sections hold backup-time values until **Sync now**. A device paired after the backup gets 401 and re-pairs.
     - `backup` and `restore` start containers with `--no-recreate`, so a backup during an upgrade does not move a person onto new deployment files.
 11. **`.env` values cannot carry `$`.** Bun and Compose both expand it. Compose warns on every call. The same file holds every secret: never give a container the whole `.env`.
 12. **Global settings overwrite.**

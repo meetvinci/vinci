@@ -112,7 +112,7 @@ It runs on the host network as root with only `NET_ADMIN`, a read-only system, n
 | `backups/<time>/` | `/opt/vinci/backups/` | One nightly run: every person's and the template's volume, the API's database, the file library, the deployment files with `.env`, and `manifest.json` with sizes and checksums. Secret. See [backups](admin.md#nightly-backups). |
 | `backups/nightly.json` | `/opt/vinci/backups/` | The last nightly run's time, result and error, for `bun deploy.ts nightly status`. |
 | `backups/offsite.json` | `/opt/vinci/backups/` | The last off-site upload and the last off-site failure with its reason, and the bucket and prefix they were for, for `bun deploy.ts nightly status`. |
-| `backups/<id>-<time>.tar.gz` | `/opt/vinci/backups/` | One person's whole volume and sandbox disk (not their rows in the API), from `backup <id>` or the copy `restore` saves first. Secret. Never deleted by retention. |
+| `backups/<id>-<time>.tar.gz` | `/opt/vinci/backups/` | One person's whole volume and sandbox disk, from `backup <id>` or the copy `restore` saves first, next to `<id>-<time>.rows.jsonl.gz`, their rows in the API. Secret. Never deleted by retention. |
 | `/etc/systemd/system/vinci-backup.service`, `.timer` | the host | The nightly backup timer. Written by `bun deploy.ts nightly install`, removed by `nightly remove`. |
 | `models.json` | `/data/pi/` in each person's volume | Model provider settings, such as a different address for a provider. Read only at start. |
 | `auth.json` | `/data/pi/` in each person's volume | Keys and logins the person adds in Settings. Plain text. |

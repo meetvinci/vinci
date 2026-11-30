@@ -214,12 +214,12 @@ What people do to listen: each bot reply has a speaker button (on a phone, in th
 
 ## The admin panel
 
-Open `https://<your team host>/admin` and log in as usual. Only emails on the admin list see it; an admin does not need to be a user and has no workspace of their own.
+Open `https://<your team host>/admin` and log in as usual. Only admins see it; an admin does not need to be a user and has no workspace of their own.
 
 - **Users** lists everyone with their workspace state. Add a user with a name and email; open one to manage them.
 - For one user, **Bots** and **Settings** show the same forms the user sees in their own app, saved straight to that user's workspace. A person's **Settings** has no *General* tab: notifications, where they go, and appearance are the person's own choices, made in their app. **Devices** lists the browsers and phones they signed in with; revoking one signs it out. Below it, **Rate limits** sets how much that person's Vinci accepts before it answers *too many requests*: requests per minute from each device and in total, pairing attempts per minute, and requests and live updates at the same time. Each field shows its default and its allowed range, and the person's Vinci refuses a value outside it. Limits are per person, not part of global settings; each save is recorded in **Activity**. People can't change their own limits.
 - **Advanced user** (a switch on the person's page) shows them the advanced settings in their own app; see [What people see](#what-people-see). Off for everyone until you turn it on, and recorded in **Activity** as `users/advanced` `on` or `off`.
-- Adding a person also creates their login account, and the panel shows their password once, with **Copy**: give it to them, since it is not shown again. **Reset password** on the person's page asks first, then shows a new one the same way; the old password stops working and every browser signed in as that person is signed out within 5 seconds, open chats included. See [Passwords and logins](#passwords-and-logins). **Remove user** also deletes their login account, except for an admin from the admin list, who keeps it to open the panel. Turning sign-in on for someone who has no login account yet (a person added before the switch to passwords) creates it and shows its password. If the accounts service does not answer, the panel says so and nothing changes. Admins in `HUB_ADMIN_EMAILS` get their account at install, not from the panel.
+- Adding a person also creates their login account, and the panel shows their password once, with **Copy**: give it to them, since it is not shown again. **Reset password** on the person's page asks first, then shows a new one the same way; the old password stops working and every browser signed in as that person is signed out within 5 seconds, open chats included. See [Passwords and logins](#passwords-and-logins). **Remove user** also deletes their login account, except for an admin from the admin list, who keeps it to open the panel. Turning sign-in on for someone who has no login account yet (a person added before the switch to passwords) creates it and shows its password. If the accounts service does not answer, the panel says so and nothing changes. The first admin gets their account at install, not from the panel.
 - **Turn off sign-in** ends all of the person's logins and stops them from logging in; turning it on again lets them log in with the password they had. **Remove user** removes their login and stops their workspace; their data stays on the server (deleting it is `bun deploy.ts purge <id>` on the server).
 - **Global settings** edits the template workspace: the team's default settings and the suggested bots. Each person follows each section or overrides it; see [Global settings and suggested bots](#global-settings-and-suggested-bots).
 - **Admins** lists who can open the panel. Add or remove admins there; the last admin cannot be removed.
@@ -301,7 +301,7 @@ People install the web app themselves and turn notifications on in **Settings �
 
 ## What people see
 
-People whose email is in the admin list see **Admin panel** in the user dropdown at the bottom of the sidebar. It opens `/admin`; the hub checks admin access on every request. **Back to app** in the admin header returns to `/rooms`.
+Admins see **Admin panel** in the user dropdown at the bottom of the sidebar. It opens `/admin`; the hub checks admin access on every request. **Back to app** in the admin header returns to `/rooms`.
 
 The app a person opens is simpler than the one a single owner gets: it hides what most people never need. Hiding is not a permission; the panel always shows you everything, whatever a person sees.
 
@@ -559,7 +559,7 @@ Docker keeps at most 30 MB of log per container (`docker compose logs` shows the
 
 ## Backups
 
-**Backups hold every secret.** Each person's backup has their model keys (`auth.json`) and their chats; the database dump has everyone's saved secrets, encrypted with `API_APP_KEY`, and the deployment files have `.env` with that key, the tunnel token, the provisioner token and the shared model keys. Anyone with a backup folder can read all of it. Keep backups readable by root only, and copy them only to a place you trust as much as the server.
+**Backups hold every secret.** Each person's backup has their model keys (`auth.json`), their chats and their saved secrets; the saved secrets, in each person's rows file and in the database dump, are encrypted with `API_APP_KEY`, and the deployment files have `.env` with that key, the tunnel token, the provisioner token and the shared model keys. Anyone with a backup folder can read all of it. Keep backups readable by root only, and copy them only to a place you trust as much as the server.
 
 ### Nightly backups
 
@@ -576,6 +576,7 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 | File | What it holds |
 | --- | --- |
 | `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for every person (disabled people too) and `template.tar.gz` for the template workspace. Someone removed is no longer backed up: back them up by hand before you remove them if you may need their data. |
+| `<id>.rows.jsonl.gz` | The same person's rows in the database: bots, settings, saved secrets (encrypted with `API_APP_KEY`), paired devices, sidebar sections and bot activity records. With `<id>.tar.gz` it restores that one person. |
 | `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (Sanctum tokens stored as hashes), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
 | `files.tar.gz` | The file library: original files and their search vectors. |
 | `deployment.tar.gz` | `.env`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
@@ -688,10 +689,10 @@ To restore from the bucket, see [Restore from the off-site copy](#restore-from-t
 bun deploy.ts backup <id>
 ```
 
-It takes a few seconds and writes `backups/<id>-<time>.tar.gz`, readable only by root. Copy it off the server, keeping it private:
+It takes a few seconds and writes `backups/<id>-<time>.tar.gz` (their volume and sandbox disk) and `backups/<id>-<time>.rows.jsonl.gz` (their rows in the database), readable only by root. The saved secrets in the second file restore only onto an install with the same `API_APP_KEY`. Copy both off the server, keeping them private:
 
 ```sh
-scp -p root@<server>:/opt/vinci/backups/<id>-<time>.tar.gz <safe folder>/
+scp -p 'root@<server>:/opt/vinci/backups/<id>-<time>.*' <safe folder>/
 ```
 
 These stay on the server until you delete them by name (`rm /opt/vinci/backups/<file>`).
@@ -705,9 +706,9 @@ bun deploy.ts restore <id> backups/<time>
 bun deploy.ts restore <id> backups/<id>-<time>.tar.gz
 ```
 
-It checks the file against the run's `manifest.json` first and refuses a damaged one, a file that does not unpack, and a file not named for that person (`<id>.tar.gz` or `<id>-<time>.tar.gz`), so a mistyped id cannot put someone else's data in their place. Then it stops that person's Vinci and sandbox, saves what is there now to `backups/<id>-<time>.tar.gz`, replaces their whole volume and sandbox disk and starts both again (their bots' home included, without its caches). Expected: `Saved the current data of <id> to backups/…` and `Restored <id> from …`. Other people are not affected.
+It checks the file against the run's `manifest.json` first and refuses a damaged one, a file that does not unpack, and a file not named for that person (`<id>.tar.gz` or `<id>-<time>.tar.gz`), so a mistyped id cannot put someone else's data in their place. It takes the rows file from the run folder (checked the same way) or from next to the file. Then it stops that person's Vinci and sandbox, saves what is there now to `backups/<id>-<time>.tar.gz` and its rows file, loads the backup's rows into the database (all or nothing: it refuses another person's rows, a damaged file, or saved secrets that do not decrypt with this install's `API_APP_KEY`, and then their Vinci runs on as before), replaces their whole volume and sandbox disk and starts both again (their bots' home included, without its caches). Expected: `Saved the current data of <id> to backups/…` and `Restored <id> from … and ….rows.jsonl.gz`. Other people are not affected.
 
-What comes back is what was in their volume and disk at backup time: their bots' chats, folders and own MCP servers, avatars, `~/.agents`, and the model keys they signed in with. Their rows in the API are not in that file and stay as they are now: the list of bots, settings, saved secrets and paired devices, so every browser keeps working. A bot made after the backup comes back with an empty chat and folder, and the chat of a bot deleted since stays unused. Only a [whole restore](#restore-a-whole-install-on-a-new-server) puts the rows back, for everyone at once. The hub is not touched:
+What the person gets back is what they had at backup time: bots, chats, saved secrets, keys, settings and devices. Their browsers paired before the backup keep working. A browser or phone they paired after it is refused once and pairs again by itself the next time they open Vinci (no PIN). When their Vinci's saved ID differs from the one the hub knows (a backup from before the id was purged and added again), the restore sets it and restarts the hub, which takes a few seconds for everyone. A backup made before backups held each person's rows has no rows file: the restore then says so and puts back only the volume and sandbox disk, and their bots, settings, devices and saved secrets stay as they are now. Their name, sign-in, advanced switch and login account are not in a backup. Neither are their files in the file library. The hub is otherwise not touched:
 
 - **The audit trail keeps everything**, including rows about changes the restore has just undone. The restore itself writes no row; it shows in the shell where you ran it.
 - **Section modes stay as they are now.** A section that follows global holds the global values from backup time until the next global change. In the panel, open **Global settings** and press **Sync now** so it gets today's values (`sync status` still says *in sync* until then). A section switched to global after the backup keeps the person's old values until that sync.
