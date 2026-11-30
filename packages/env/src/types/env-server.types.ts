@@ -28,7 +28,7 @@ export const envServerSchema = {
 
   MOBILE_SCHEME: z.string().trim().min(1).default('vinci'),
 
-  HUB_DATA_MCP: z.stringbool().default(false),
+  HUB_DAEMON_PORT: z.coerce.number().int().min(0).max(65535).default(47191),
   HUB_HOST: z.string().trim().min(1).default('127.0.0.1'),
   HUB_PORT: z.coerce.number().int().min(1).max(65535).default(47192),
   HUB_WEB_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:47190'),

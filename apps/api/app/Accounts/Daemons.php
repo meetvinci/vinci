@@ -4,6 +4,7 @@ namespace App\Accounts;
 
 use App\Models\Daemon;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 // The people of the install: each is an account with a daemon. The hub's admin panel changes them and then has the
@@ -34,8 +35,19 @@ class Daemons
      */
     public function create(string $slug, string $name, string $email): array
     {
+        try {
+            return $this->insert($slug, $name, $email);
+        } catch (UniqueConstraintViolationException) {
+            // Two creates at once: the unique slug, user or email decided, and the loser is told why.
+            return ['error' => Daemon::query()->where('slug', $slug)->exists() ? 'slug_taken' : 'email_taken'];
+        }
+    }
+
+    /** @return array{error: string}|array{daemon: array<string, mixed>, created: bool, password?: string} */
+    private function insert(string $slug, string $name, string $email): array
+    {
         return DB::transaction(function () use ($slug, $name, $email) {
-            if (Daemon::query()->where('slug', $slug)->lockForUpdate()->exists()) {
+            if (Daemon::query()->where('slug', $slug)->exists()) {
                 return ['error' => 'slug_taken'];
             }
 
@@ -53,13 +65,14 @@ class Daemons
         });
     }
 
-    // A create whose apply failed, taken back as if it never happened: the slug is free again, and the account goes
-    // when the create made it and it is not an admin.
+    // A create whose apply failed, taken back: the person is removed, and the account goes when the create made it and
+    // it is not an admin. The apply may have made their volume, so the row stays, removed, and keeps the slug until
+    // `bun deploy.ts purge`, as a removal does: a later person never inherits that volume or a pin to its daemon.
     public function undo(Daemon $daemon, bool $withAccount): void
     {
         DB::transaction(function () use ($daemon, $withAccount) {
             $user = $daemon->user;
-            $daemon->delete();
+            $daemon->update(['user_id' => null, 'is_enabled' => false, 'removed_at' => now(), 'token_version' => $daemon->token_version + 1]);
 
             if ($withAccount && $user !== null && ! $user->is_admin) {
                 $this->accounts->delete($user->email);

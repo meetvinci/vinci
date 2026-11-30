@@ -381,6 +381,8 @@ async function dev() {
         ...process.env,
         HUB_HOST: '127.0.0.1',
         HUB_PORT: String(ports.hub),
+        // The dev daemon calls the API itself, and its own port is 47191: the hub's daemon listener takes any free port.
+        HUB_DAEMON_PORT: '0',
         HUB_WEB_URL: `http://127.0.0.1:${ports.web}`,
         HUB_PUBLIC_URL: publicUrl,
         // The API lists the dev person and the template; only the dev person has a daemon here.
