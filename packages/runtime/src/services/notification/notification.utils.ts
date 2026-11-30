@@ -3,7 +3,7 @@ import { replySilent } from '@repo/contracts/universal';
 import { match, P } from 'ts-pattern';
 import { COLLABORATION } from '../collaboration/collaboration.constants';
 import { questionDocument } from '../question/question.constants';
-import { runtimeToolApproval } from '../runtime/runtime.constants';
+import { runtimeBotConversations, runtimeToolApproval } from '../runtime/runtime.constants';
 import { NOTIFICATION_RECENT_LIMIT } from './notification.constants';
 import type { NotificationItem, NotificationServiceDeps } from '../../types/notification.types';
 import type { Context } from '@earendil-works/chord/context';
@@ -80,27 +80,30 @@ export function notificationCommitIsRelevant(changes: readonly PiDurableTypes.Co
   return attention.replies.length > 0 || attention.failures.length > 0 || attention.shouldRebuild;
 }
 
-export async function notificationReplyIsForOwner({ harness }: NotificationServiceDeps, entry: PiDurableTypes.EntryRecord, context: Context) {
-  return harness.commit(async (tx) => {
+// A reply is for the user unless it answers another bot outside the bot's main chat, where the user does not read it.
+export async function notificationReplyIsForOwner({ harness, botId }: NotificationServiceDeps, entry: PiDurableTypes.EntryRecord, context: Context) {
+  const input = await harness.commit(async (tx) => {
     return notificationReadInput();
 
-    async function notificationReadInput(cursor?: PiDurableTypes.Cursor): Promise<boolean> {
+    async function notificationReadInput(cursor?: PiDurableTypes.Cursor): Promise<PiDurableTypes.EntryRecord | undefined> {
       const page = await tx.scanEntries({
         conversationId: entry.conversationId,
         maxEntryId: entry.id,
         order: 'descending',
       }, 50, cursor);
 
-      const input = page.items.find((item) => COLLABORATION.turnInputs.has(item.kind));
-
-      return match(input)
-        .with({ kind: P.union(COLLABORATION.message, COLLABORATION.reply) }, () => false)
-        .with(P.nonNullable, () => true)
-        .otherwise(() => match(page.next)
+      return page.items.find((item) => COLLABORATION.turnInputs.has(item.kind))
+        ?? match(page.next)
           .with(P.nonNullable, notificationReadInput)
-          .otherwise(() => true));
+          .otherwise(() => undefined);
     }
   }, context);
+
+  return match(input)
+    .with({ kind: P.union(COLLABORATION.message, COLLABORATION.reply) }, async () => (
+      (await harness.snapshot(runtimeBotConversations, botId, context))?.conversationId === entry.conversationId
+    ))
+    .otherwise(() => true);
 }
 
 export async function notificationPendingItems(
