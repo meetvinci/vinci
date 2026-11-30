@@ -49,7 +49,8 @@ class AppServiceProvider extends ServiceProvider
             ?->user()->whereNull('disabled_at')->first());
         // The OAuth consent and connected-apps pages speak the browser's language, with the apps' own messages.
         View::composer(['authorize', 'connected-apps'], function ($view) {
-            $locale = request()->getPreferredLanguage(['en', 'de', 'es', 'fr', 'pt-PT']);
+            // Symfony answers pt_PT; the messages folder and the lang attribute say pt-PT.
+            $locale = str_replace('_', '-', request()->getPreferredLanguage(['en', 'de', 'es', 'fr', 'pt-PT']));
             $folder = is_dir(resource_path('messages')) ? resource_path('messages') : base_path('../../packages/i18n/messages');
             $view->with('locale', $locale)
                 ->with('messages', json_decode(file_get_contents("$folder/$locale/connect.json"), true, flags: JSON_THROW_ON_ERROR));
