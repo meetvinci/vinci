@@ -303,7 +303,13 @@ async function checkLogin(server: string, host: string, admin: string) {
 // the last check runs out.
 async function checkLogout(host: string, access: string) {
   const origin = `https://${host}`;
-  const logout = await fetch(`${origin}${LOGOUT}`, { headers: { cookie: access }, redirect: 'manual' });
+
+  // A POST from the site itself, as the web app sends it: Laravel's CSRF check accepts Sec-Fetch-Site: same-origin.
+  const logout = await fetch(`${origin}${LOGOUT}`, {
+    method: 'POST',
+    headers: { 'cookie': access, 'sec-fetch-site': 'same-origin' },
+    redirect: 'manual',
+  });
 
   await Bun.sleep(SESSION_TRUST_MS);
 

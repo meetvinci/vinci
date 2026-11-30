@@ -23,13 +23,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => 'ok');
 
-// The login, public through the edge. Only the form needs a session, for its CSRF token.
+// The login, public through the edge. The form and logout need a session, for the CSRF check.
 Route::prefix('auth')->group(function () {
     Route::middleware('web')->group(function () {
         Route::get('login', [LoginController::class, 'form']);
         Route::post('login', [LoginController::class, 'login'])->middleware('throttle:30,1');
+        Route::post('logout', [LoginController::class, 'logout']);
     });
-    Route::get('logout', [LoginController::class, 'logout']);
     Route::any('required', [LoginController::class, 'required']);
 });
 

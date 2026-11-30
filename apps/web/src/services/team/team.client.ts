@@ -52,6 +52,15 @@ export async function teamOverride({ section }: TeamOverrideParams): Promise<voi
   }
 }
 
+export async function teamSignOut(): Promise<void> {
+  await fetch(TEAM.signOutPath, {
+    method: 'POST',
+    cache: 'no-store',
+    redirect: 'manual',
+  }).catch(() => undefined);
+  location.assign(TEAM.signInPath);
+}
+
 export async function teamPasswordChange(input: TeamPasswordInput): Promise<void> {
   const response = await fetch(TEAM.passwordPath, {
     method: 'POST',

@@ -44,7 +44,7 @@ flowchart TB
 - `deploy/caddy/caddy.compose.yaml` is always in `COMPOSE_FILE`. `apply` refuses a list without it and a leftover `VINCI_AUTH=access`.
 - Caddy only checks that a `vinci_session` cookie exists. A visit without it goes to the API's `/auth/required`, which redirects to `/auth/login`. Caddy vouches for nobody.
 - A page load whose cookie the hub refuses with 401 goes to the login page too. RPC and file requests keep the 401.
-- A login is a Sanctum personal access token, valid 7 days (`App\Accounts\Sessions`). The cookie is HttpOnly, Secure and SameSite=Lax. `/auth/logout` deletes the token.
+- A login is a Sanctum personal access token, valid 7 days (`App\Accounts\Sessions`). The cookie is HttpOnly, Secure and SameSite=Lax. `POST /auth/logout` deletes the token (a `GET` there is a 405).
 - Wrong passwords: 5 per email and address a minute, 20 per email an hour (`LoginLimits`); `php artisan cache:clear` lifts the locks.
 - Open sockets are checked again every 5 s and closed with 1008 when the API refuses the login.
 - The admin panel changes people through the API's `/internal/daemons` and `/internal/admins` routes, and resets passwords with `/internal/users/{email}/password`. A reset or removal ends every login of that person.

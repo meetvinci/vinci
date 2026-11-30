@@ -270,7 +270,7 @@ A person on their own installs the same thing as a team. There is no smaller ver
 
 Caddy (`deploy/caddy/caddy.compose.yaml`) gets a Let's Encrypt certificate for `VINCI_PUBLIC_HOST`, sends `/auth/*` to the Laravel API (`apps/api`), which shows the login page at `/auth/login`, and everything else to the hub. A login is a [Laravel Sanctum](https://laravel.com/docs/sanctum) token in the `vinci_session` cookie (HttpOnly, Secure, SameSite=Lax), one per browser, stored in PostgreSQL. The hub asks the API whose login a cookie is on every request (`GET /internal/session`, on the network only the two share, with `API_INTERNAL_TOKEN`), trusts the answer for at most 5 seconds, and checks every open connection again every 5 seconds. So ending a login in the API ends it everywhere at once:
 
-- **Sign out** (`/auth/logout`) deletes this browser's login, not only its cookie: a copy of the cookie stops working too.
+- **Sign out** (a `POST` to `/auth/logout`; a link to it does nothing) deletes this browser's login, not only its cookie: a copy of the cookie stops working too.
 - **Change password** (avatar menu → **Settings** → **General**, or **Change password** in the admin panel's header) asks for the current password and ends the person's other logins; this browser stays signed in.
 - **Reset password** in the admin panel, and `vinci:user` for an existing account, end all of that person's logins; so does **Remove**. **Disable** ends them too, with the person's OAuth tokens, and the login page refuses the account (`disabled_at` in `users`) like a wrong password until it is enabled again; its password stays.
 - A login lasts at most 7 days, then the login page comes back.
