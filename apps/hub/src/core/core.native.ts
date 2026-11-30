@@ -1,8 +1,7 @@
 import { env } from '@repo/env/server';
 import { Errors, isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { match, P } from 'ts-pattern';
 import { makeAccountsService } from '../services/accounts/accounts.service';
 import { makeAdminService } from '../services/admin/admin.service';
@@ -13,6 +12,7 @@ import { makePairingService } from '../services/pairing/pairing.service';
 import { makeProvisionerService } from '../services/provisioner/provisioner.service';
 import { makeUserService } from '../services/user/user.service';
 import { coreAuditRecord, coreAuditStatus } from './core-audit.native';
+import { coreDaemonServer } from './core-daemon.native';
 import { coreServer } from './core-server.native';
 import type * as CoreTypes from '../types/core.types';
 
@@ -20,6 +20,8 @@ const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 const START_BY = 'hub start';
 const ADOPT_BY = 'apply';
 const ADOPT_CHECK_MS = 2000;
+const START_API_WAIT_MS = 120_000;
+const START_API_RETRY_MS = 2000;
 
 export async function coreNativeRun(): Promise<void> {
   const publicUrl = match(env.HUB_PUBLIC_URL)
@@ -38,35 +40,27 @@ export async function coreNativeRun(): Promise<void> {
     throw new Errors.INTERNAL_ERROR({ internal: 'PROVISIONER_TOKEN is required with PROVISIONER_URL' });
   }
 
-  const directory = resolve(env.HUB_DATA_DIR.replace(/^~(?=\/|$)/u, homedir()));
-  const daemons = await makeDaemonService({ directory });
   const provisioner = makeProvisionerService({ url: env.PROVISIONER_URL, token: env.PROVISIONER_TOKEN });
-  const audit = makeAuditService({ directory });
+  const audit = makeAuditService(accountsConfig);
 
   const accounts = makeAccountsService({ ...accountsConfig, audit });
+  const daemons = makeDaemonService({ accounts });
 
-  const admins = await makeAdminService({
-    directory,
-    seed: env.HUB_ADMIN_EMAILS,
+  const admins = makeAdminService({ accounts });
+
+  const users = makeUserService({
     provisioner,
     accounts,
-  });
-
-  const users = await makeUserService({
-    directory,
-    provisioner,
-    daemons,
-    accounts,
-    admins,
+    addresses: env.HUB_DAEMONS ?? null,
   });
 
   const services: CoreTypes.CoreServices = {
     users,
     daemons,
     global: await makeGlobalService({
-      directory,
       users,
       daemons,
+      accounts,
     }),
     pairing: makePairingService({ daemons }),
     admins,
@@ -83,41 +77,7 @@ export async function coreNativeRun(): Promise<void> {
 
   const server = coreServer(services, publicUrl);
 
-  const dataServer = env.HUB_DATA_MCP ? Bun.serve({
-    hostname: env.HUB_HOST,
-    port: 47191,
-    routes: {
-      '/mcp/files': { PUT: (request) => fetch(new URL('/api/files/upload-content', accountsConfig.url), {
-        method: 'PUT',
-        headers: {
-          authorization: request.headers.get('authorization') ?? '',
-          'content-type': 'application/octet-stream',
-          'content-length': request.headers.get('content-length') ?? '0',
-        },
-        body: request.body,
-        redirect: 'error',
-      }) },
-      '/mcp': { POST: (request) => {
-        const headers = new Headers();
-
-        for (const name of ['authorization', 'accept', 'content-type', 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'origin']) {
-          const value = request.headers.get(name);
-
-          if (value !== null) {
-            headers.set(name, value);
-          }
-        }
-
-        return fetch(new URL('/internal/mcp', accountsConfig.url), {
-          method: 'POST',
-          headers,
-          body: request.body,
-          redirect: 'error',
-        });
-      } },
-    },
-    fetch: () => new Response(null, { status: 405 }),
-  }) : undefined;
+  const daemonServer = coreDaemonServer(accountsConfig.url);
 
   const adopting = setInterval(() => void coreNativeGlobalAdopt(services), ADOPT_CHECK_MS);
 
@@ -129,6 +89,7 @@ export async function coreNativeRun(): Promise<void> {
     message: 'Hub started',
     host: env.HUB_HOST,
     port: server.port,
+    daemonPort: daemonServer.port,
     web: env.HUB_WEB_URL,
     provisioner: env.PROVISIONER_URL ?? null,
     accounts: accountsConfig.url,
@@ -137,9 +98,8 @@ export async function coreNativeRun(): Promise<void> {
 
   await stopped;
   clearInterval(adopting);
-  await dataServer?.stop(true);
+  await daemonServer.stop(true);
   await server.stop(true);
-  services.audit.actions.close();
   log.info({ tag: 'hub', message: 'Hub stopped' });
 }
 
@@ -151,9 +111,21 @@ async function coreNativeGlobalAdopt(services: CoreTypes.CoreServices): Promise<
   }));
 }
 
+async function coreNativeApiWait(services: CoreTypes.CoreServices, deadline: number): Promise<void> {
+  if (!await services.global.queries.isBroken() || Date.now() >= deadline) {
+    return;
+  }
+
+  await sleep(START_API_RETRY_MS, null, { ref: false });
+  await coreNativeApiWait(services, deadline);
+}
+
 async function coreNativeGlobalStart(services: CoreTypes.CoreServices): Promise<void> {
+  await coreNativeApiWait(services, Date.now() + START_API_WAIT_MS);
+
   const version = env.HUB_VERSION;
-  const isStarted = version !== undefined && await services.global.queries.isStarted({ version, row: services.audit.queries.lastStart({ by: START_BY }) });
+  const row = await services.audit.queries.lastStart({ by: START_BY });
+  const isStarted = version !== undefined && await services.global.queries.isStarted({ version, row });
 
   await match(isStarted)
     .with(true, () => log.info({
@@ -184,7 +156,7 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
     return coreAuditStatus(isAppError(error) ? error.code : undefined);
   });
 
-  coreAuditRecord(services, {
+  await coreAuditRecord(services, {
     by: START_BY,
     kind: 'change',
     action: 'global/sync',
@@ -192,9 +164,9 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
   });
 
   await match({ version, status })
-    .with({ version: P.string, status: 200 }, ({ version: synced }) => services.global.actions.started({
+    .with({ version: P.string, status: 200 }, async ({ version: synced }) => services.global.actions.started({
       version: synced,
-      row: services.audit.queries.lastStart({ by: START_BY }),
+      row: await services.audit.queries.lastStart({ by: START_BY }),
     }).catch((error: unknown) => log.error({
       tag: 'hub',
       message: 'The global sync at start is not recorded; the next start runs it again',

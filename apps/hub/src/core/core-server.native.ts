@@ -90,7 +90,7 @@ async function coreServerHandle(
     }
 
     const isAdminPath = url.pathname.startsWith('/admin');
-    const user = isAdminPath ? null : await services.users.queries.find({ email: identity.email });
+    const user = isAdminPath ? null : services.users.queries.session({ identity });
 
     if (!user) {
       return await coreServerAdmin(services, {
@@ -140,9 +140,9 @@ function coreServerIdentity(services: CoreTypes.CoreServices, request: Request):
 async function coreServerAdmin(services: CoreTypes.CoreServices, context: CoreTypes.CoreAdminContext): Promise<Response> {
   const { request, url, identity } = context;
 
-  if (!await services.admins.queries.has({ email: identity.email })) {
+  if (!identity.isAdmin) {
     if (coreRefusalWanted(request)) {
-      return coreServerRefusal(context, await coreServerRefusalReason(services, context));
+      return coreServerRefusal(context, coreServerRefusalReason(context));
     }
 
     throw new Errors.FORBIDDEN({ internal: url.pathname.startsWith('/admin') ? 'This login is not an admin' : 'No hub user has this login' });
@@ -161,14 +161,12 @@ async function coreServerAdmin(services: CoreTypes.CoreServices, context: CoreTy
     });
 }
 
-async function coreServerRefusalReason(services: CoreTypes.CoreServices, { url, identity }: CoreTypes.CoreAdminContext): Promise<CoreTypes.CoreRefusal['reason']> {
+function coreServerRefusalReason({ url, identity }: CoreTypes.CoreAdminContext): CoreTypes.CoreRefusal['reason'] {
   if (url.pathname.startsWith('/admin')) {
     return 'not-admin';
   }
 
-  const users = services.provisioner.queries.isConfigured() ? await services.provisioner.queries.list().catch(() => []) : [];
-
-  return users.some((user) => user.email === identity.email && !user.enabled) ? 'sign-in-off' : 'no-user';
+  return identity.daemon?.enabled === false ? 'sign-in-off' : 'no-user';
 }
 
 async function coreServerRefusal({ url, identity }: CoreTypes.CoreAdminContext, reason: CoreTypes.CoreRefusal['reason']): Promise<Response> {
@@ -221,8 +219,8 @@ async function coreServerWhoami(services: CoreTypes.CoreServices, { identity, us
     name: user.name ?? null,
     user: user.id,
     serverId: daemon?.serverId ?? null,
-    isAdvanced: user.advanced === true,
-    isAdmin: await services.admins.queries.has({ email: identity.email }),
+    isAdvanced: user.advanced,
+    isAdmin: identity.isAdmin,
     sections: services.global.queries.sections({ id: user.id }).map(({ id, mode }) => ({ id, mode })),
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -241,7 +239,7 @@ async function coreServerOverride(services: CoreTypes.CoreServices, context: Cor
     return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  if (user.advanced !== true) {
+  if (!user.advanced) {
     throw new Errors.FORBIDDEN({ internal: `${user.id} is not an advanced user and cannot override ${section.data}` });
   }
 
@@ -355,7 +353,7 @@ async function coreServerForward({ request, publicUrl }: CoreTypes.CoreIncoming,
   });
 }
 
-function coreServerTarget(base: string, url: URL): URL {
+export function coreServerTarget(base: string, url: URL): URL {
   const target = new URL(base);
   target.pathname = url.pathname;
   target.search = url.search;

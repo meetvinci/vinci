@@ -110,6 +110,7 @@
   "ui_tool_bot_question_secret_invalid": "O segredo precisa de um nome em maiúsculas como STRIPE_API_KEY e de um a dez anfitriões públicos como api.stripe.com ou *.example.com.",
   "ui_tool_bot_question_secret_saved": "O proprietário guardou {name} para {hosts}. Leia-o como ${name} nos comandos, apenas para pedidos a esses anfitriões, e nunca o imprima.",
   "ui_secret_prompt": "Segredos guardados, com os anfitriões para os quais cada um pode ser enviado. Os comandos de shell leem cada um como $NAME. Nunca imprima um segredo nem o envie para outro lado; peça um em falta com bot_secret.",
+  "ui_secret_redact_unavailable": "O resultado desta chamada de ferramenta foi retido: não foi possível verificar agora se contém segredos. Tente a chamada de novo daqui a pouco.",
   "ui_sandbox_lost": "A sandbox onde as ferramentas dos bots são executadas parou durante esta chamada de ferramenta, por isso a chamada não terminou e o seu efeito é desconhecido. A próxima chamada de ferramenta liga-se novamente a ela.",
   "ui_mcp_sandbox_unavailable": "Os servidores MCP que executam um comando estão desativados: a sandbox onde correm, tal como as ferramentas dos bots, não está em execução, e nunca correm noutro lugar. Peça ao seu administrador que a verifique (bun deploy.ts status no servidor).",
   "ui_mcp_sandbox_missing": "O comando {command} não está instalado na sandbox onde este servidor MCP é executado. Peça ao seu administrador que o adicione à sandbox ou altere o comando do servidor.",

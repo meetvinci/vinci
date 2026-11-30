@@ -1,5 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { chmodSync, chownSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -9,21 +9,19 @@ import { parseArgs } from 'node:util';
 const root = path.resolve(import.meta.dir, '..');
 const dockerfile = path.join(root, 'deploy/docker/Dockerfile');
 const targets = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api', 'indexer'];
-const usersFile = 'users.yaml';
-const lockFile = 'users.yaml.lock';
+// One change at a time: a by-hand apply, the provisioner's, the nightly backup and a restore take it.
+const lockFile = 'apply.lock';
 // The first admin's password, written by cloud-init; the provisioner deletes it once that admin changed theirs.
 const firstPasswordFile = 'admin-password';
 const lockStaleMs = 10 * 60 * 1000;
-const hubData = 'hub';
 // Created once and never recreated by apply: recreating the hub drops every WebSocket, and the provisioner runs apply.
 const singletons = ['hub', 'provisioner'];
 const userId = /^[a-z\d][a-z\d-]{0,62}$/u;
 // The hidden template workspace (global settings and suggested bots): a daemon like a person's that no one logs into.
-// Apply always keeps it; no person may have its id.
+// The API always has it; no person may have its id.
 const templateId = 'template';
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-const namePattern = /^[^\p{Cc}]{1,100}$/u;
-const daemonUid = 1000;
+// Where each daemon calls the API: the hub's internal listener, which forwards to the API.
+const daemonApiUrl = 'http://hub:47191';
 const provisionerTokenLength = 32;
 const provisionerBodyLimit = 64 * 1024;
 // Overridable only so `cloudflare apply` can be proven against a local stub.
@@ -53,20 +51,21 @@ const internalRanges = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8
 // No leading zeros: iptables reads 010.0.0.1 as octal, 8.0.0.1.
 const internalAllowPattern = /^(?<address>(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)):(?<port>\d{1,5})$/u;
 const backupsFolder = 'backups';
-// One nightly run: backups/<UTC time>/ with each volume, the hub folder, the API's database, the deployment files and
-// manifest.json.
+// Next to each volume archive (`<id>.tar.gz`, `<id>-<time>.tar.gz`): that daemon's rows in the API, as
+// `php artisan vinci:daemon-export` writes them, gzipped.
+const rowsSuffix = '.rows.jsonl.gz';
+// One nightly run: backups/<UTC time>/ with each volume, the API's database, the deployment files and manifest.json.
 const nightlyFolder = /^\d{4}-\d{2}-\d{2}T\d{6}Z$/u;
 const nightlyStatusFile = path.join(backupsFolder, 'nightly.json');
 const nightlyManifest = 'manifest.json';
-const nightlyHubFile = 'hub.tar.gz';
 const nightlyDatabaseFile = 'postgres.sql.gz';
 const nightlyLibraryFile = 'files.tar.gz';
 const nightlyDeploymentFile = 'deployment.tar.gz';
 // The edge: Caddy, in front of the Laravel API's login and the hub. It publishes 80 and 443 itself, or, with the
 // optional Cloudflare Tunnel (cloudflared.compose.yaml), serves plain HTTP to cloudflared only.
 const edgeFile = 'caddy.compose.yaml';
-// What a fresh server needs next to the volumes and the hub folder; COMPOSE_FILE in .env may name more.
-const deploymentFiles = ['.env', usersFile, 'users.compose.yaml', 'compose.yaml', edgeFile, 'daemon.yaml', 'sandbox.yaml', 'deploy.ts'];
+// What a fresh server needs next to the volumes and the database; COMPOSE_FILE in .env may name more.
+const deploymentFiles = ['.env', 'users.compose.yaml', 'compose.yaml', edgeFile, 'daemon.yaml', 'sandbox.yaml', 'deploy.ts'];
 const laravelSecretLength = 32;
 // `check`: what a production server needs, and the least a test server gets away with (a warning, not a failure).
 const serverMemoryGib = 3.7;
@@ -147,16 +146,12 @@ interface CloudflareDeletion {
   route: string;
 }
 
+// A daemon as `php artisan vinci:daemons` prints it: a person's, or the template's. The token is the one the
+// daemon calls the API with; a disabled daemon has none.
 interface Person {
-  name: string;
-  email: string;
   enabled: boolean;
   advanced: boolean;
-}
-
-interface Team {
-  users: Map<string, Person>;
-  admins: string[];
+  token: string | null;
 }
 
 type UserState = 'running' | 'starting' | 'stopped' | 'unknown';
@@ -245,71 +240,32 @@ function imageVersion(): string {
   return git(['tag', '--points-at', 'HEAD']).split('\n').includes(`v${version}`) ? version : `${version} (${git(['rev-parse', '--short=7', 'HEAD'])})`;
 }
 
-function isEmail(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 254 && emailPattern.test(value);
+// The people and the template, from the API, the only list of them. The output holds every daemon's token: it stays in
+// this process. The API must be running (applyTeam starts it).
+async function people(): Promise<Map<string, Person>> {
+  const output = await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:daemons']);
+  const { daemons } = JSON.parse(output) as { daemons: (Omit<Person, 'token'> & { slug: string; daemon_token: string | null })[] };
+
+  const isValid = Array.isArray(daemons) && daemons.some(({ slug }) => slug === templateId)
+    && daemons.every(({ slug, enabled, advanced }) => userId.test(slug) && typeof enabled === 'boolean' && typeof advanced === 'boolean');
+
+  if (!isValid) {
+    fail('php artisan vinci:daemons printed no valid list of daemons with the template.');
+  }
+
+  const sorted = [...daemons].sort((a, b) => Number(b.slug === templateId) - Number(a.slug === templateId));
+
+  return new Map(sorted.map(({ slug, enabled, advanced, daemon_token: token }) => [slug, {
+    enabled,
+    advanced,
+    token,
+  }]));
 }
 
-function isValidPerson(person: Person): boolean {
-  return isEmail(person.email) && namePattern.test(person.name) && person.name.trim() === person.name && typeof person.enabled === 'boolean'
-    && typeof person.advanced === 'boolean';
-}
-
-// An entry is an email (name = id, enabled, not advanced) or { email, name?, enabled?, advanced? }. `advanced` only
-// shows that person the app's advanced settings; it changes nothing the daemon allows.
-function readPerson(id: string, value: unknown): Person {
-  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-    const { email, name = id, enabled = true, advanced = false } = value as Record<string, unknown>;
-
-    return { name: String(name), email: String(email).toLowerCase(), enabled: enabled as boolean, advanced: advanced as boolean };
-  }
-
-  return { name: id, email: String(value).toLowerCase(), enabled: true, advanced: false };
-}
-
-// users.yaml is the one list of people: `users: { <id>: <email> | { email, name, enabled, advanced } }`, and the admin panel's
-// `admins: [<email>]`, who may log in at Cloudflare too. `-` reads it from stdin, for example over ssh.
-function team(file = usersFile): Team {
-  if (file !== '-' && !existsSync(file)) {
-    fail(`${file} not found: pass the team's users.yaml, or - to read it from stdin.`);
-  }
-
-  const parsed: unknown = Bun.YAML.parse(readFileSync(file === '-' ? 0 : file, 'utf8'));
-  const document = parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
-  const list = 'users' in document ? document.users ?? {} : null;
-  const admins = document.admins ?? [];
-
-  if (!list || typeof list !== 'object' || Array.isArray(list)) {
-    fail('users.yaml must hold a `users:` map of user id to email.');
-  }
-
-  const entries = Object.entries(list).map(([id, value]) => [id, readPerson(id, value)] as const);
-  const invalid = entries.filter(([id, person]) => !userId.test(id) || id === templateId || !isValidPerson(person));
-
-  if (invalid.length > 0) {
-    fail(`users.yaml: each id must be lowercase letters, digits and dashes (not ${templateId}, which the template workspace has), each user an email, an optional name, and enabled and advanced true or false: ${invalid.map(([id]) => id).join(', ')}`);
-  }
-
-  if (new Set(entries.map(([, person]) => person.email)).size !== entries.length) {
-    fail('users.yaml: each email must appear once.');
-  }
-
-  if (!Array.isArray(admins) || !admins.every(isEmail)) {
-    fail('users.yaml: `admins:` must be a list of emails.');
-  }
-
-  return { users: new Map(entries), admins: [...new Set(admins.map((email: string) => email.toLowerCase()))] };
-}
-
-function writeTeam({ users, admins }: Team) {
-  const people = [...users].map(([id, { advanced, ...person }]) => [id, advanced ? { ...person, advanced } : person]);
-  const content = Bun.YAML.stringify({ users: Object.fromEntries(people), admins }, null, 2);
-
-  writeAtomic(usersFile, `# The team's people and the admin panel's admins. The provisioner rewrites this file; comments do not survive.\n${content}\n`, 0o600);
-}
-
-// Users with a daemon and a login; a disabled user keeps only their volume and owner-socket folder.
-function enabledIds({ users }: Team): string[] {
-  return [...users].filter(([, person]) => person.enabled).map(([id]) => id);
+// Daemons that run: the template and each enabled person. A disabled person keeps only their volume and owner-socket
+// folder.
+function enabledIds(current: Map<string, Person>): string[] {
+  return [...current].filter(([, person]) => person.enabled).map(([id]) => id);
 }
 
 // Compose's own project name, so volume and network names follow COMPOSE_PROJECT_NAME when it is set.
@@ -401,18 +357,12 @@ const disksMoveScript = [
 // folders and the bots' home on their disk, the shared skills of that volume and, read only, the folder the daemon
 // shares with it. The
 // template workspace gets the same, with the id `template`.
-function renderCompose(ids: string[], current: Team): string {
+function renderCompose(ids: string[], current: Map<string, Person>): string {
+  // Each daemon calls the API with its own token, through the hub. The template has one too.
   function daemonEnvironment(id: string) {
-    const person = current.users.get(id);
+    const token = current.get(id)?.token;
 
-    if (!person) {
-      return {};
-    }
-
-    const encoded = Buffer.from(person.email).toString('base64');
-    const signingKey = envValue('API_INTERNAL_TOKEN') ?? fail('API_INTERNAL_TOKEN is required');
-    const signature = createHmac('sha256', signingKey).update(`mcp:${encoded}`).digest('hex');
-    return { VINCI_DATA_MCP_TOKEN: `daemon.${encoded}.${signature}` };
+    return token ? { VINCI_API_URL: daemonApiUrl, VINCI_API_TOKEN: token } : {};
   }
 
   const services = Object.fromEntries(ids.flatMap((id) => [[`daemon-${id}`, {
@@ -446,7 +396,7 @@ function renderCompose(ids: string[], current: Team): string {
   const hub = { networks: Object.fromEntries(ids.map((id) => [`user-${id}`, {}])) };
 
   return [
-    '# Written by `bun deploy.ts apply` from users.yaml. Do not edit: edit users.yaml and run apply again.',
+    '# Written by `bun deploy.ts apply` from the people in the API. Do not edit: change people in the admin panel, or run apply again.',
     Bun.YAML.stringify({
       services: { ...services, hub },
       networks: Object.fromEntries(ids.flatMap((id) => [[`user-${id}`, daemonNetwork(id)], [`sandbox-${id}`, daemonNetwork(`sandbox:${id}`)]])),
@@ -455,60 +405,17 @@ function renderCompose(ids: string[], current: Team): string {
   ].join('\n');
 }
 
-function renderUsers({ users }: Team, ids: string[]): string {
-  const daemon = (id: string) => ({ daemonUrl: `http://daemon-${id}:47191`, socketPath: `/ipc/${id}/rpc.sock` });
-
-  const entries = ids.map((id) => {
-    const person = users.get(id);
-
-    return [person?.email, { id, name: person?.name, ...daemon(id), ...(person?.advanced ? { advanced: true } : {}) }];
-  });
-
-  // The template has no email: no login routes to it, only the admin panel through the hub.
-  return `${JSON.stringify({ users: Object.fromEntries(entries), template: daemon(templateId) }, null, 2)}\n`;
-}
-
-// The people this apply gives a new, empty data volume: the hub makes each follow every global section, as if added in
-// the panel (admin.md, Global settings), and then deletes the file, so a list never outlives the hub acting on it.
-// Someone whose volume already exists (data from before global settings) is never listed. A list the hub has not
-// consumed yet (it was down, or the apply failed before it started) is kept, so running apply again after a failure
-// still counts the people it created as new. Only apply writes this file; only the hub deletes it.
-function newUnread(file: string): string[] {
-  try {
-    const { users } = JSON.parse(readFileSync(file, 'utf8'));
-
-    return Array.isArray(users) ? users : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeNew(ids: string[]) {
-  const file = path.join(hubData, 'new-users.json');
-  const unread = newUnread(file);
+// The people this apply gives a new, empty data volume: the API marks them, and the hub makes each follow every global
+// section, as if added in the panel (admin.md, Global settings), then clears the mark. Someone whose volume already
+// exists (data from before global settings) is never marked. A mark the hub has not cleared yet stays, so running apply
+// again after a failure still counts the people it created as new.
+async function markNew(ids: string[]) {
   const volumes = new Set((await docker(['volume', 'ls', '--quiet'])).split('\n'));
   const prefix = `${await project()}_data-`;
-  const users = ids.filter((id) => !volumes.has(`${prefix}${id}`) || unread.includes(id));
+  const created = ids.filter((id) => !volumes.has(`${prefix}${id}`));
 
-  if (users.length === 0) {
-    rmSync(file, { force: true });
-    return;
-  }
-
-  writeAtomic(file, `${JSON.stringify({ users })}\n`, 0o644);
-}
-
-// The hub (uid 1000) owns its folder. Group root lets the provisioner, root without capabilities, replace users.json.
-function hubFolder() {
-  if (!existsSync(hubData)) {
-    mkdirSync(hubData, { mode: 0o770 });
-  }
-
-  const { uid, gid, mode } = statSync(hubData);
-
-  if (process.getuid?.() === 0 && (uid !== daemonUid || gid !== 0 || (mode & 0o777) !== 0o770)) {
-    chownSync(hubData, daemonUid, 0);
-    chmodSync(hubData, 0o770);
+  if (created.length > 0) {
+    await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:daemons-new', ...created]);
   }
 }
 
@@ -587,7 +494,7 @@ function disksGrowth(ids: string[]): number {
   }, 0);
 }
 
-// People's disks are sparse: together they may promise more than the server has. Warn, so the hub's audit trail and the
+// People's disks are sparse: together they may promise more than the server has. Warn, so the database and the
 // backups never run out of room because people filled their disks.
 function disksWarn(ids: string[]) {
   const { bavail, bsize } = statfsSync('.');
@@ -602,7 +509,7 @@ function disksWarn(ids: string[]) {
 // folder over bot-home); Docker refuses a missing subpath or mount point. A new volume gets them from the daemon image,
 // which starts first; an older volume may lack them. Docker follows a link inside a subpath, so a link a bot planted
 // there before the sandbox (its bash ran in the daemon then, with the whole volume) or that came back with a restore
-// would give the sandbox what it points to, such as data/ with the credentials key: such a link is replaced by an empty
+// would give the sandbox what it points to, such as pi/ with the model logins: such a link is replaced by an empty
 // folder, and prints `replaced`. A hard link from those folders to one of the daemon's own files (data/, pi/, the rest
 // of home/) shares the file itself, so it is removed: a sandbox can no longer make one (it sees no daemon file), but one
 // made before or restored with an old backup would stay readable and live. GNU find deletes by inode inside the bot
@@ -655,7 +562,7 @@ async function connectHub(ids: string[]) {
 // A daemon network made before the firewall has Docker's own bridge name, and Docker renames a bridge only by
 // recreating its network, once nothing is attached to it: with the hub still on it Compose stops every daemon and then
 // fails, and with only the hub gone it reconnects the daemon without its alias and the hub answers 502 (gotcha 142).
-// So a by-hand apply first removes the hub and those daemons, containers only (volumes and hub/ stay), and the rest of
+// So a by-hand apply first removes the hub and those daemons, containers only (volumes stay), and the rest of
 // apply creates them again on the new networks. The provisioner refuses instead: it would remove the hub that waits
 // for its answer. Either refuses, before anything stops, when another container is on such a network.
 async function moveOldNetworks(ids: string[], byHand: boolean) {
@@ -768,30 +675,37 @@ function authCheck() {
   }
 }
 
-// Brings the stack in line with users.yaml: first start, add, disable or remove a person.
-// users.json is written first, so a removed or disabled person loses access before their container stops.
+// Compose loads users.compose.yaml (COMPOSE_FILE), so a first apply writes an empty one before anything else runs.
+function composeStub() {
+  if (!existsSync('users.compose.yaml')) {
+    writeAtomic('users.compose.yaml', '# Written by `bun deploy.ts apply`; empty until its first run.\n{}\n', 0o600);
+  }
+}
+
+// The API holds the list of people, so it runs first: PostgreSQL, then the API, which migrates as it starts.
+async function apiUp() {
+  composeStub();
+  await docker(['compose', 'up', '--detach', '--wait', 'postgres', 'api']);
+}
+
+// Brings the stack in line with the people in the API: first start, add, disable or remove a person. The API has
+// already changed their logins: a removed or disabled person loses access before their container stops.
 // By hand it waits for every service to be healthy; the provisioner waits only for the person it changed, so another
 // person's unhealthy daemon cannot fail a panel change.
 async function applyTeam(waitFor?: string[]) {
-  const current = team();
-  const ids = enabledIds(current);
-  const daemons = [templateId, ...ids];
-
   // A bad value would leave the firewall restarting while apply reports success. Bun reads it from /opt/vinci/.env.
   internalAllow();
   authCheck();
+  await apiUp();
+
+  const current = await people();
+  const daemons = enabledIds(current);
+  const ids = daemons.filter((id) => id !== templateId);
+
   writeAtomic('users.compose.yaml', renderCompose(daemons, current), 0o600);
   await firewallUp();
   await moveOldNetworks(daemons, waitFor === undefined);
-  hubFolder();
-  const roster = renderUsers(current, ids);
-  mkdirSync('file-owners', { recursive: true, mode: 0o755 });
-  writeAtomic('file-owners/users.json', JSON.stringify({
-    enabled: Object.fromEntries([...current.users].filter(([, person]) => person.enabled).map(([id, person]) => [person.email, id])),
-    known: [...current.users.keys()],
-  }), 0o644);
-  writeAtomic(path.join(hubData, 'users.json'), roster, 0o644);
-  await writeNew(ids);
+  await markNew(ids);
   await tools('for id in "$@"; do mkdir -p "/ipc/$id" && chown 1000:1000 "/ipc/$id" && chmod 700 "/ipc/$id"; done', daemons);
   await sandboxFolders(daemons);
   await disks(daemons);
@@ -805,40 +719,28 @@ async function applyTeam(waitFor?: string[]) {
 
   const waited = (waitFor ?? []).filter((id) => ids.includes(id)).flatMap((id) => [`daemon-${id}`, `sandbox-${id}`]);
 
-  await docker(['compose', 'up', '--detach', ...(waitFor === undefined ? ['--wait'] : []), '--remove-orphans', ...others]);
+  // A daemon exits when it cannot reach the hub (http://hub:47191) at start, so the hub is up and on every daemon's
+  // network before any daemon starts: create the rest without starting it (which makes the networks, and removes
+  // the containers of people no longer listed), bring up the hub and the provisioner, connect the hub, then start.
+  // Starting a daemon or sandbox still waits for the firewall to be healthy (depends_on), so this fails closed as before.
+  await docker(['compose', 'up', '--no-start', '--remove-orphans', ...others]);
   await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', ...singletons]);
+  await connectHub(daemons);
+  await docker(['compose', 'up', '--detach', ...(waitFor === undefined ? ['--wait'] : []), ...others]);
 
   if (waited.length > 0) {
     await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', ...waited]);
   }
 
-  await connectHub(daemons);
-  await syncLogins(current);
   console.log(`Applied ${ids.length} users: ${ids.join(', ')} (and the template workspace)`);
 }
 
-// The API turns each person's login on or off as users.yaml says: disabling ends every login they have there and the
-// login page refuses them. An admin keeps theirs, as on removal, to open the panel. Run on every apply, it also brings
-// people disabled before this existed in line.
-async function syncLogins({ users, admins }: Team) {
-  const options = [...users.values()].map(({ email, enabled }) => `--${enabled || admins.includes(email) ? 'enable' : 'disable'}=${email}`);
-  const changed = await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:logins', ...options]);
-
-  if (changed !== '') {
-    console.log(changed);
-  }
-}
-
-// A person in users.yaml, or the template workspace (always enabled), for backup and restore.
-function known(id: string | undefined): [string, Person] {
-  if (id === templateId) {
-    return [id, { name: 'Template', email: '', enabled: true, advanced: false }];
-  }
-
-  const person = id === undefined ? undefined : team().users.get(id);
+// A person in the API, or the template workspace, for backup and restore.
+async function known(id: string | undefined): Promise<[string, Person]> {
+  const person = id === undefined ? undefined : (await people()).get(id);
 
   if (id === undefined || person === undefined) {
-    fail(`${id ?? '<id>'} is not in users.yaml.`);
+    fail(`${id ?? '<id>'} is not a person of this install.`);
   }
 
   return [id, person];
@@ -871,7 +773,7 @@ async function stopDaemon(id: string, person: Person) {
   }
 }
 
-// Copies one person's whole volume (database, credentials key, Pi settings, home) and what is on their disk (bot
+// Copies one person's whole volume (each bot's Pi store, Pi settings and logins, home) and what is on their disk (bot
 // folders, the bots' home), in one archive laid out as the volume was before disks (agents/ and bot-home/ at the top),
 // so any backup restores either way. The bots' download caches (bot-home/.cache) are left out: the tools fill them
 // again. tar archives a bot's links, FIFOs and devices as entries without following or opening them. Sparse files
@@ -893,16 +795,17 @@ async function copyVolume(id: string, file: string) {
   });
 }
 
-// Stops the daemon for the copy and starts it again even when the stop or the copy failed (a `compose stop` killed
-// midway still stops the container). A failed copy fails. A good copy whose person then does not come back healthy (a
-// daemon that cannot start, for example) returns the start's error instead, so the nightly still backs up everyone
-// after them. Returns how long they were down.
+// Stops the daemon for the copy of its volume and of its rows (rowsFile(file)) and starts it again even when the stop
+// or the copy failed (a `compose stop` killed midway still stops the container). A failed copy fails. A good copy whose
+// person then does not come back healthy (a daemon that cannot start, for example) returns the start's error instead,
+// so the nightly still backs up everyone after them. Returns how long they were down.
 async function backupVolume(id: string, person: Person, file: string): Promise<{ downtimeMs: number; startError: Error | null }> {
   const stopped = Date.now();
 
   try {
     await stopDaemon(id, person);
     await copyVolume(id, file);
+    await exportRows(id, rowsFile(file));
   } catch (error) {
     await startDaemon(id, person).catch(() => undefined);
     throw error;
@@ -911,6 +814,27 @@ async function backupVolume(id: string, person: Person, file: string): Promise<{
   const startError = await startDaemon(id, person).then(() => null, (error: unknown) => (error instanceof Error ? error : new Error(String(error))));
 
   return { downtimeMs: Date.now() - stopped, startError };
+}
+
+// The rows file that goes with a volume archive.
+function rowsFile(archive: string): string {
+  return archive.replace(/\.tar\.gz$/u, rowsSuffix);
+}
+
+// One daemon's rows in the API (bots and their preferences, sidebar sections, settings, devices, pairing grants,
+// credentials, telemetry), gzipped in the API's container. Its daemon must be stopped: it caches them. Credentials stay
+// encrypted with API_APP_KEY.
+async function exportRows(id: string, file: string) {
+  await docker(['compose', 'exec', '-T', 'api', 'bash', '-c', 'set -o pipefail; php artisan vinci:daemon-export "$1" | gzip', 'bash', id], { output: file });
+}
+
+// Replaces all of a stopped daemon's rows with the file's in one transaction, or changes nothing: the API refuses a
+// file of another id, a cut-off one, and credentials that do not decrypt with this install's API_APP_KEY. Returns
+// whether the hub's pin changed (the restored daemon answers with the restored server ID).
+async function importRows(id: string, file: string): Promise<{ pin: 'kept' | 'changed' | 'cleared' }> {
+  const output = await docker(['compose', 'exec', '-T', 'api', 'bash', '-c', 'set -o pipefail; gunzip | php artisan vinci:daemon-import "$1"', 'bash', id], { input: file });
+
+  return JSON.parse(output.split('\n').at(-1) ?? '');
 }
 
 function backupNotBack(id: string, error: Error) {
@@ -922,12 +846,12 @@ function backupStamp(): string {
 }
 
 async function backup() {
-  const [id, person] = known(process.argv[3]);
+  const [id, person] = await known(process.argv[3]);
   const file = path.join(backupsFolder, `${id}-${backupStamp()}.tar.gz`);
 
   backupsRoot();
   const { startError } = await locked(() => backupVolume(id, person, file));
-  console.log(`Backed up ${id} to ${file}. It contains their keys: keep it secret.`);
+  console.log(`Backed up ${id} to ${file} and ${rowsFile(file)}. They contain their keys: keep them secret. The credentials in ${rowsFile(file)} are encrypted with this install's API_APP_KEY: they restore only onto an install with the same key.`);
 
   if (startError) {
     fail(backupNotBack(id, startError));
@@ -951,6 +875,16 @@ async function fillVolume(id: string, file: string) {
   });
 }
 
+// The rows file of a volume archive: in a run folder once its checksum matches, else next to the file. An archive made
+// before backups held the daemon's rows has none, and its volume comes back alone.
+async function rowsBackup(id: string, file: string, folder: string | undefined): Promise<string | undefined> {
+  if (folder) {
+    return `${id}${rowsSuffix}` in nightlyManifestRead(folder).files ? nightlyVerified(folder, `${id}${rowsSuffix}`) : undefined;
+  }
+
+  return existsSync(rowsFile(file)) ? rowsFile(file) : undefined;
+}
+
 // `restore <id> <file or nightly folder>` replaces one person's volume; `restore <nightly folder>` rebuilds a whole
 // install on a fresh server.
 async function restore() {
@@ -961,13 +895,14 @@ async function restore() {
     return;
   }
 
-  const [id, person] = known(first);
+  const [id, person] = await known(first);
 
   if (!second || !existsSync(second)) {
     fail('Usage: bun deploy.ts restore <id> <backup file or nightly folder>, or restore <nightly folder> on a fresh server');
   }
 
-  const file = statSync(second).isDirectory() ? await nightlyVerified(second, `${id}.tar.gz`) : second;
+  const folder = statSync(second).isDirectory() ? second : undefined;
+  const file = folder ? await nightlyVerified(folder, `${id}.tar.gz`) : second;
   const safety = path.join(backupsFolder, `${id}-${backupStamp()}.tar.gz`);
 
   // A file must be named for this person (backup's <id>-<time>.tar.gz or a run's <id>.tar.gz), so a mistyped id or
@@ -976,18 +911,52 @@ async function restore() {
     fail(`${file} is not a backup of ${id}: its name must be ${id}.tar.gz or ${id}-<time>.tar.gz.`);
   }
 
+  const rows = await rowsBackup(id, file, folder);
+
   // The volume is emptied before the unpack: refuse a file that does not unpack while the person is still running.
   await tools('tar -tzf - > /dev/null', [], { input: file }).catch(() => fail(`${file} does not unpack: it is damaged. Use another backup.`));
+
+  if (!rows) {
+    console.log(`${file} has no rows file (${path.basename(rowsFile(file))}): it was made before backups held each person's rows in the API. Only the volume and sandbox disk are restored; ${id}'s bots, settings, devices and credentials stay as they are now and may not match the restored bot folders.`);
+  }
+
   backupsRoot();
+
   // Locked like the nightly run, which would otherwise stop and start the same daemon in between.
-  await locked(async () => {
-    await stopDaemon(id, person);
-    await copyVolume(id, safety);
-    console.log(`Saved the current data of ${id} to ${safety}.`);
+  const pin = await locked(async () => {
+    // Nothing has changed yet: a failed stop, copy or export starts the person again, as backupVolume does.
+    try {
+      await stopDaemon(id, person);
+      await copyVolume(id, safety);
+      await exportRows(id, rowsFile(safety));
+    } catch (error) {
+      await startDaemon(id, person).catch(() => undefined);
+      throw error;
+    }
+
+    console.log(`Saved the current data of ${id} to ${safety} and ${rowsFile(safety)}.`);
+
+    // First, while nothing has changed: a refused file leaves the person as they were.
+    const imported = rows
+      ? await importRows(id, rows).catch(async () => {
+        await startDaemon(id, person);
+        fail(`The API refused the rows in ${rows} (the reason is above), so nothing of ${id} was restored and their Vinci runs on as before.`);
+      })
+      : undefined;
+
     await fillVolume(id, file);
     await startDaemon(id, person);
+
+    return imported?.pin;
   });
-  console.log(`Restored ${id} from ${file}.`);
+
+  // The hub keeps pins in memory and refuses a daemon that answers with another server ID.
+  if (pin === 'changed' || pin === 'cleared') {
+    await docker(['compose', 'restart', 'hub']);
+    console.log(`The restored Vinci of ${id} answers with the server ID it had at backup time; its pin in the API now matches it, and the hub restarted to read it.`);
+  }
+
+  console.log(rows ? `Restored ${id} from ${file} and ${rows}.` : `Restored the volume and sandbox disk of ${id} from ${file}, without their rows.`);
 }
 
 interface NightlyFile {
@@ -1002,7 +971,6 @@ interface NightlyManifest {
   finishedAt: string;
   // `back` is false for someone who did not come back healthy after their (complete) copy.
   people: { id: string; enabled: boolean; advanced: boolean; downtimeMs: number; back: boolean }[];
-  hubDowntimeMs: number;
   files: Record<string, NightlyFile>;
 }
 
@@ -1118,14 +1086,12 @@ async function nightlyBackup(folder: string, startedAt: Date, signal: AbortSigna
   }
 }
 
-// Everyone one at a time (each person's daemon is down only for their own copy), then the API's database, then the hub
-// folder with the hub stopped so audit.sqlite is not torn, then the deployment files. manifest.json is written last and
-// whole: a folder without it is an unfinished run. A signal stops the run before the next stop.
+// Everyone one at a time (each person's daemon is down only for their own copy of volume and rows), then the API's
+// database (the people, logins, the hub's pins, global settings modes and audit trail), then the deployment files.
+// manifest.json is written last and whole: a folder without it is an unfinished run. A signal stops the run before the
+// next stop.
 async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal): Promise<NightlyManifest> {
-  const current = team();
-  const people: [string, Person][] = [known(templateId), ...current.users];
-
-  const volumes = await people.reduce<Promise<NightlyManifest['people']>>(async (previous, [id, person]) => {
+  const volumes = await [...await people()].reduce<Promise<NightlyManifest['people']>>(async (previous, [id, person]) => {
     const done = await previous;
 
     signal.throwIfAborted();
@@ -1159,18 +1125,6 @@ async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal)
   }
   console.log('Backed up the API database, original files and search vectors');
 
-  const hubStopped = Date.now();
-
-  try {
-    await docker(['compose', 'stop', 'hub']);
-    await tools('tar -C /hub -czf - .', [], { volumes: [`${path.resolve(hubData)}:/hub:ro`], output: path.join(folder, nightlyHubFile) });
-  } finally {
-    await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', 'hub']);
-  }
-
-  const hubDowntimeMs = Date.now() - hubStopped;
-
-  console.log(`Backed up the hub folder; the hub was stopped for ${(hubDowntimeMs / 1000).toFixed(1)} s`);
   await tools('tar -C /vinci -czf - "$@"', nightlyDeploymentFiles(), { volumes: [`${process.cwd()}:/vinci:ro`], output: path.join(folder, nightlyDeploymentFile) });
 
   const names = readdirSync(folder).sort();
@@ -1182,7 +1136,6 @@ async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal)
     startedAt: startedAt.toISOString(),
     finishedAt: new Date().toISOString(),
     people: volumes,
-    hubDowntimeMs,
     files,
   };
 
@@ -1475,7 +1428,7 @@ async function nightlyStatus() {
     const bytes = Object.values(manifest.files).reduce((sum, file) => sum + file.bytes, 0);
     const longest = manifest.people.toSorted((a, b) => b.downtimeMs - a.downtimeMs)[0];
 
-    console.log(`Tag ${manifest.tag}, ${manifest.people.length} workspaces, ${(bytes / 1024 / 1024).toFixed(1)} MiB, took ${Math.round((Date.parse(manifest.finishedAt) - Date.parse(manifest.startedAt)) / 1000)} s; longest stop ${longest.id} ${(longest.downtimeMs / 1000).toFixed(1)} s, hub ${(manifest.hubDowntimeMs / 1000).toFixed(1)} s`);
+    console.log(`Tag ${manifest.tag}, ${manifest.people.length} workspaces, ${(bytes / 1024 / 1024).toFixed(1)} MiB, took ${Math.round((Date.parse(manifest.finishedAt) - Date.parse(manifest.startedAt)) / 1000)} s; longest stop ${longest.id} ${(longest.downtimeMs / 1000).toFixed(1)} s`);
   }
 
   console.log(`Finished backups on this server: ${kept.length}${kept.length > 0 ? ` (${kept[0]} to ${kept.at(-1)})` : ''}`);
@@ -1739,32 +1692,35 @@ async function nightly() {
   await actions[action as keyof typeof actions]();
 }
 
-// A whole install from one nightly folder, on a server whose /opt/vinci holds only that run's deployment files. The hub
-// folder (admins, pins, global settings modes, audit trail) and every volume go back before anything starts, so the
-// hub never meets a fresh daemon and every pinned server ID matches.
+// A whole install from one nightly folder, on a server whose /opt/vinci holds only that run's deployment files. The
+// database (people, admins, logins, the hub's pins, global settings modes and audit trail) and every volume go back
+// before anything starts, so the hub never meets a fresh daemon and every pinned server ID matches.
 async function restoreInstall(folder: string) {
   const manifest = nightlyManifestRead(folder);
 
-  if (existsSync(hubData) && readdirSync(hubData).length > 0) {
-    fail(`${hubData}/ is not empty: a whole restore is only for a fresh server. To restore one person, run restore <id> ${folder}.`);
+  const volumePrefix = `${await project()}_data-`;
+
+  if ((await docker(['volume', 'ls', '--quiet'])).split('\n').some((volume) => volume.startsWith(volumePrefix))) {
+    fail(`This server already has people's volumes: a whole restore is only for a fresh server. To restore one person, run restore <id> ${folder}.`);
   }
 
-  // The ids name volumes and files: only what users.yaml allows.
+  // The ids name volumes and files.
   if (!manifest.people.every(({ id }) => userId.test(id))) {
     fail(`${folder}/${nightlyManifest} lists an invalid id.`);
   }
 
-  const files = await Promise.all([nightlyHubFile, ...manifest.people.map(({ id }) => `${id}.tar.gz`)].map((name) => nightlyVerified(folder, name)));
+  // The people are in the database: a run without it cannot say who they are.
+  if (!(nightlyDatabaseFile in manifest.files)) {
+    fail(`${folder} has no ${nightlyDatabaseFile}, which holds the people: restore a newer run.`);
+  }
 
-  mkdirSync(hubData, { recursive: true, mode: 0o770 });
-  await tools('tar -C /hub -xzpf -', [], { volumes: [`${path.resolve(hubData)}:/hub`], input: files[0] });
-  console.log(`Restored the hub folder from ${folder}.`);
+  await Promise.all(manifest.people.map(({ id }) => nightlyVerified(folder, `${id}.tar.gz`)));
 
   // Compose creates every volume with its own labels, disabled people's too (apply then removes their containers), so
-  // enabling someone later does not meet a volume Compose did not create.
+  // enabling someone later does not meet a volume Compose did not create. Without tokens: apply writes them below.
   const daemons = manifest.people.map(({ id }) => id);
 
-  writeAtomic('users.compose.yaml', renderCompose(daemons, team()), 0o600);
+  writeAtomic('users.compose.yaml', renderCompose(daemons, new Map()), 0o600);
   await disksJob(disksScript, [path.resolve(disksFolder), String(diskBytes()), ...daemons]);
   await docker(['compose', 'create', ...daemons.map((id) => `daemon-${id}`)]);
 
@@ -1784,26 +1740,15 @@ async function restoreInstall(folder: string) {
     });
   }
 
-  // Runs from before the database was backed up have none: their accounts are made again with vinci:user.
-  if (nightlyDatabaseFile in manifest.files) {
-    await restoreDatabase(await nightlyVerified(folder, nightlyDatabaseFile));
-    console.log('Restored the API database.');
-  }
+  await restoreDatabase(await nightlyVerified(folder, nightlyDatabaseFile));
+  console.log('Restored the API database.');
 
   await applyTeam();
   console.log(`Restored the whole install from ${folder} (tag ${manifest.tag}).`);
 }
 
-// A file in the hub's folder, owned by the hub's uid as the hub writes it.
-function writeHubFile(file: string, content: object) {
-  writeAtomic(file, `${JSON.stringify(content, null, 2)}\n`, 0o600);
-
-  if (process.getuid?.() === 0) {
-    chownSync(file, daemonUid, daemonUid);
-  }
-}
-
-// Deletes a removed person's volume, owner-socket folder and hub pin for good. Restarts the hub (it keeps pins in memory).
+// Deletes a removed person's volume, owner-socket folder and row in the API for good, and with the row their pin and
+// global settings modes; their id is free again. Restarts the hub, which keeps pins and modes in memory.
 async function purge() {
   const id = process.argv[3];
 
@@ -1815,8 +1760,8 @@ async function purge() {
     fail('The template workspace holds the global settings and suggested bots; it is never purged.');
   }
 
-  if (team().users.has(id)) {
-    fail(`${id} is still in users.yaml: remove them and run apply first.`);
+  if ((await people()).has(id)) {
+    fail(`${id} is still a person of this install: remove them in the admin panel first.`);
   }
 
   // Drain the only vector writer before deleting this workspace's original objects and index.
@@ -1830,27 +1775,10 @@ async function purge() {
   await docker(['network', 'rm', '--force', `${await project()}_sandbox-${id}`]);
   await disksJob('set -e; mnt="$1/$2"; if mountpoint -q "$mnt"; then umount "$mnt"; fi; rm -f "$mnt.img"; if [ -d "$mnt" ]; then rmdir "$mnt"; fi', [path.resolve(disksFolder), id]);
   await tools('rm -rf "/ipc/$1"', [id]);
-
-  const pinsFile = path.join(hubData, 'pins.json');
-  const globalFile = path.join(hubData, 'global.json');
-
-  await docker(['compose', 'stop', 'hub']);
-
   // The pin, and whether each settings section followed global, belong to that person only: a re-added id starts clean.
-  if (existsSync(pinsFile)) {
-    const { [id]: _removed, ...pins } = JSON.parse(readFileSync(pinsFile, 'utf8'));
-
-    writeHubFile(pinsFile, pins);
-  }
-
-  if (existsSync(globalFile)) {
-    const { users: { [id]: _removed, ...users } } = JSON.parse(readFileSync(globalFile, 'utf8'));
-
-    writeHubFile(globalFile, { users });
-  }
-
-  await docker(['compose', 'start', 'hub']);
-  console.log(`Purged ${id}: volume, sandbox disk, sandbox volume and network, owner-socket folder, hub pin and global settings modes deleted.`);
+  await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:purge-daemon', id]);
+  await docker(['compose', 'restart', 'hub']);
+  console.log(`Purged ${id}: volume, sandbox disk, sandbox volume and network, owner-socket folder, row in the API, hub pin and global settings modes deleted.`);
 }
 
 async function cloudflareCall<T>(method: string, route: string, body?: unknown): Promise<CloudflareResponse<T>> {
@@ -2140,16 +2068,6 @@ async function readBody(request: Request, keys: string[]): Promise<Record<string
   return body as Record<string, unknown>;
 }
 
-function bodyPerson({ name, email, enabled, advanced = false }: Record<string, unknown>): Person | undefined {
-  if (typeof name !== 'string' || typeof email !== 'string' || typeof enabled !== 'boolean' || typeof advanced !== 'boolean') {
-    return undefined;
-  }
-
-  const person = { name, email: email.toLowerCase(), enabled, advanced };
-
-  return isValidPerson(person) ? person : undefined;
-}
-
 function containerState(state: string, health: string): UserState {
   if (state === 'running' && (health === '' || health === 'healthy')) {
     return 'running';
@@ -2212,7 +2130,13 @@ async function stackStatus() {
 
   console.log(`Vinci ${await hubVersion(rows.get('hub'))}`);
 
-  const ids = [templateId, ...enabledIds(team())];
+  // The ids of the last apply's users.compose.yaml, not the API's list: status must still answer when the API or
+  // PostgreSQL is what is down.
+  const ids = (await docker(['compose', 'config', '--services'])).split('\n')
+    .filter((service) => service.startsWith('daemon-'))
+    .map((service) => service.slice('daemon-'.length))
+    .sort((a, b) => Number(b === templateId) - Number(a === templateId) || a.localeCompare(b));
+
   const width = Math.max(...ids.map((id) => id.length));
 
   const shown = (service: string) => {
@@ -2255,7 +2179,7 @@ async function stackStatus() {
   }
 
   if (isLow) {
-    fail('The server\'s disk is almost full: the hub\'s audit trail and the backups need room. See troubleshooting.md, The disk fills up.');
+    fail('The server\'s disk is almost full: the database and the backups need room. See troubleshooting.md, The disk fills up.');
   }
 }
 
@@ -2374,6 +2298,18 @@ async function check() {
   }
 }
 
+// The settings in /opt/vinci/.env exactly as a by-hand apply gets them: a child Bun started here with an empty
+// environment reads the file with Bun's own parser (comments, quotes, `export`, $VAR) and prints what it found.
+function envFileValues(): Map<string, string> {
+  const child = Bun.spawnSync([process.execPath, '-e', 'console.log(JSON.stringify(process.env))'], { env: {}, stderr: 'inherit' });
+
+  if (!child.success) {
+    fail('Reading .env failed.');
+  }
+
+  return new Map(Object.entries(JSON.parse(child.stdout.toString()) as Record<string, string>));
+}
+
 function provisionerConfig() {
   const token = process.env.PROVISIONER_TOKEN ?? '';
 
@@ -2385,10 +2321,26 @@ function provisionerConfig() {
 }
 
 // The hub's only way to change the stack. It holds the Docker socket, so it answers a fixed set of requests, only with
-// the hub's token, runs one change at a time, and changes the stack only through the same apply as by hand.
+// the hub's token, runs one change at a time, and changes the stack only through the same apply as by hand. The hub
+// changes people in the API first; this applies what the API then lists.
 async function provisioner() {
   const config = provisionerConfig();
   let queue: Promise<unknown> = Promise.resolve();
+  let loaded = envFileValues();
+
+  // Bun read .env once when the provisioner started, and Compose prefers the environment it is handed over .env, so
+  // each apply reads the file again. Otherwise a model key set since would be taken back from everyone it starts.
+  const reloadEnv = () => {
+    const current = envFileValues();
+
+    [...loaded.keys()].filter((key) => !current.has(key)).forEach((key) => {
+      Reflect.deleteProperty(process.env, key);
+    });
+    current.forEach((value, key) => {
+      process.env[key] = value;
+    });
+    loaded = current;
+  };
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = queue.then(work);
@@ -2398,75 +2350,22 @@ async function provisioner() {
     return run;
   };
 
-  const listUsers = async () => {
-    const current = team();
-    const states = await userStates().catch(() => undefined);
+  // Each daemon's container state by id; a person with no container (disabled, not applied yet) is left out.
+  const listStates = async () => Object.fromEntries([...await userStates()]
+    .filter(([service]) => service.startsWith('daemon-'))
+    .map(([service, state]) => [service.slice('daemon-'.length), state]));
 
-    return [...current.users].map(([id, person]) => ({ id, ...person, state: states === undefined ? 'unknown' : (states.get(`daemon-${id}`) ?? 'stopped') }));
-  };
-
-  // Writes users.yaml and applies it for one person. When apply fails, a change that leaves the person enabled is
-  // rolled back so a retry starts clean; a disable or removal is kept, so the login stays gone.
-  const change = async (previous: Team, next: Team, id: string, isGranting: boolean): Promise<Response | undefined> => {
-    writeTeam(next);
-
+  // Waits only for the given person's daemon and sandbox, or for nobody. A failed apply is a 500 with its error: the
+  // hub takes back a change that would have left the person enabled.
+  const applyFor = (id: string | undefined) => serial(() => locked(async () => {
     try {
-      await applyTeam([id]);
-
-      return undefined;
+      reloadEnv();
+      await applyTeam(id === undefined ? [] : [id]);
     } catch (error) {
-      if (isGranting) {
-        writeTeam(previous);
-        await applyTeam([]).catch((rollback: unknown) => console.error(`Rolling back ${id} failed: ${errorMessage(rollback)}`));
-      }
-
-      return reply(500, { error: errorMessage(error), rolledBack: isGranting });
-    }
-  };
-
-  const putUser = (id: string, person: Person) => serial(() => locked(async () => {
-    const previous = team();
-
-    if ([...previous.users].some(([other, existing]) => other !== id && existing.email === person.email)) {
-      return reply(409, { error: 'Another user has this email.' });
+      return reply(500, { error: errorMessage(error) });
     }
 
-    const next = { users: new Map(previous.users).set(id, person), admins: previous.admins };
-    const failed = await change(previous, next, id, person.enabled);
-
-    if (failed) {
-      return failed;
-    }
-
-    const state = (await userStates()).get(`daemon-${id}`) ?? 'stopped';
-
-    return reply(200, {
-      id,
-      ...person,
-      state,
-    });
-  }));
-
-  const deleteUser = (id: string) => serial(() => locked(async () => {
-    const previous = team();
-    const users = new Map(previous.users);
-
-    if (!users.delete(id)) {
-      return reply(404, { error: 'No such user.' });
-    }
-
-    const next = { users, admins: previous.admins };
-
-    return await change(previous, next, id, false) ?? reply(200, { id });
-  }));
-
-  const putAdmins = (emails: string[]) => serial(() => locked(async () => {
-    const previous = team();
-    const next = { users: previous.users, admins: [...new Set(emails.map((email) => email.toLowerCase()))] };
-
-    writeTeam(next);
-
-    return reply(200, { emails: next.admins });
+    return reply(200, { applied: true });
   }));
 
   const route = async (request: Request, pathname: string): Promise<Response> => {
@@ -2474,20 +2373,12 @@ async function provisioner() {
       return reply(401, { error: 'Unauthorized.' });
     }
 
-    const userPath = /^\/users\/(?<id>[^/]+)$/u.exec(pathname)?.groups?.id;
-
     if (pathname === '/health' && request.method === 'GET') {
       return reply(200, { ok: true });
     }
 
-    if (pathname === '/users' && request.method === 'GET') {
-      return reply(200, { users: await listUsers() });
-    }
-
-    if (pathname === '/admins' && request.method === 'PUT') {
-      const emails = (await readBody(request, ['emails']))?.emails;
-
-      return Array.isArray(emails) && emails.length <= 100 && emails.every(isEmail) ? putAdmins(emails) : reply(400, { error: 'Send { emails: [<email>] }.' });
+    if (pathname === '/states' && request.method === 'GET') {
+      return reply(200, { states: await listStates() });
     }
 
     // The first admin changed their own password: cloud-init's copy of the first one goes.
@@ -2499,22 +2390,18 @@ async function provisioner() {
       return reply(200, { removed });
     }
 
-    if (userPath === undefined || !['PUT', 'DELETE'].includes(request.method)) {
+    if (pathname !== '/apply' || request.method !== 'POST') {
       return reply(404, { error: 'Not found.' });
     }
 
-    if (!userId.test(userPath) || userPath === templateId) {
-      return reply(400, { error: `A user id is lowercase letters, digits and dashes, and never ${templateId}.` });
+    const body = await readBody(request, ['id']);
+    const id = body?.id;
+
+    if (body === undefined || (id !== undefined && (typeof id !== 'string' || !userId.test(id) || id === templateId))) {
+      return reply(400, { error: `Send {} or { id }: a person's id, lowercase letters, digits and dashes, never ${templateId}.` });
     }
 
-    if (request.method === 'DELETE') {
-      return deleteUser(userPath);
-    }
-
-    const body = await readBody(request, ['name', 'email', 'enabled', 'advanced']);
-    const person = body === undefined ? undefined : bodyPerson(body);
-
-    return person === undefined ? reply(400, { error: 'Send { name, email, enabled, advanced? }.' }) : putUser(userPath, person);
+    return applyFor(id);
   };
 
   const server = Bun.serve({
@@ -2608,7 +2495,8 @@ function firewallRules(allow: [string, string][]): Record<keyof typeof firewallC
 
   return {
     forward: [
-      // On each person's bridge the hub reaches the daemon, and the daemon reaches the hub's MCP-only listener.
+      // On each person's bridge the hub reaches the daemon, and the daemon reaches the hub's daemon listener (its own
+      // rows in the API and the data MCP server).
       ['-p', 'tcp', '-m', 'physdev', '--physdev-is-bridged', '-m', 'tcp', '--dport', String(daemonPort), '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'ACCEPT'],
       ['-m', 'physdev', '--physdev-is-bridged', '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP'],
       // DNS needs no rule: Docker's resolver asks the host's resolvers from the host itself, not from the daemon bridge.
@@ -2809,10 +2697,10 @@ try {
       '  bun scripts/deploy.ts check https://<host> no public response names the software or a version behind it',
       'On the server, in /opt/vinci:',
       '  bun deploy.ts check                     the server requirements: memory, disk, CPU and Ubuntu version',
-      '  bun deploy.ts apply                     render users.yaml and bring the stack in line',
+      '  bun deploy.ts apply                     bring the stack in line with the people in the API',
       '  bun deploy.ts status                    each person\'s daemon and sandbox: running, starting or stopped',
       '  bun deploy.ts backup <id>               copy one person\'s volume to backups/',
-      '  bun deploy.ts nightly                   back up everyone, the hub folder and the deployment files to backups/<time>/',
+      '  bun deploy.ts nightly                   back up everyone, the database and the deployment files to backups/<time>/',
       '  bun deploy.ts nightly status            the last nightly run, its age and result',
       '  bun deploy.ts nightly install|remove    the systemd timer that runs it every night',
       '  bun deploy.ts nightly fetch [<time>]    list the off-site backups, or download and decrypt one into backups/<time>/',
@@ -2823,7 +2711,7 @@ try {
       '  bun deploy.ts firewall status           the firewall\'s health and the last problems its checks found',
       '  bun deploy.ts firewall remove           stop the firewall service and delete its rules (teardown)',
       'In the provisioner image:',
-      '  bun deploy.ts provisioner               serve the hub\'s user API on PROVISIONER_PORT',
+      '  bun deploy.ts provisioner               serve the hub\'s apply API on PROVISIONER_PORT',
       'In the firewall image:',
       '  bun deploy.ts firewall                  keep daemons off internal addresses (VINCI_INTERNAL_ALLOW)',
       '  bun deploy.ts firewall check            the health check: restore missing rules, fail if any were',

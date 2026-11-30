@@ -13,11 +13,11 @@ cd /opt/vinci
 
 ## Where each person's data lives
 
-Each person has one Docker volume, mounted at `/data` in their container. Everything of theirs is in it:
+Each person has one Docker volume, mounted at `/data` in their container, and rows in the install's database. Their bots, settings, paired devices and saved secrets are rows in the Laravel API's PostgreSQL database under their id; saved secrets are encrypted there with `API_APP_KEY`. Their volume holds the rest:
 
 | Path in the container | What it holds |
 | --- | --- |
-| `/data/data/` | the database, the encryption key for saved secrets, each bot's history |
+| `/data/data/` | each bot's history (its Pi store), each bot's own MCP server list, the bots' avatars |
 | `/data/agents/<bot>/` | each bot's working folder and uploaded files: on the person's sandbox disk, not in the volume ([disk limits](#disk-limits)) |
 | `/data/pi/` | model provider settings: `models.json` and `auth.json` |
 | `/data/home/` | the person's home folder: shared skills, instructions and tool settings |
@@ -25,16 +25,16 @@ Each person has one Docker volume, mounted at `/data` in their container. Everyt
 
 Treat a volume as secret: it contains the person's keys. The volume of user `alice` is the Docker volume `vinci_data-alice`; her container is `vinci-daemon-alice-1`.
 
-Her bots' tools (reading and writing files, running commands) run in a second container, her sandbox `vinci-sandbox-alice-1`. It mounts only her bot folders (`/data/agents`) and her bots' home (`/home/bot`), both from her sandbox disk, and, read only, `/data/home/.agents` of her volume, plus a small folder her Vinci shares with it (the volume `vinci_sandbox-alice`, read only there). It never sees the database, the keys, `/data/pi` or the rest of her home folder.
+Her bots' tools (reading and writing files, running commands) run in a second container, her sandbox `vinci-sandbox-alice-1`. It mounts only her bot folders (`/data/agents`) and her bots' home (`/home/bot`), both from her sandbox disk, and, read only, `/data/home/.agents` of her volume, plus a small folder her Vinci shares with it (the volume `vinci_sandbox-alice`, read only there). It never sees `/data/data`, her Vinci's token to the API, `/data/pi` or the rest of her home folder.
 
 ## Admins
 
-The admin panel lives at `https://<team>.<domain>/admin`. Only the emails in `/opt/vinci/hub/admins.json` may open it; everyone else gets 403 there. An admin is just an email: they need not be a user and have no bots of their own. An admin who is not a user can open only the panel, nothing else.
+The admin panel lives at `https://<team>.<domain>/admin`. Only accounts the API marks as admins may open it; everyone else gets 403 there. An admin is an account: they need not be a user and have no bots of their own. An admin who is not a user can open only the panel, nothing else.
 
-- The first admin comes from `HUB_ADMIN_EMAILS` in `.env`, written to `admins.json` the first time the hub starts with an empty list.
-- `admins.json` is the list that counts. The hub copies it to `admins:` in `users.yaml` when it starts and after every change, so a backup of `users.yaml` has it too.
+- The first admin comes from the install: `vinci:daemon <id> <email> --admin` ([install, step 7](install.md#7-start-vinci)), or [cloud-init](install.md#install-with-cloud-init).
 - In the panel, admins add and remove other admins. The last admin cannot be removed.
-- **Add admin** also makes a login for someone who has none and shows the password once; give it to them. If it is lost, remove the admin and add them again. **Remove** deletes that login too, unless the email is also a user: their login and workspace stay.
+- By hand, `docker compose exec -T api php artisan vinci:admin <email>` makes an existing account an admin, and `--remove` takes that away (not from the last admin).
+- **Add admin** also makes a login for someone who has none and shows the password once; give it to them. If it is lost, remove the admin and add them again. **Remove** deletes that login too, unless the account also has a Vinci: their login and Vinci stay.
 - The panel changes a person's settings and bots through that person's owner socket. It never pairs as a device and cannot send messages or answer questions as them.
 - Every change made in the panel is recorded with the admin's email: see [Activity](#activity).
 
@@ -43,37 +43,25 @@ The admin panel lives at `https://<team>.<domain>/admin`. Only the emails in `/o
 
 **Give this to your agent:**
 
-> On `root@<server>`, in `/opt/vinci`, show me `hub/admins.json` and the hub log lines from the last day that start with "Admin". If `admins.json` is missing or invalid, set `HUB_ADMIN_EMAILS=<my email>` in `.env`, move the broken file aside, and run `docker compose up -d hub`; confirm the log says "Admins seeded from HUB_ADMIN_EMAILS".
+> On `root@<server>`, in `/opt/vinci`, show me the hub log lines from the last day that start with "Admin". If nobody can open the admin panel any more, make `<my email>` an admin again with `docker compose exec -T api php artisan vinci:admin <my email>`.
 
 ## The user list
 
-`/opt/vinci/users.yaml` is the one list of people. Each person is a user id and their login email, either on one line or with a display name, whether they are enabled and whether they are an advanced user. `admins:` lists the admin panel's admins:
+The API's database holds the one list of people. Each person has a user id, their login email, a display name, whether they are enabled and whether they are an advanced user. The admin panel's **Users** page shows and changes it. By hand, run the commands below in `/opt/vinci`; this shell function calls the API from inside the hub, with the hub's own secret, and prints the answer:
 
-```yaml
-users:
-  alice: alice@example.com
-  bob:
-    name: Bob Example
-    email: bob@example.com
-    enabled: false
-  carol:
-    name: Carol Example
-    email: carol@example.com
-    advanced: true
-admins:
-  - admin@example.com
+```sh
+people() { docker compose exec -T -e M="$1" -e P="$2" -e B="$3" hub bun -e 'const r = await fetch("http://api:8080/internal/daemons" + process.env.P, { method: process.env.M, headers: { authorization: "Bearer " + process.env.HUB_ACCOUNTS_TOKEN, accept: "application/json", "content-type": "application/json" }, body: process.env.B || undefined }); console.log(r.status, await r.text())'; }
+people GET ''   # 200 and every person, the template and removed ids, with no secrets
 ```
 
-- The user id is short: lowercase letters, digits and dashes. It names the person's container and volume, so never reuse an id for someone else. `template` is taken: it is the template workspace (see [Global settings and suggested bots](#global-settings-and-suggested-bots)), and `apply` refuses a person with that id.
-- Each email appears once under `users:`. It is the email the person logs in with.
-- `name` is what the admin panel shows; it defaults to the id. `enabled` defaults to `true`. A disabled person cannot log in and has no container; their volume and login account stay.
-- `advanced` defaults to `false` (and is left out of the file then). An advanced user sees more settings in their app; see [What people see](#what-people-see). It changes nothing their workspace allows.
-- An admin has no Vinci of their own unless they are also under `users:`.
-- The admin panel changes this file through the provisioner, which rewrites it in the long form and drops comments. Don't edit it by hand while someone is changing people in the admin panel.
-- After every edit, run `bun deploy.ts apply`. It writes the hub's `hub/users.json` and `users.compose.yaml` from this list and starts or stops containers to match. Never edit those two files by hand: the next `apply` overwrites them.
+- The user id is short: lowercase letters, digits and dashes. It names the person's container and volume, so never reuse an id for someone else: a removed person's id stays taken until [`purge`](#remove-a-person). `template` is taken: it is the template workspace (see [Global settings and suggested bots](#global-settings-and-suggested-bots)).
+- Each email has at most one Vinci. It is the email the person logs in with.
+- `name` is what the admin panel shows; it defaults to the account's name. A disabled person cannot log in and has no container; their volume, rows and login account stay.
+- An advanced user sees more settings in their app; see [What people see](#what-people-see). It changes nothing their workspace allows.
+- An admin has no Vinci of their own unless they also have one.
+- After every change by hand, run `bun deploy.ts apply`. It reads the list from the API, writes `users.compose.yaml` from it and starts or stops containers to match. Never edit that file by hand: the next `apply` overwrites it. The admin panel runs the same `apply` after each of its changes.
 - `apply` never restarts the hub or the other people's containers, so nobody else is logged out.
-- The hub reads the new list on the next request that reaches it, at most once a second. Its log line `Users loaded` with the new count therefore appears only after someone uses Vinci; to check right after `apply`, count the users in `hub/users.json` instead: `grep -c '"id"' hub/users.json`. It counts people only; the template workspace's entry has no id.
-- If the list has a mistake, `apply` stops before changing anything and says what is wrong.
+- The hub reads the list from the API, at most a second old.
 
 ## Add a person
 
@@ -81,61 +69,68 @@ In the admin panel: add them with their name and email, and leave ticked the [su
 
 By hand:
 
-1. Add a line for them to `users.yaml`, then run:
-
-   ```sh
-   bun deploy.ts apply
-   ```
-
-   It creates their volume, network and container and waits until the container is healthy.
-2. Create their login account; the password is printed once:
+1. Create their login account; the password is printed once:
 
    ```sh
    docker compose exec -T api php artisan vinci:user <email> --name "<name>"
    ```
+2. Give them their Vinci, then apply:
+
+   ```sh
+   docker compose exec -T api php artisan vinci:daemon <id> <email> --name "<name>"
+   bun deploy.ts apply
+   ```
+
+   `--advanced` makes them an advanced user. `apply` creates their volume, network and container and waits until the container is healthy. Like someone added in the panel, they follow every section of Global settings; the panel's **Add from suggested bots** gives them bots.
 3. Send them the address, `https://<team>.<domain>`, and the password. On their first visit they log in with their email and that password, and change it in their settings. Their browser pairs itself and shows their bots. They see no setup steps: no provider sign-in, no model choice, no bot to create. Add their bots first (in the admin panel, or see [Create a bot for someone](#create-a-bot-for-someone)).
 
 Model keys come from the server's `.env` (see [Set model API keys](#set-model-api-keys)); a new person gets them automatically.
 
 **Give this to your agent:**
 
-> On `root@<server>`, add `<email>` as Vinci user `<id>`: add the line `  <id>: <email>` under `users:` in `/opt/vinci/users.yaml`, and run `bun deploy.ts apply` in `/opt/vinci`. Confirm `docker compose ps` shows `vinci-daemon-<id>-1` healthy and `grep -c '"id"' /opt/vinci/hub/users.json` equals the number of enabled people in `users.yaml`. Then create their login with `docker compose exec -T api php artisan vinci:user <email>` and tell me the password is in the output, once, without repeating it.
+> On `root@<server>`, in `/opt/vinci`, add `<email>` as Vinci user `<id>`: create their login with `docker compose exec -T api php artisan vinci:user <email>` and tell me the password is in the output, once, without repeating it. Then run `docker compose exec -T api php artisan vinci:daemon <id> <email>` and `bun deploy.ts apply`, and confirm `docker compose ps` shows `vinci-daemon-<id>-1` healthy.
 
 ## Disable a person
 
-Disabling locks someone out without deleting anything: every login they have ends (open chats included, and apps connected to the data MCP), the login page answers *Wrong email or password* to them as to anyone with a wrong password, their container stops and is removed, and their volume, data and login account stay. In the API's database their row in `users` has `disabled_at` set and they have no rows in `personal_access_tokens`. Enabling them again starts a new container on the same volume, and they log in with their old password. An admin from the admin list who is also a person keeps their login, to open the panel, as on removal.
+Disabling locks someone out without deleting anything: every login they have ends (open chats included, and apps connected to the data MCP), the login page answers *Wrong email or password* to them as to anyone with a wrong password, their container stops and is removed, and their volume, data and login account stay. In the API's database their row in `users` has `disabled_at` set and they have no rows in `personal_access_tokens`. Enabling them again starts a new container on the same volume, and they log in with their old password. An admin who is also a person keeps their login, to open the panel, as on removal.
 
-In the admin panel, switch them off. By hand, set `enabled: false` in their entry in `users.yaml` (the long form above) and run `bun deploy.ts apply`; it ends their logins and prints `Turned off the login of <email>.` (`Turned on …` when you enable them again). Both ways run the same `apply`.
+In the admin panel, switch them off. By hand, with the `people` function from [the user list](#the-user-list), change their row (it ends their logins at once), then apply:
+
+```sh
+people PATCH /<id> '{"enabled":false}'   # 200; '{"enabled":true}' switches them on again
+bun deploy.ts apply
+```
 
 **Give this to your agent:**
 
-> On `root@<server>`, disable Vinci user `<id>`: in `/opt/vinci/users.yaml` turn their entry into the long form with `name`, `email` and `enabled: false`, run `bun deploy.ts apply` in `/opt/vinci`, and confirm `vinci-daemon-<id>-1` is gone, their volume `vinci_data-<id>` still exists and `hub/users.json` no longer lists their email. Don't delete their volume.
+> On `root@<server>`, in `/opt/vinci`, disable Vinci user `<id>` with `people PATCH /<id> '{"enabled":false}'` (the `people` function in the user list section of `docs/install/admin.md`), run `bun deploy.ts apply`, and confirm `vinci-daemon-<id>-1` is gone and their volume `vinci_data-<id>` still exists. Don't delete their volume.
 
 ## Remove a person
 
 In the admin panel: delete them. Their login account and every login of it go, their container stops and is removed, their volume stays. By hand:
 
-1. Delete their entry from `users.yaml` (their one line, or in the long form their id line and the lines under it), then run:
+1. Remove their row with the `people` function from [the user list](#the-user-list), then apply:
 
    ```sh
+   people DELETE /<id>   # 200
    bun deploy.ts apply
    ```
 
-   The hub refuses them within about a second and closes their open connections. `apply` then stops and removes their container and network. Their volume stays.
-2. Their login account stays: logging in then only shows *No workspace for this email*. Removing them in the admin panel deletes it too, and every login of it.
+   Their login account and every login of it go at once (an admin's account stays), and the hub refuses them within about a second and closes their open connections. `apply` then stops and removes their container and network. Their volume stays, and their row stays as removed, so the id stays taken.
+2. Their bots, settings, devices and saved secrets stay in the API under their id until `purge`.
 3. Keep their volume and sandbox disk (a removed or disabled person's disk stays mounted) until you have a backup or are sure it is not needed. To delete it for good:
 
    ```sh
    bun deploy.ts purge <id>
    ```
 
-   This deletes their volume, their sandbox disk (`disks/<id>.img`), their sandbox's volume and network, their owner-socket folder and the hub's saved ID for them. It restarts the hub, which takes a few seconds; everyone's open chats reconnect on their own. It refuses while the id is still in `users.yaml`.
+   This deletes their volume, their sandbox disk (`disks/<id>.img`), their sandbox's volume and network, their owner-socket folder, their files in the file library, and their row in the API with their bots, settings, devices, saved secrets, the hub's saved ID for them and their global settings modes; their id is free again. It restarts the hub, which takes a few seconds; everyone's open chats reconnect on their own. It refuses while they are still a person of the install.
 
    It keeps the [audit trail](#activity) rows about them: those are a record of what admins did, not the person's data.
 
 **Give this to your agent:**
 
-> On `root@<server>`, remove Vinci user `<id>` (`<email>`): delete their entry from `/opt/vinci/users.yaml` (one line, or their id and the indented lines under it), run `bun deploy.ts apply` in `/opt/vinci`, and confirm their container is gone and `grep -c '"id"' /opt/vinci/hub/users.json` equals the number of people left. Keep their volume.
+> On `root@<server>`, in `/opt/vinci`, remove Vinci user `<id>` (`<email>`) with `people DELETE /<id>` (the `people` function in the user list section of `docs/install/admin.md`), run `bun deploy.ts apply`, and confirm their container is gone. Keep their volume.
 
 ### Calls
 
@@ -162,7 +157,7 @@ What you accept by switching it on:
 
 The admin panel adds, disables and removes people through the provisioner, a small service in the stack. It runs exactly the same `bun deploy.ts apply` as you do by hand, one change at a time, and answers only the hub, with the secret `PROVISIONER_TOKEN` from `.env`, on a network only the two share. It cannot do anything else: no other Docker commands, no backups, no purges.
 
-A change waits only for that person's Vinci to start, so another person's broken container does not block it. If a change fails, an add or a switch-on is undone in `users.yaml`, so you can simply try again; a switch-off or removal stays done, so the login stays gone. The panel and `bun deploy.ts apply` by hand never run at once: whichever comes second stops with *Another apply or admin panel change is running* and can be repeated a minute later.
+A change waits only for that person's Vinci to start, so another person's broken container does not block it. If a change fails, an add or a switch-on is undone in the API, so you can simply try again (a failed add keeps its id until `purge`, so the next try gets a new one); a switch-off or removal stays done, so the login stays gone. The panel and `bun deploy.ts apply` by hand never run at once: whichever comes second stops with *Another apply or admin panel change is running* and can be repeated a minute later.
 
 > [!WARNING]
 > The provisioner holds the Docker socket, which is full control of the server. A flaw in the provisioner, or anyone who gets `PROVISIONER_TOKEN` and can reach it, could take over the server. Only the hub can reach it, so the hub is now part of what protects the server: keep images current and keep `.env` readable by root only. To turn the panel's user changes off, stop it with `docker compose stop provisioner`; the panel then cannot add or remove people, and `bun deploy.ts apply` by hand still works.
@@ -219,12 +214,12 @@ What people do to listen: each bot reply has a speaker button (on a phone, in th
 
 ## The admin panel
 
-Open `https://<your team host>/admin` and log in as usual. Only emails on the admin list see it; an admin does not need to be a user and has no workspace of their own.
+Open `https://<your team host>/admin` and log in as usual. Only admins see it; an admin does not need to be a user and has no workspace of their own.
 
 - **Users** lists everyone with their workspace state. Add a user with a name and email; open one to manage them.
 - For one user, **Bots** and **Settings** show the same forms the user sees in their own app, saved straight to that user's workspace. A person's **Settings** has no *General* tab: notifications, where they go, and appearance are the person's own choices, made in their app. **Devices** lists the browsers and phones they signed in with; revoking one signs it out. Below it, **Rate limits** sets how much that person's Vinci accepts before it answers *too many requests*: requests per minute from each device and in total, pairing attempts per minute, and requests and live updates at the same time. Each field shows its default and its allowed range, and the person's Vinci refuses a value outside it. Limits are per person, not part of global settings; each save is recorded in **Activity**. People can't change their own limits.
 - **Advanced user** (a switch on the person's page) shows them the advanced settings in their own app; see [What people see](#what-people-see). Off for everyone until you turn it on, and recorded in **Activity** as `users/advanced` `on` or `off`.
-- Adding a person also creates their login account, and the panel shows their password once, with **Copy**: give it to them, since it is not shown again. **Reset password** on the person's page asks first, then shows a new one the same way; the old password stops working and every browser signed in as that person is signed out within 5 seconds, open chats included. See [Passwords and logins](#passwords-and-logins). **Remove user** also deletes their login account, except for an admin from the admin list, who keeps it to open the panel. Turning sign-in on for someone who has no login account yet (a person added before the switch to passwords) creates it and shows its password. If the accounts service does not answer, the panel says so and nothing changes. Admins in `HUB_ADMIN_EMAILS` get their account at install, not from the panel.
+- Adding a person also creates their login account, and the panel shows their password once, with **Copy**: give it to them, since it is not shown again. **Reset password** on the person's page asks first, then shows a new one the same way; the old password stops working and every browser signed in as that person is signed out within 5 seconds, open chats included. See [Passwords and logins](#passwords-and-logins). **Remove user** also deletes their login account, except for an admin from the admin list, who keeps it to open the panel. Turning sign-in on for someone who has no login account yet (a person added before the switch to passwords) creates it and shows its password. If the accounts service does not answer, the panel says so and nothing changes. The first admin gets their account at install, not from the panel.
 - **Turn off sign-in** ends all of the person's logins and stops them from logging in; turning it on again lets them log in with the password they had. **Remove user** removes their login and stops their workspace; their data stays on the server (deleting it is `bun deploy.ts purge <id>` on the server).
 - **Global settings** edits the template workspace: the team's default settings and the suggested bots. Each person follows each section or overrides it; see [Global settings and suggested bots](#global-settings-and-suggested-bots).
 - **Admins** lists who can open the panel. Add or remove admins there; the last admin cannot be removed.
@@ -255,7 +250,7 @@ Each login is a token the Laravel API keeps, one per browser; the hub checks it 
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
-The first admin's password comes from `vinci:user` on the server, printed once ([install, step 7](install.md#7-start-vinci)). With [cloud-init](install.md#install-with-cloud-init) it is in `/opt/vinci/admin-password` until that admin changes it: a password change by an email in `HUB_ADMIN_EMAILS` has the provisioner delete the file. `vinci-install` run again never resets that password.
+The first admin's password comes from `vinci:user` on the server, printed once ([install, step 7](install.md#7-start-vinci)). With [cloud-init](install.md#install-with-cloud-init) it is in `/opt/vinci/admin-password` until that admin changes it: any admin's change of their own password has the provisioner delete the file. `vinci-install` run again never resets that password.
 
 ### Reading a person's conversations
 
@@ -306,7 +301,7 @@ People install the web app themselves and turn notifications on in **Settings �
 
 ## What people see
 
-People whose email is in the admin list see **Admin panel** in the user dropdown at the bottom of the sidebar. It opens `/admin`; the hub checks admin access on every request. **Back to app** in the admin header returns to `/rooms`.
+Admins see **Admin panel** in the user dropdown at the bottom of the sidebar. It opens `/admin`; the hub checks admin access on every request. **Back to app** in the admin header returns to `/rooms`.
 
 The app a person opens is simpler than the one a single owner gets: it hides what most people never need. Hiding is not a permission; the panel always shows you everything, whatever a person sees.
 
@@ -346,7 +341,7 @@ For each person, each section either **follows global** or is **overridden**:
 - Secrets come in two kinds. **Global secrets** come from the template; they show *From your admin*, and the person can't remove or change them. **Their own secrets** are the ones they gave a bot. A sync and **Back to global** never touch them, and the person can remove each one in **Settings → Secrets**, whichever mode the section has. You see them by name on the person's **Settings → Secrets** and can remove them there, even while the section follows global. *How bots use secrets* stays yours alone.
 - If the template has a secret with the same name as one of the person's own, the global one wins: the next sync replaces the person's value, and it is gone. The **Back to global** list shows such a secret as *replaced*. If a bot later asks the person for a global secret's name, their answer is not stored; the bot uses the global value.
 - If you remove a global secret from a person through the API while the section follows global, the next sync puts it back. To take one away from one person, override their Secrets first.
-- A person whose Vinci `apply` creates empty follows every section, like one added in the panel: the people you write in `users.yaml` before the first `apply`, and a line you add later. Within seconds the hub copies Global settings to them, so a key you saved under Models reaches them with no click. People whose Vinci already had data when global settings arrived (an upgrade) start with every section *overridden*: nothing of theirs is replaced until you switch a section to *global*. `apply` writes who it created empty to `hub/new-users.json`, and the hub deletes the file once it has acted on it, so each person is made to follow global once: restoring an older `global.json` or hub folder later never puts anyone back on global.
+- A person whose Vinci `apply` creates empty follows every section, like one added in the panel: the first admin of the install, and anyone you add by hand later with `vinci:daemon`. Within seconds the hub copies Global settings to them, so a key you saved under Models reaches them with no click. People whose Vinci already had data when global settings arrived (an upgrade) start with every section *overridden*: nothing of theirs is replaced until you switch a section to *global*. `apply` marks in the API who it created empty, and the hub clears the mark once it has acted on it, so each person is made to follow global once: a restore later never puts anyone back on global.
 - A bot form with no model to pick says why: no model provider is set up. In the panel it links to Global settings → Models, or to the person's own Settings → Models when they override Models. A person sees that their admin has not set up a model yet; an advanced person gets a link to Settings → Models.
 
 Suggested bots: tick them in *Add user*, or copy one later from the person's page. A copy is a new bot of that person, with the same name, avatar, instructions, model, fallback, approval mode and the bot's own skill, instruction and MCP files. Conversations, routines and todos are never copied. The copy is independent: changing the template bot later does not change it. A copy does not start the bot: nothing calls a model until the person arrives. The first time the person opens the bot's chat on one of their devices, the bot starts once: it introduces itself and sets up the routines its instructions describe (for example "check the inbox every hour"). Opening the bot or its conversation in the panel does not start it. A copy fails if the person already has a bot with that handle, or if the bot's own files are over 2000 files or 6 MiB; the panel names each bot it couldn't copy, and a failed copy leaves nothing behind, so you can fix it and copy again. Links, FIFOs and hard links in the template bot's folder are never copied; the panel then says *Copied without files that are links or special files, which are never copied:* and names them.
@@ -374,7 +369,7 @@ The template workspace is a full Vinci: 90-130 MiB of memory idle, like a person
 - **Suggested bots** are bots you create in Global settings with the usual bot form. In a team install that form has **Also read the shared instructions** (the bot's Instructions tab) on for a new bot, and so does a bot a person creates: every bot reads the shared instruction files in Sources unless someone turns it off. A copy keeps the switch as the suggested bot has it, so turn it on in each suggested bot made before this change; bots people already have are not changed. Creating or editing a bot in the panel never starts it (no model call): it starts the first time the person opens its chat. **Add user** lists them, all ticked; the ticked ones are copied to the new person. On a person's **Bots**, **Add from suggested bots** copies more later. Copies are independent: changing a suggested bot later does not change anyone's copy.
 - **Sync status** shows, per person, which sections they override and whether the last copy failed. A person whose sign-in is off shows *Sign-in off* instead of *Syncing*: their sections catch up when sign-in is turned on. **Sync now** copies every global section again.
 
-**First setup, in this order:** in Global settings add a model provider's API key under Models first (people then need no sign-in of their own, and without one nobody's bot form has a model to pick), set the other sections, create the suggested bots, then add people with the bots each should start with. People from `users.yaml` already follow every section, so whatever you set reaches them too; give them suggested bots with **Add from suggested bots** on their **Bots**.
+**First setup, in this order:** in Global settings add a model provider's API key under Models first (people then need no sign-in of their own, and without one nobody's bot form has a model to pick), set the other sections, create the suggested bots, then add people with the bots each should start with. People added by hand already follow every section, so whatever you set reaches them too; give them suggested bots with **Add from suggested bots** on their **Bots**.
 
 **Give this to your agent:**
 
@@ -389,20 +384,18 @@ What is recorded, one row each, never content or values:
 - Reads: a conversation list, history or search, a person's routines or todos, a file opened, and **Load outside content** pressed in a conversation.
 - Changes: a person added, renamed, their sign-in turned on or off, or removed; an admin added or removed; a settings section switched to global or overridden; a global sync; suggested bots copied; and every save in a person's or the template's settings and bot forms, recorded as the form's action (for example `secrets/save`) and the bot it names. What was typed into the form, an API key or a secret value included, is never stored. A refused attempt is recorded too, with its status.
 
-The rows live in `hub/audit.sqlite`, next to `admins.json`. Restarts, upgrades, `apply` and rollbacks keep it (an older hub leaves the file alone, and what admins do while it runs is only in its log), and the [hub folder backup](#backups) includes it. If the hub cannot write a row, a read is refused, and a change still happens and the hub logs `The audit trail could not record a change; the change stands` (refusing a change that was already made would only make you make it again). The hub also writes each row to its log as a `hub-audit` line, as before; that copy goes with the hub container.
+The rows live in the API's database (`audit_entries`). Restarts, upgrades and `apply` keep them, [nightly backups](#backups) include them with the database, and `purge` keeps a removed person's rows. If the hub cannot record a row, a read is refused, and a change still happens and the hub logs `The audit trail could not record a change; the change stands` (refusing a change that was already made would only make you make it again). The hub also writes each row to its log as a `hub-audit` line, as before; that copy goes with the hub container.
 
-To read the newest rows on the server without the panel (read only, safe while the hub runs; times in UTC):
+To read the newest rows on the server without the panel (read only, safe while everything runs; times in UTC):
 
 ```sh
-bun -e 'const { Database } = require("bun:sqlite"); const db = new Database("hub/audit.sqlite", { readonly: true }); console.table(db.query("SELECT id, created_at, admin, kind, action, detail, user_id, status FROM audit ORDER BY id DESC LIMIT 20").all().map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() })))'
+docker compose exec -T postgres psql -U vinci -d vinci -c "SELECT created_at, admin, kind, action, detail, user_slug, status FROM audit_entries ORDER BY created_at DESC LIMIT 20"
 ```
 
-A row takes about 120 bytes: 10,000 rows, a busy month for a small team, are about 1.2 MB, so a year stays well under 20 MB. Nothing is pruned. To remove old rows by hand, stop the hub, delete them, and start it again:
+A row takes a few hundred bytes: 10,000 rows, a busy month for a small team, are a few MB, so a year stays small. Nothing is pruned. To remove old rows by hand:
 
 ```sh
-docker compose stop hub
-bun -e 'const { Database } = require("bun:sqlite"); const db = new Database("hub/audit.sqlite"); console.log(db.run("DELETE FROM audit WHERE created_at < ?", [Date.parse("2026-01-01")]).changes, "rows removed"); db.run("VACUUM")'
-docker compose start hub
+docker compose exec -T postgres psql -U vinci -d vinci -c "DELETE FROM audit_entries WHERE created_at < '2026-01-01'"
 ```
 
 ## Set up bots, skills and tools for a person
@@ -566,7 +559,7 @@ Docker keeps at most 30 MB of log per container (`docker compose logs` shows the
 
 ## Backups
 
-**Backups hold every secret.** Each person's backup has their encryption key (`credentials.key`), their model keys (`auth.json`), their secrets and their chats; the deployment files have `.env` with the tunnel token, the provisioner token and the shared model keys. Anyone with a backup folder can read all of it. Keep backups readable by root only, and copy them only to a place you trust as much as the server.
+**Backups hold every secret.** Each person's backup has their model keys (`auth.json`), their chats and their saved secrets; the saved secrets, in each person's rows file and in the database dump, are encrypted with `API_APP_KEY`, and the deployment files have `.env` with that key, the tunnel token, the provisioner token and the shared model keys. Anyone with a backup folder can read all of it. Keep backups readable by root only, and copy them only to a place you trust as much as the server.
 
 ### Nightly backups
 
@@ -582,13 +575,14 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 
 | File | What it holds |
 | --- | --- |
-| `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for everyone in `users.yaml` (disabled people too) and `template.tar.gz` for the template workspace. Someone removed from `users.yaml` is no longer backed up: back them up by hand before you remove them if you may need their data. |
-| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): login accounts, open logins (Sanctum tokens stored as hashes), and the data model with its tables, fields, entries and relations. |
-| `hub.tar.gz` | The hub's folder: `users.json`, `admins.json`, `pins.json`, `global.json` and the audit trail `audit.sqlite`. |
-| `deployment.tar.gz` | `.env`, `users.yaml`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
+| `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for every person (disabled people too) and `template.tar.gz` for the template workspace. Someone removed is no longer backed up: back them up by hand before you remove them if you may need their data. |
+| `<id>.rows.jsonl.gz` | The same person's rows in the database: bots, settings, saved secrets (encrypted with `API_APP_KEY`), paired devices, sidebar sections and bot activity records. With `<id>.tar.gz` it restores that one person. |
+| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (Sanctum tokens stored as hashes), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
+| `files.tar.gz` | The file library: original files and their search vectors. |
+| `deployment.tar.gz` | `.env`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
 | `manifest.json` | The image tag, each person (enabled, advanced, how long they were stopped), and each file's size and SHA-256. Written last: a folder without it is a run that did not finish. |
 
-People are backed up one at a time. Each person's Vinci and sandbox stop for their own copy and start again, so no database is copied half-written: about 7 seconds each on a 2-CPU x86 server (up to about 17 seconds for a person whose bots' home holds many installed packages), and a browser saw 0.5 to 2 seconds without answers. Then the hub stops for about 3 seconds while its folder is copied, so nobody's open app gets an answer for 1 to 2 seconds. Open chats reconnect on their own. A plain hub restart copies no global settings, so a run adds no `global/sync` row to **Activity**. A run waits up to five minutes for an `apply` or an admin panel change that is in progress, and admin panel changes made while it runs ask to try again in a minute. If someone's Vinci does not come back healthy after their copy (for example it cannot start), their backup is still complete and kept, and the run goes on with everyone else. The run then ends failed (the timer's service shows `failed`), the journal has `The Vinci of <id> did not come back healthy after its copy`, `bun deploy.ts nightly status` names them and exits non-zero until a later run brings everyone back, `manifest.json` marks them `"back": false`, and `bun deploy.ts status` shows them.
+People are backed up one at a time. Each person's Vinci and sandbox stop for their own copy and start again, so no database is copied half-written: about 7 seconds each on a 2-CPU x86 server (up to about 17 seconds for a person whose bots' home holds many installed packages), and a browser saw 0.5 to 2 seconds without answers. Open chats reconnect on their own. Then the database is dumped while everything runs, and the file library's storage and search stop for their copy. The hub keeps running, so a run adds no `global/sync` row to **Activity**. A run waits up to five minutes for an `apply` or an admin panel change that is in progress, and admin panel changes made while it runs ask to try again in a minute. If someone's Vinci does not come back healthy after their copy (for example it cannot start), their backup is still complete and kept, and the run goes on with everyone else. The run then ends failed (the timer's service shows `failed`), the journal has `The Vinci of <id> did not come back healthy after its copy`, `bun deploy.ts nightly status` names them and exits non-zero until a later run brings everyone back, `manifest.json` marks them `"back": false`, and `bun deploy.ts status` shows them.
 
 **Retention.** After a good run, the server keeps every run of the last 7 days that have one, and the newest run of each of the last 4 weeks (weeks start on Monday, UTC), and deletes every other run folder, including unfinished ones. Change the numbers with `BACKUP_KEEP_DAILY` and `BACKUP_KEEP_WEEKLY` in `.env`. A run that fails deletes only its own unfinished folder, never an older run. Backups you made by hand (`backups/<id>-<time>.tar.gz`) are never deleted, nor is anything whose name is not a run's time. A run you start by hand, such as the one before an upgrade, stays like the nightly ones: a later run on the same day does not replace it.
 
@@ -600,7 +594,7 @@ bun deploy.ts nightly status
 
 ```text
 Last run: backups/2026-11-13T030000Z, started 5.2 h ago: ok
-Tag 3335196, 4 workspaces, 0.1 MiB, took 14 s; longest stop template 2.7 s, hub 2.8 s
+Tag 3335196, 4 workspaces, 0.1 MiB, took 14 s; longest stop template 2.7 s
 Finished backups on this server: 9 (2026-10-25T030000Z to 2026-11-13T030000Z)
 Off-site copy to acme-vinci-backups/vinci/: last upload 2026-11-13T030000Z, 5.2 h ago
 ```
@@ -695,10 +689,10 @@ To restore from the bucket, see [Restore from the off-site copy](#restore-from-t
 bun deploy.ts backup <id>
 ```
 
-It takes a few seconds and writes `backups/<id>-<time>.tar.gz`, readable only by root. Copy it off the server, keeping it private:
+It takes a few seconds and writes `backups/<id>-<time>.tar.gz` (their volume and sandbox disk) and `backups/<id>-<time>.rows.jsonl.gz` (their rows in the database), readable only by root. The saved secrets in the second file restore only onto an install with the same `API_APP_KEY`. Copy both off the server, keeping them private:
 
 ```sh
-scp -p root@<server>:/opt/vinci/backups/<id>-<time>.tar.gz <safe folder>/
+scp -p 'root@<server>:/opt/vinci/backups/<id>-<time>.*' <safe folder>/
 ```
 
 These stay on the server until you delete them by name (`rm /opt/vinci/backups/<file>`).
@@ -712,9 +706,9 @@ bun deploy.ts restore <id> backups/<time>
 bun deploy.ts restore <id> backups/<id>-<time>.tar.gz
 ```
 
-It checks the file against the run's `manifest.json` first and refuses a damaged one, a file that does not unpack, and a file not named for that person (`<id>.tar.gz` or `<id>-<time>.tar.gz`), so a mistyped id cannot put someone else's data in their place. Then it stops that person's Vinci and sandbox, saves what is there now to `backups/<id>-<time>.tar.gz`, replaces their whole volume and starts both again (their bots' home included, without its caches). Expected: `Saved the current data of <id> to backups/…` and `Restored <id> from …`. Other people are not affected.
+It checks the file against the run's `manifest.json` first and refuses a damaged one, a file that does not unpack, and a file not named for that person (`<id>.tar.gz` or `<id>-<time>.tar.gz`), so a mistyped id cannot put someone else's data in their place. It takes the rows file from the run folder (checked the same way) or from next to the file. Then it stops that person's Vinci and sandbox, saves what is there now to `backups/<id>-<time>.tar.gz` and its rows file, loads the backup's rows into the database (all or nothing: it refuses another person's rows, a damaged file, or saved secrets that do not decrypt with this install's `API_APP_KEY`, and then their Vinci runs on as before), replaces their whole volume and sandbox disk and starts both again (their bots' home included, without its caches). Expected: `Saved the current data of <id> to backups/…` and `Restored <id> from … and ….rows.jsonl.gz`. Other people are not affected.
 
-What the person gets back is exactly what they had at backup time: bots, chats, secrets, keys, settings and devices. Their browsers paired before the backup keep working. A browser or phone they paired after it is refused once and pairs again by itself the next time they open Vinci (no PIN). The hub is not touched:
+What the person gets back is what they had at backup time: bots, chats, saved secrets, keys, settings and devices. Their browsers paired before the backup keep working. A browser or phone they paired after it is refused once and pairs again by itself the next time they open Vinci (no PIN). When their Vinci's saved ID differs from the one the hub knows (a backup from before the id was purged and added again), the restore sets it and restarts the hub, which takes a few seconds for everyone. A backup made before backups held each person's rows has no rows file: the restore then says so and puts back only the volume and sandbox disk, and their bots, settings, devices and saved secrets stay as they are now. Their name, sign-in, advanced switch and login account are not in a backup. Neither are their files in the file library. The hub is otherwise not touched:
 
 - **The audit trail keeps everything**, including rows about changes the restore has just undone. The restore itself writes no row; it shows in the shell where you ran it.
 - **Section modes stay as they are now.** A section that follows global holds the global values from backup time until the next global change. In the panel, open **Global settings** and press **Sync now** so it gets today's values (`sync status` still says *in sync* until then). A section switched to global after the backup keeps the person's old values until that sync.
@@ -740,10 +734,10 @@ From one run folder alone, for example when the server is lost. Images are not i
    ssh root@<new server> 'cd /opt/vinci && bun deploy.ts restore backups/<time>'
    ```
 
-   It refuses a server whose `hub` folder is not empty, and checks every file against `manifest.json`. It puts back the hub folder (admin list, pins, section modes, audit trail), creates and fills every person's and the template's volume, loads the API's database in place of any already there (login accounts and open logins; a run from before the database was backed up has none, so make each account again with `vinci:user`), and only then starts everything with `apply`. Expected, after about 20 seconds: `Restored the whole install from backups/<time> (tag <tag>)`.
+   It refuses a server that already has people's volumes, refuses a run without `postgres.sql.gz` (it holds the people), and checks every file against `manifest.json`. It creates and fills every person's and the template's volume and the file library, loads the API's database in place of any already there (the people, admins, logins, every person's rows, the hub's saved IDs, section modes and audit trail), and only then starts everything with `apply`. Expected, after about 20 seconds: `Restored the whole install from backups/<time> (tag <tag>)`.
 5. Turn the nightly backup on again: `bun deploy.ts nightly install`. Note that the next run's retention deletes the folder you restored from once it is older than the 7 newest days with a run; copy it under a name that is not a run's time first if you want to keep it.
 
-With the tunnel nothing changes in Cloudflare: the tunnel token in `.env` connects the new server to the same tunnel. Without it, Caddy gets a new certificate on the new server once DNS points there. For people, the install is as it was at backup time: browsers paired before the backup open Vinci as usual and chats continue; a browser paired after the backup pairs again by itself; anything done after the backup (chats, settings, panel changes, people added) is gone and needs doing again. Admins, pins and section modes are the backup's, and the audit trail ends at the backup.
+With the tunnel nothing changes in Cloudflare: the tunnel token in `.env` connects the new server to the same tunnel. Without it, Caddy gets a new certificate on the new server once DNS points there. For people, the install is as it was at backup time: browsers paired before the backup open Vinci as usual and chats continue; a browser paired after the backup pairs again by itself; anything done after the backup (chats, settings, panel changes, people added) is gone and needs doing again. Admins, saved IDs and section modes are the backup's, and the audit trail ends at the backup.
 
 ### Restore from the off-site copy
 
@@ -782,17 +776,6 @@ When the server is lost, or its disk no longer has the backup you want. You need
 
 To restore one person from the bucket on a server that still runs, fetch the backup (step 4) and run `bun deploy.ts restore <id> backups/<time>` as in [Restore one person](#restore-one-person).
 
-### Restore only the hub folder
-
-Stop the hub, unpack `hub.tar.gz` into `hub` as root (it keeps the owners and modes the hub needs), start the hub, and run `apply` so `hub/users.json` matches `users.yaml` again. The admin list and the section modes go back to the backup's, and rows added to the audit trail since that backup are lost, so first copy the current `hub/audit.sqlite` to `backups/` if you want to keep them:
-
-```sh
-docker compose stop hub
-tar -xzpf backups/<time>/hub.tar.gz -C hub
-docker compose start hub
-bun deploy.ts apply
-```
-
 **Give this to your agent:**
 
 > On `root@<server>`, in `/opt/vinci`, run `bun deploy.ts nightly status` and report the last run, its age, its result and the off-site copy. If it failed or is older than a day, show `journalctl -u vinci-backup.service --since -2d | grep -E "failed|Nightly"` and run `bun deploy.ts nightly` once. Never print `.env` or the content of a backup.
@@ -830,9 +813,9 @@ bun deploy.ts apply
 Run the lines one at a time and read each output: stop if the backup does not end `ok`.
 
 1. **Pull** the eight images first, so the switch does not wait on the download.
-2. **Back up** everyone, the template workspace and the hub's folder ([nightly backups](#nightly-backups)); `nightly status` must say `ok`. A new version can change the database, and the old version may not read it again. Note the run's time (`Last run: backups/<time>`): it is the one to restore if the new version goes wrong, and it stays for 7 days like the nightly runs, a later run on the same day included. The backup restarts each person's Vinci as it was, on the old version, although the new deployment files are already in place; the next step moves everyone. The [audit trail](#activity) is a file in the hub's folder, so the upgrade keeps it.
+2. **Back up** everyone, the template workspace and the database ([nightly backups](#nightly-backups)); `nightly status` must say `ok`. A new version can change the database, and the old version may not read it again. Note the run's time (`Last run: backups/<time>`): it is the one to restore if the new version goes wrong, and it stays for 7 days like the nightly runs, a later run on the same day included. The backup restarts each person's Vinci as it was, on the old version, although the new deployment files are already in place; the next step moves everyone. The [audit trail](#activity) is in the database, so the upgrade keeps it.
 3. **Switch** to the new tag. Every Vinci container restarts, which takes about 10 seconds; Caddy (and cloudflared) stay up. Open chats reconnect on their own. Routines that were due during the restart run once when Vinci is back.
-4. **Apply.** It writes the per-person files again from `users.yaml` with the new `deploy.ts`, starts anything the new version adds, and usually restarts nobody (about 4 seconds). When the new `deploy.ts` changes what each person's Vinci is started with, it recreates every person's Vinci and the template once more (the upgrade to the version where people's Vinci wait for the firewall did: about 9 seconds; the hub stays up and logs one `502` for a person's open tab). Never skip it: it can leave a new version half installed (an upgrade to the version with global settings otherwise runs no template workspace, the hub logs `template: false`, and **Global settings** in the panel cannot work).
+4. **Apply.** It writes the per-person files again from the people in the API with the new `deploy.ts`, starts anything the new version adds, and usually restarts nobody (about 4 seconds). When the new `deploy.ts` changes what each person's Vinci is started with, it recreates every person's Vinci and the template once more (the upgrade to the version where people's Vinci wait for the firewall did: about 9 seconds; the hub stays up and logs one `502` for a person's open tab). Never skip it: it can leave a new version half installed (an upgrade to the version with global settings otherwise runs no template workspace, the hub logs `template: false`, and **Global settings** in the panel cannot work).
 
 Nothing to press afterwards: the new hub copies every global section again as it starts, as **Sync now** would. Step 3 restarts everyone's Vinci with the hub, and the hub answers first, so it waits for each person's Vinci to answer before it copies (about 10 seconds; up to 2 minutes). A person whose Vinci is stopped is skipped (their sections show *pending*): start it, then press **Sync now**.
 
@@ -840,17 +823,16 @@ Nothing to press afterwards: the new hub copies every global section again as it
 
 - The admin panel's bottom line and the first line of `bun deploy.ts status` show the new version (*Vinci 0.2.0*, or *Vinci 0.2.0 (48c774c)* for a commit that is not a release); reload the panel if it was open. A hub image from before this line existed shows none, and `status` prints `Vinci unknown: the hub image records none`.
 - `docker compose ps` shows the new tag on the hub, the provisioner, web, the firewall, `vinci-daemon-template-1` and every person's daemon, all healthy; `bun deploy.ts status` prints every person's Vinci and sandbox, and the template's, as `running (healthy)` and exits 0; `bun deploy.ts firewall status` says `healthy`.
-- `ls -ln hub/audit.sqlite` shows the file owned by `1000 1000` with mode `-rw-------`.
 - From your checkout, `bun scripts/deploy.ts check https://<team>.<domain>` prints only `ok` lines ([install, step 8](install.md#8-check-it-works)).
 - A minute after step 3: `docker compose logs hub` has `The global sync at start ended` with `failed: []` (and `skipped: 0`, unless someone's Vinci is stopped), **Activity** has a `global/sync` row by `hub start` with `200`, the sync status shows no *failed* section, and a person who follows global for Secrets sees the template's secrets marked *From your admin*. No `Global section copy failed` line is expected; a `502` row lists the failed sections in the log line before it (`Still failed after the global sync at start: <id>/<section>, …`): fix that person's Vinci, then press **Sync now** (or restart the hub).
 
-Harmless in the hub log during the restart: `The provisioner did not take the admin list yet; trying again` once, and `The global sync at start could not list people yet; trying again` once or twice, because the provisioner restarts at the same moment, when no error line follows; one or two `ERROR … 502` `Request refused` for `/health` with `The daemon of <id> did not answer /health`, when someone had Vinci open while their Vinci restarted (it reconnects on its own). Only the same line again after the containers are healthy means a problem.
+Harmless in the hub log during the restart: `The global sync at start could not list people yet; trying again` once or twice, because the provisioner restarts at the same moment, when no error line follows; one or two `ERROR … 502` `Request refused` for `/health` with `The daemon of <id> did not answer /health`, when someone had Vinci open while their Vinci restarted (it reconnects on its own). Only the same line again after the containers are healthy means a problem.
 
 ### Roll back
 
-Copy the old version's deployment files into `/opt/vinci` again (from a checkout of that version), set the old tag, and run `docker compose up -d --wait` and then `bun deploy.ts apply`, as for an upgrade. Both steps matter: an older hub may refuse the newer `hub/users.json` and let nobody in (a rollback from global settings to the first admin panel version logged `unrecognized_keys` and *Users file … invalid: every request is refused*), and only the old `deploy.ts apply` writes the file it expects.
+Copy the old version's deployment files into `/opt/vinci` again (from a checkout of that version), set the old tag, and run `docker compose up -d --wait` and then `bun deploy.ts apply`, as for an upgrade. Both steps matter: only the old `deploy.ts apply` writes the per-person file the old version expects.
 
-If the new version changed someone's data, restore their backup from before the upgrade ([Restore one person](#restore-one-person)). A rollback past a version that changed the database always needs that: see [Rolling back past older versions](#rolling-back-past-older-versions).
+If the new version changed someone's chats or files, restore their backup from before the upgrade ([Restore one person](#restore-one-person)); the database comes back only with a [whole restore](#restore-a-whole-install-on-a-new-server). A rollback past a version that changed the database always needs a restore: see [Rolling back past older versions](#rolling-back-past-older-versions) and [People in the API](#people-in-the-api).
 
 **Give this to your agent:**
 
@@ -859,6 +841,25 @@ If the new version changed someone's data, restore their backup from before the 
 ### Notes for older versions
 
 Each note applies once: to the first upgrade that reaches that version. An install already past it ignores it.
+
+#### People in the API
+
+From this version the Laravel API's database keeps the people and admins, the hub's state (saved IDs, section modes, the audit trail) and each person's bots, settings, saved secrets and paired devices. **There is no data migration.** This version never reads `users.yaml`, the `hub` folder or the database inside each volume (`data/app.sqlite`, `data/credentials.key`); it leaves them where they are, unused. On the first upgrade:
+
+- **Take step 2's backup before you copy the new deployment files**, with the old `deploy.ts`: the new one asks the API for the list of people, which the old API cannot answer.
+- **Step 3 ends with `container vinci-daemon-<id>-1 is unhealthy`** and exit code 1: under the old per-person file each Vinci has no token for the API and stops at start (`VINCI_API_URL and VINCI_API_TOKEN are required` in `docker compose logs daemon-<id>`). That is expected. The API and PostgreSQL run.
+- **Before step 4, create the people again in the API**, with the same ids, so each finds their volume. Read them from `users.yaml`. Everyone keeps their login account and password; `--new` leaves an existing account alone and prints a password only for an account it creates. For each person:
+
+  ```sh
+  docker compose exec -T api php artisan vinci:user <email> --new
+  docker compose exec -T api php artisan vinci:daemon <id> <email> --name "<name>"
+  ```
+
+  Add `--advanced` for a person marked `advanced: true`, and `--admin` for one also under `admins:`. For an admin under `admins:` with no Vinci of their own, run `vinci:user <email> --new`, then `docker compose exec -T api php artisan vinci:admin <email>`. `HUB_ADMIN_EMAILS` in `.env` is no longer read; delete the line.
+- **Step 4's `apply` then starts everyone again** on their volume. An `apply` run before the people exist in the API lists only the template workspace and stops and removes everyone's Vinci (their volumes, sandbox disks and owner-socket folders stay); create the people and run `apply` again.
+- **Vinci's own data starts empty, for everyone and the template workspace:** bots, settings, saved secrets, paired devices and sidebar sections. What is Pi's or the bots' stays on the volumes: model keys people signed in with (`/data/pi/auth.json`), `~/.agents`, and the old bots' chats and folders, which no bot opens any more. Set up Global settings and the suggested bots again, then each person's bots. Every browser pairs again by itself on its next visit.
+- **Everyone's sections start *overridden*,** because their volume already exists, and the audit trail starts empty; the old rows stay in `hub/audit.sqlite`, unread.
+- **A nightly backup from before this version cannot be restored whole:** its database has no people, so a whole restore brings back the volumes and login accounts but starts only the template workspace (create the people as above afterwards), and a run without `postgres.sql.gz` is refused. Its `<id>.tar.gz` files still restore one person's volume.
 
 #### Move from Cloudflare Access
 
@@ -886,11 +887,11 @@ Before the first upgrade that adds PostgreSQL, run the password generation comma
 
 #### The admin panel
 
-The first upgrade to a version with the admin panel needs three more things, once, before step 3: add `admins:` with your email to `users.yaml`, and `HUB_ADMIN_EMAILS` and `PROVISIONER_TOKEN` to `.env` (the two commands in [install, step 7](install.md#7-start-vinci)). The `apply` in step 4 then lets the provisioner write the hub's user list (the `hub` folder becomes group root, mode 770); without it every change in the admin panel fails.
+The first upgrade to a version with the admin panel needs `PROVISIONER_TOKEN` in `.env` once, before step 3 (the command in [install, step 7](install.md#7-start-vinci)); without it every change in the admin panel fails. The admins themselves are made as [People in the API](#people-in-the-api) says.
 
 #### Global settings
 
-**The first upgrade to a version with global settings changes nobody's settings.** People who were there before start with every section *overridden*: they keep their own keys, secrets, chat and tool settings and `~/.agents` files, and get nothing from Global settings. Before you switch a section of theirs to *global*, set that section in Global settings, and know that the switch replaces their values with the global ones: for Secrets only a secret with a global secret's name, for Sources it replaces their `~/.agents` folder, for Models it signs out API keys the template doesn't have. The panel lists what each switch removes before you confirm. Back them up first. People you add after the upgrade, in the panel or with a new line in `users.yaml`, follow every section.
+**The first upgrade to a version with global settings changes nobody's settings.** People who were there before start with every section *overridden*: they keep their own keys, secrets, chat and tool settings and `~/.agents` files, and get nothing from Global settings. Before you switch a section of theirs to *global*, set that section in Global settings, and know that the switch replaces their values with the global ones: for Secrets only a secret with a global secret's name, for Sources it replaces their `~/.agents` folder, for Models it signs out API keys the template doesn't have. The panel lists what each switch removes before you confirm. Back them up first. People you add after the upgrade, in the panel or by hand, follow every section.
 
 #### People's own secrets
 
@@ -898,7 +899,7 @@ The first upgrade to a version with the admin panel needs three more things, onc
 
 #### The Advanced user switch
 
-From the version with the **Advanced user** switch on, every Vinci is marked as part of a team: `for c in $(docker compose ps --format '{{.Name}}' | grep daemon-); do echo "$c $(docker inspect $c -f '{{range .Config.Env}}{{println .}}{{end}}' | grep DAEMON_TEAM)"; done` prints `DAEMON_TEAM=true` for every person and the template. From the version where every Vinci is part of a team by itself, the setting is only kept so that an older version under the new files still is; when you roll back past that version, still put the old `daemon.yaml` back with the old tag. After the first upgrade to the switch, nobody is advanced until you switch them on (`grep -c advanced users.yaml` prints `0`).
+From the version with the **Advanced user** switch on, every Vinci is marked as part of a team: `for c in $(docker compose ps --format '{{.Name}}' | grep daemon-); do echo "$c $(docker inspect $c -f '{{range .Config.Env}}{{println .}}{{end}}' | grep DAEMON_TEAM)"; done` prints `DAEMON_TEAM=true` for every person and the template. From the version where every Vinci is part of a team by itself, the setting is only kept so that an older version under the new files still is; when you roll back past that version, still put the old `daemon.yaml` back with the old tag. After the first upgrade to the switch, nobody is advanced until you switch them on.
 
 #### The firewall
 
@@ -908,11 +909,11 @@ The first upgrade to a version with the [firewall](#what-a-bot-can-do-and-reach)
 - Before step 3, if you upgrade over SSH and want a safety net: `systemd-run --on-active=10m --unit=vinci-fw-undo --working-directory=/opt/vinci /usr/local/bin/bun deploy.ts firewall remove` removes the firewall's rules in 10 minutes unless you cancel it with `systemctl stop vinci-fw-undo.timer` once a new SSH login works, `iptables -S INPUT` shows the policy and rules it had before plus only the jump to `VINCI-DAEMONS-HOST`, the [checks](#check-after-an-upgrade) pass and a bot answers. The rules only match people's networks (`-i mv-d+`), so SSH is not at risk; if the undo does run after step 4, the hub reaches nobody until you roll back as below.
 - If bots use a service on the server or your private network (such as a test model on `172.17.0.1:48290`), set `VINCI_INTERNAL_ALLOW` in `.env` before step 3 ([what a bot can reach](#what-a-bot-can-do-and-reach)), or their turns fail after the upgrade.
 
-Step 4's `apply` moves every person's network to the firewall's settings, once. Docker can only do that by recreating the network, so `apply` first removes the hub's and those people's containers (`Moving daemon-… to the firewall's networks` in its output) and then creates them again on the new networks. Nobody's data is at risk: it removes containers, never volumes, and `hub/` stays on disk. The hub and everyone's Vinci are down for about 7 seconds until `apply` ends; cloudflared may log `ERR … lookup hub` for an open tab meanwhile, which is harmless. Only a by-hand `apply` does this: until it has run, the admin panel's add, change and remove refuse with `vinci_user-<id> … predate the firewall: run bun deploy.ts apply on the server once` and change nothing. Before this version the step was a manual `docker compose rm -sf …` between step 3 and step 4; it is no longer needed. `iptables -S DOCKER-USER` must then show the jump to `VINCI-DAEMONS`, and `ip -br link` a bridge `mv-d<9 hex>` per person and the template. `vinci-firewall-1` shows `Up` on the new tag; before the version with its health check it showed no health status.
+Step 4's `apply` moves every person's network to the firewall's settings, once. Docker can only do that by recreating the network, so `apply` first removes the hub's and those people's containers (`Moving daemon-… to the firewall's networks` in its output) and then creates them again on the new networks. Nobody's data is at risk: it removes containers, never volumes. The hub and everyone's Vinci are down for about 7 seconds until `apply` ends; cloudflared may log `ERR … lookup hub` for an open tab meanwhile, which is harmless. Only a by-hand `apply` does this: until it has run, the admin panel's add, change and remove refuse with `vinci_user-<id> … predate the firewall: run bun deploy.ts apply on the server once` and change nothing. Before this version the step was a manual `docker compose rm -sf …` between step 3 and step 4; it is no longer needed. `iptables -S DOCKER-USER` must then show the jump to `VINCI-DAEMONS`, and `ip -br link` a bridge `mv-d<9 hex>` per person and the template. `vinci-firewall-1` shows `Up` on the new tag; before the version with its health check it showed no health status.
 
 #### Nightly backups and the audit trail
 
-On the first upgrade to the version with nightly backups, step 2's backup stops the hub for about 7 seconds instead of 3: the running hub still has the old health check. From the version with the [audit trail](#activity) on, the hub creates `hub/audit.sqlite` on its first start.
+On the first upgrade to the version with nightly backups, step 2's backup stops the hub for about 7 seconds instead of 3: the running hub still has the old health check.
 
 #### The sandbox
 
@@ -928,7 +929,7 @@ On the first upgrade to the version with nightly backups, step 2's backup stops 
 
 #### Bot modes and approvals
 
-**The first upgrade to the version with bot modes and [approvals](#approvals) needs no extra step.** Each person's Vinci migrates its database on start (`0010_bot_modes`): **Ask first**, **Sandbox** and **Auto** become **Normal**, **Full access** becomes **No questions**, **Read only** stays. Each bot's **Always approve** list becomes the person's own **Never ask** choices for those tools, across their bots; MCP tools in those lists ask once more. A bot that was on **Ask first** no longer asks before commands in its sandbox. The hub's start sync gives everyone who follows Tools your approval defaults from Global settings (empty until you set some). Ask people to reload open browser tabs and update the phone app: an app from before this version still shows the old levels and the old *Always approved* list, and its bot form and Tools tab fail until it updates. Rolling back needs a restore ([Rolling back past older versions](#rolling-back-past-older-versions)).
+**The first upgrade to the version with bot modes and [approvals](#approvals) needs no extra step.** Each person's Vinci migrated its database on start: **Ask first**, **Sandbox** and **Auto** become **Normal**, **Full access** becomes **No questions**, **Read only** stays. Each bot's **Always approve** list becomes the person's own **Never ask** choices for those tools, across their bots; MCP tools in those lists ask once more. A bot that was on **Ask first** no longer asks before commands in its sandbox. The hub's start sync gives everyone who follows Tools your approval defaults from Global settings (empty until you set some). Ask people to reload open browser tabs and update the phone app: an app from before this version still shows the old levels and the old *Always approved* list, and its bot form and Tools tab fail until it updates. Rolling back needs a restore ([Rolling back past older versions](#rolling-back-past-older-versions)).
 
 #### OpenAI bots and tool search
 
@@ -939,7 +940,7 @@ On the first upgrade to the version with nightly backups, step 2's backup stops 
 The [normal rollback](#roll-back) plus, for each version you roll back past:
 
 - **Global settings.** Rolling back past global settings removes the template container and keeps its volume, so a later upgrade finds the global settings and suggested bots again.
-- **The Advanced user switch.** Until the old `apply` runs, the old hub refuses a `hub/users.json` that has `"advanced": true` for anyone (`unrecognized_keys`, *every request is refused*), and the old `apply` writes it without that key. A version from before the switch also drops `advanced` from `users.yaml`: its hub sends the admin list to its provisioner as it starts, and that provisioner rewrites `users.yaml` without the key. So before rolling back past the switch, copy the list: `cp users.yaml users.yaml.before-rollback`. After upgrading again, add `advanced: true` back under each person who has it in that copy and run `bun deploy.ts apply` (or turn their switch on in the panel). A rollback to a version with the switch keeps it, and so does upgrading again from there.
+- **The Advanced user switch.** Until the old `apply` runs, the old hub refuses a `hub/users.json` that has `"advanced": true` for anyone (`unrecognized_keys`, *every request is refused*), and the old `apply` writes it without that key. A version from before the switch also drops `advanced` from `users.yaml`: its hub sends the admin list to its provisioner as it starts, and that provisioner rewrites `users.yaml` without the key. So before rolling back past the switch, copy the list: `cp users.yaml users.yaml.before-rollback`. After upgrading again, turn the switch on in the admin panel for each person who has it in that copy; a version that keeps people in the API no longer reads `users.yaml`. A rollback to a version with the switch keeps it, and so does upgrading again from there.
 - **The firewall.** First, with the new files still in place, run `bun deploy.ts firewall remove`; after copying the old files, run `docker compose rm -sf $(docker compose ps --services | grep -e '^hub$' -e '^daemon-')` before the old `apply`, which puts people's networks back without the firewall's settings (the old `apply` does not do it itself). A rollback to a version with the firewall but before its health check needs none of this.
 - **Disk limits.** The bot folders are on the disks, which an older version does not know. Before the old `apply`, with everyone stopped (`docker compose stop`), copy each person's back into their volume: `for d in disks/*/; do id=$(basename $d); for f in agents bot-home; do cp -a $d/$f/. /var/lib/docker/volumes/vinci_data-$id/_data/$f/; done; done` (the volume's `agents` and `bot-home` folders are empty since the upgrade), then `systemctl disable vinci-disks.service`. Keep `disks/` until the rollback is checked; a later upgrade moves only into a new disk, so delete `disks/` (`umount disks/*/` first) before upgrading again, or that person's bot folders on the old disk win.
 - **The sandbox.** Run the old `bun deploy.ts apply` before `docker compose up -d --wait` (the other way round, `up` stops at `No such image: vinci-sandbox:<old tag>`, because the per-person file still lists sandboxes). The old `apply` removes the sandbox containers, and the old Vinci runs bots' tools inside itself again, with everything that reaches. **It also loads every plugin and MCP file bots wrote in their own folders while the sandbox ignored them**: before rolling back, list them with `find /var/lib/docker/volumes/vinci_data-*/_data/agents \( -path '*/.agents/plugins*' -o -path '*/.pi/plugins*' -o -name '*mcp.json' \)` and remove what nobody put there on purpose, or restore each person from the backup made before the upgrade. In the rollback test, a plugin a bot had left there ran in the old Vinci at once, read its model key, and then kept it from starting. The `vinci_sandbox-<id>` volumes and networks stay unused until a later upgrade or `docker volume rm` / `docker network rm` by name.

@@ -26,7 +26,6 @@
     "@repo/errors": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/runtime": "workspace:*",
-    "kysely": "catalog:",
     "zod": "catalog:",
     "@repo/contracts": "workspace:*",
     "@orpc/server": "catalog:",

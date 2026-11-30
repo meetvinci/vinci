@@ -1,25 +1,18 @@
 import { log } from '@repo/logger/server';
-import { globalDriverModified, globalDriverRead } from './global.driver';
+import { globalFile } from '../../types/global.types';
 import type * as GlobalTypes from '../../types/global.types';
 
 export async function globalActionReload(deps: GlobalTypes.GlobalServiceDeps): Promise<void> {
   const { state } = deps;
-  const mtimeMs = await globalDriverModified(deps.path);
 
-  if (state.pending > 0 || mtimeMs === state.mtimeMs) {
+  if (state.pending > 0 || (state.isLoaded && !state.isBroken)) {
     return;
   }
 
-  if (mtimeMs === null && state.mtimeMs !== null && state.mtimeMs !== undefined) {
-    log.error({ tag: 'hub', message: `Global settings file ${deps.path} disappeared: every person now counts as overridden until an admin switches sections back to global` });
-  }
-
-  const reading = mtimeMs === null ? Promise.resolve({ users: {} }) : globalDriverRead(deps.path);
-
-  const read = await reading.then((file) => ({ file, isBroken: false })).catch((error: unknown) => {
+  const read = await deps.accounts.queries.sections().then((sections) => ({ file: globalFile.parse(sections), isBroken: false })).catch((error: unknown) => {
     log.error({
       tag: 'hub',
-      message: `Global settings file ${deps.path} is unreadable or invalid: section writes and global changes are refused until it is fixed`,
+      message: 'The global settings modes cannot be read from the API: section writes and global changes are refused until it answers',
       error,
     });
 
@@ -32,5 +25,5 @@ export async function globalActionReload(deps: GlobalTypes.GlobalServiceDeps): P
 
   state.file = read.file;
   state.isBroken = read.isBroken;
-  state.mtimeMs = mtimeMs;
+  state.isLoaded = true;
 }

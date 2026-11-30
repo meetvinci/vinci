@@ -1,6 +1,6 @@
 import { makeClient } from '@repo/client/client';
 import { authPairCode, authRedeemResult, botList, serverHealth } from '@repo/contracts/universal';
-import { readFile, rm, symlink } from 'node:fs/promises';
+import { rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
@@ -144,8 +144,7 @@ describe('login verification', () => {
     expect(response.status).toBe(403);
   });
 
-  it('serves its own health check without identity and nothing else', async ({ fixture }) => {
-    expect(fixture.hubData).toBeTruthy();
+  it('serves its own health check without identity and nothing else', async () => {
     expect(await (await hubTestGet('/hub/health')).json()).toEqual({ status: 'ok' });
     expect((await hubTestGet('/hub/whoami')).status).toBe(401);
     expect(await Promise.all(['/connect', '/connect?code=x'].map(async (path) => hubTestGet(path, { accept: 'text/html' }).then(async (page) => [page.status, await page.text()])))).toEqual([[401, ''], [401, '']]);
@@ -330,7 +329,7 @@ describe('WebSocket relay', () => {
 
 describe('server ID pinning', () => {
   it('pins each daemon on first contact', async ({ fixture, tokens }) => {
-    const pins = z.record(z.string(), z.string()).parse(JSON.parse(await readFile(join(fixture.hubData, 'pins.json'), 'utf8')));
+    const pins = Object.fromEntries(fixture.api.pins);
     const whoami = await (await hubTestGet('/hub/whoami', { 'cookie': hubFixtureCookie(tokens.alice) })).json();
 
     expect(pins).toEqual(fixture.serverIds);
@@ -360,7 +359,7 @@ describe('server ID pinning', () => {
     await fixture.writeUsers({ ...fixture.users, 'carol@team.example': { id: 'carol', daemonUrl: `http://localhost:${HUB_FIXTURE.ports.bob}`, socketPath: join(fixture.root, 'carol.sock') } });
 
     const health = await hubTestGet('/health', { 'cookie': hubFixtureCookie(carol) });
-    const pins = z.record(z.string(), z.string()).parse(JSON.parse(await readFile(join(fixture.hubData, 'pins.json'), 'utf8')));
+    const pins = Object.fromEntries(fixture.api.pins);
 
     expect(health.status).toBe(502);
     expect(pins).not.toHaveProperty('carol');
@@ -400,24 +399,7 @@ describe('owner socket', () => {
   });
 });
 
-describe('users file', () => {
-  it.for([
-    ['a duplicate daemonUrl', (fixture: HubFixture) => ({ ...fixture.users, 'carol@team.example': { ...fixture.users[emails.bob], id: 'carol', socketPath: join(fixture.root, 'carol.sock') } })],
-    ['a duplicate socketPath', (fixture: HubFixture) => ({ ...fixture.users, 'carol@team.example': { ...fixture.users[emails.bob], id: 'carol', daemonUrl: `http://localhost:${HUB_FIXTURE.ports.bob}` } })],
-    ['no file at all', () => null],
-  ] as const)('refuses everyone with %s and recovers once fixed', async ([, users], { fixture, tokens }) => {
-    await fixture.writeUsers(users(fixture));
-
-    const refused = await hubTestGet('/health', { 'cookie': hubFixtureCookie(tokens.alice) });
-
-    await fixture.writeUsers(fixture.users);
-
-    const restored = await hubTestGet('/health', { 'cookie': hubFixtureCookie(tokens.alice) });
-
-    expect(refused.status).toBe(403);
-    expect(restored.status).toBe(200);
-  });
-
+describe('people', () => {
   it('closes an open WebSocket once its user is removed', async ({ fixture, tokens }) => {
     const socket = hubTestSocket('/rpc', { headers: { 'cookie': hubFixtureCookie(tokens.alice), 'origin': publicOrigin } });
 

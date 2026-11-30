@@ -1,11 +1,8 @@
-import { userActionReload } from './user-action.reload';
-import { USER } from './user.constants';
+import { userDaemons, userIsPerson, userRouted } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userQueryGet(deps: UserTypes.UserServiceDeps, { id }: UserTypes.UserGetParams): Promise<UserTypes.User | null> {
-  if (Date.now() - deps.state.checkedAt > USER.reloadCheckMs) {
-    await userActionReload(deps);
-  }
+  const row = (await userDaemons(deps)).filter(userIsPerson).find((person) => person.slug === id);
 
-  return [...deps.state.users.values()].find((user) => user.id === id) ?? null;
+  return row ? userRouted(deps, row, row.email) : null;
 }

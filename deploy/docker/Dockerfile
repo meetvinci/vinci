@@ -15,7 +15,7 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 # The server bundle the desktop app ships: built web app, Bun bundles of the web server and daemon,
-# migrations, the Takumi binding, Photon's WebAssembly and its worker, and the prebuilt artifact embed. No other
+# the Takumi binding, Photon's WebAssembly and its worker, and the prebuilt artifact embed. No other
 # node_modules reach the runtime images.
 RUN bun scripts/desktop.ts bundle
 
@@ -39,22 +39,21 @@ RUN arch=$(echo "$TARGETARCH" | sed s/amd64/x64/) \
  && cp "packages/runtime/node_modules/@earendil-works/pi-env/bin/pi-env-linux-$arch/pi-env" /pi-env \
  && echo "$sum  /pi-env" | sha256sum -c -
 
-# tini for every image, and an empty /data the distroless hub cannot create itself.
+# tini for every image.
 FROM ${BUN_IMAGE}-slim AS tini
-RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/* \
- && mkdir /data && chown 1000:1000 /data
+RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
 
-# The hub: checks each login with the Laravel API and routes each user to their daemon. users.json and pins.json live
-# on the /data volume. It reaches daemon owner sockets, so it runs as the same uid as the daemons.
+# The hub: checks each login with the Laravel API, which also says which daemon is the user's, and routes each user to
+# it. It keeps nothing on disk: its state is in the API. It reaches daemon owner sockets, so it runs as the same uid as
+# the daemons.
 # HUB_PUBLIC_URL, HUB_WEB_URL, HUB_ACCOUNTS_URL and HUB_ACCOUNTS_TOKEN come at run time.
 FROM ${BUN_IMAGE}-distroless AS hub
 COPY --from=tini /usr/bin/tini-static /usr/bin/tini
-COPY --from=tini /data /data
 COPY --from=hub-build /out/hub /app/hub
 USER 1000:1000
 # Only the admin API answers with VINCI_VERSION, and `bun deploy.ts status` prints it.
 ARG VINCI_VERSION
-ENV HUB_HOST=0.0.0.0 HUB_PORT=47192 HUB_DATA_DIR=/data VINCI_VERSION="${VINCI_VERSION}"
+ENV HUB_HOST=0.0.0.0 HUB_PORT=47192 VINCI_VERSION="${VINCI_VERSION}"
 EXPOSE 47192
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["bun", "-e", "process.exit((await fetch(`http://127.0.0.1:${process.env.HUB_PORT}/hub/health`)).ok ? 0 : 1)"]

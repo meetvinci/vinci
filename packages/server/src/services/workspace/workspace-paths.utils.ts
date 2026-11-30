@@ -19,7 +19,6 @@ export async function workspacePathsNative(dataDir: string) {
     data: join(root, 'data'),
     bots: join(root, 'data', 'bots'),
     lock: join(root, 'data', 'daemon'),
-    database: join(root, 'data', 'app.sqlite'),
   };
 
   await Promise.all([root, paths.data, paths.bots, paths.agents].map(workspacePathsNativeDirectory));

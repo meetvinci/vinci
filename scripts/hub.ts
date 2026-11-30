@@ -5,28 +5,33 @@ import { connect, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { apiStart, apiStop } from './api';
+import type { ApiStack } from './api';
 import type { Server, ServerWebSocket, Subprocess } from 'bun';
 
-// `bun run dev:web`: the dev daemon, a local hub and Vite (or with --built, the built web app) behind a dev door that
-// plays the Laravel API's login with two fixed identities: the dev person, who is also an admin, and an admin who is not
-// a person (no users.json entry). Development only: the hub image bundles apps/hub alone, and the hub has no switch for
-// this door.
-// The hub trusts the door only because HUB_ACCOUNTS_URL points at it with this run's token, which this script sets
-// for its own hub. The identity comes only from the login cookie that the run's printed link sets, never from where a
-// request comes from: every container on the Mac (a bot in the dev sandbox too) reaches this Mac's loopback ports
-// through host.docker.internal and arrives as 127.0.0.1.
+// `bun run dev:web`: PostgreSQL and the Laravel API (scripts/api.ts), the dev daemon, a local hub and Vite (or with
+// --built, the built web app) behind a dev door, which stands in for an install's edge (Caddy): /auth/* goes to the
+// API's login pages, everything else to the hub, which checks each login with the API as in an install. Two accounts
+// with fixed emails: the dev person, who has the daemon `dev` and is an admin, and an admin who is not a person (no
+// daemon). The run's printed links log a browser in as either through the API's own login form.
+// Development only: the hub image bundles apps/hub alone. The identity comes only from the login cookie, never from
+// where a request comes from: every container on the Mac (a bot in the dev sandbox too) reaches this Mac's loopback
+// ports through host.docker.internal and arrives as 127.0.0.1.
 const DEV = {
   email: 'dev@example.com',
   user: 'dev',
   name: 'Developer',
   adminEmail: 'admin@example.com',
+  adminName: 'Admin',
   port: 47190,
+  // The door, daemon, hub, web app, two sandbox relays, the API and PostgreSQL.
+  ports: 8,
   data: '~/.config/vinci-dev',
-  loginSeconds: 30 * 24 * 3600,
   loginPath: '/auth/login',
-  logoutPath: '/auth/logout',
-  // The API's routes the hub calls: whose login a cookie is, and the admin panel's accounts.
-  internalPath: '/internal/',
+  devLoginPath: '/auth/dev',
+  // What an install's edge sends to the API, and what it never routes.
+  apiPath: '/auth/',
+  internalPath: /^\/internal(?:\/|$)/u,
   sessionCookie: 'vinci_session',
   stopSignals: ['SIGINT', 'SIGTERM'],
   stopGraceMs: 3000,
@@ -118,46 +123,63 @@ function sandboxBridge(port: number, socketPath: string, key: Buffer) {
   }).listen(port, '127.0.0.1');
 }
 
-// One login token per dev data folder, in the shape of a Sanctum token, so a phone's login cookie outlives a restart.
-async function devSession(file: string): Promise<string> {
-  const stored = existsSync(file) ? (await readFile(file, 'utf8')).trim() : '';
+// The dev accounts, made once and kept with their passwords in the data folder: a new password would end every login.
+async function devAccounts(stack: ApiStack, file: string): Promise<Record<string, string>> {
+  const saved = existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) as Record<string, string> : {};
+  const accounts = [[DEV.email, DEV.name], [DEV.adminEmail, DEV.adminName]] as const;
 
-  if (stored !== '') {
-    return stored;
-  }
+  const passwords = Object.fromEntries(await Promise.all(accounts.map(async ([email, name]) => {
+    const created = (await stack.artisan(['vinci:user', email, `--name=${name}`, '--new', '--quiet'])).trim();
 
-  const token = `1|${randomBytes(30).toString('hex')}`;
+    return [email, created || saved[email] || (await stack.artisan(['vinci:user', email, '--quiet'])).trim()];
+  })));
 
-  await writeFile(file, token, { mode: 0o600 });
+  await writeFile(file, JSON.stringify(passwords), { mode: 0o600 });
+  await stack.artisan(['vinci:daemon', DEV.user, DEV.email, '--admin']);
+  await stack.artisan(['vinci:admin', DEV.adminEmail]);
 
-  return token;
+  return passwords;
 }
 
-// The door's stand-in for the API's /internal routes, only with this run's token: whose login a cookie is (one session
-// token per dev identity), and accounts that the dev install does not have (its one person comes from users.json).
-function devInternal(request: Request, url: URL, { sessions, token }: { sessions: Map<string, string>; token: string }): Response {
-  const given = Buffer.from(request.headers.get('authorization') ?? '');
-  const expected = Buffer.from(`Bearer ${token}`);
+// The printed link's login: the API's form, filled in with the account's password as a browser would.
+async function devLogin(api: string, email: string, password: string): Promise<Response> {
+  const form = await fetch(`${api}${DEV.loginPath}`);
+  const token = /name="_token" value="([^"]+)"/u.exec(await form.text())?.[1] ?? '';
+  const cookie = form.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
 
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-    return Response.json({ message: 'Unauthenticated.' }, { status: 401 });
+  const login = await fetch(`${api}${DEV.loginPath}`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      _token: token,
+      email,
+      password,
+      redirect_url: '/',
+    }),
+  });
+
+  return login.headers.getSetCookie().some((line) => line.startsWith(`${DEV.sessionCookie}=`))
+    ? login
+    : new Response(`The API refused the dev login of ${email} (${login.status}).\n`, { status: 500 });
+}
+
+// The API's login cookie is always Secure; over plain HTTP (--url http://<address>) a browser would drop it.
+function devCookies(response: Response, secure: boolean): Response {
+  if (secure) {
+    return response;
   }
 
-  const cookie = request.headers.get('cookie') ?? '';
-  const prefix = `${DEV.sessionCookie}=`;
-  const email = cookie.split(';').map((part) => part.trim()).filter((part) => part.startsWith(prefix)).map((part) => sessions.get(part.slice(prefix.length))).find(Boolean);
+  const headers = new Headers(response.headers);
 
-  if (url.pathname === '/internal/session' && request.method === 'GET') {
-    return email
-      ? Response.json({ email, expires_at: Math.floor(Date.now() / 1000) + DEV.loginSeconds })
-      : Response.json({ message: 'Unauthenticated.' }, { status: 401 });
-  }
+  headers.delete('set-cookie');
+  response.headers.getSetCookie().forEach((line) => headers.append('set-cookie', line.replace(/;\s*secure(?=;|$)/giu, '')));
 
-  if (url.pathname === '/internal/session/password') {
-    return Response.json({ error: 'wrong_password' }, { status: 403 });
-  }
-
-  return request.method === 'PUT' ? Response.json({ created: false }) : Response.json({ message: 'The dev install has no login accounts.' }, { status: 404 });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 async function dev() {
@@ -174,8 +196,8 @@ async function dev() {
 
   const base = Number(values.port);
 
-  if (!Number.isInteger(base) || base < 1 || base > 65530) {
-    fail(`--port takes the first of six free ports: ${values.port}`);
+  if (!Number.isInteger(base) || base < 1 || base > 65536 - DEV.ports) {
+    fail(`--port takes the first of ${DEV.ports} free ports: ${values.port}`);
   }
 
   const image = values.sandbox ? Bun.spawnSync(['docker', 'image', 'inspect', SANDBOX.image], { stdout: 'ignore', stderr: 'pipe' }) : null;
@@ -198,33 +220,55 @@ async function dev() {
     fail('--built could not build the web app: see the vite output above');
   }
 
-  const ports = { door: base, daemon: base + 1, hub: base + 2, web: base + 3, sandbox: [base + 4, base + 5] };
-  const door = `http://127.0.0.1:${ports.door}`;
+  const ports = { door: base, daemon: base + 1, hub: base + 2, web: base + 3, sandbox: [base + 4, base + 5], api: base + 6 };
   const hub = `http://127.0.0.1:${ports.hub}`;
   const publicUrl = values.url ? URL.parse(values.url)?.origin ?? fail(`--url is not an address: ${values.url}`) : `http://localhost:${ports.door}`;
   // A phone or another computer reaches the door only with --url. Every browser logs in once through the printed link.
   const host = values.url ? '0.0.0.0' : '127.0.0.1';
   const requested = path.resolve(values.data.replace(/^~(?=\/|$)/u, homedir()));
 
-  await mkdir(path.join(requested, 'hub'), { recursive: true, mode: 0o700 });
+  await mkdir(requested, { recursive: true, mode: 0o700 });
 
   // The hub refuses an owner socket below a symlinked folder (/tmp on macOS is one), so every path uses the real one.
   const data = await realpath(requested);
-  const hubData = path.join(data, 'hub');
   const secret = crypto.randomUUID();
   const sandboxDir = values.sandbox ? path.join(data, 'sandbox') : undefined;
 
-  await writeFile(path.join(hubData, 'users.json'), JSON.stringify({
-    users: { [DEV.email]: { id: DEV.user, name: DEV.name, daemonUrl: `http://127.0.0.1:${ports.daemon}`, socketPath: path.join(data, 'data/ipc/rpc.sock') } },
-  }));
-  await writeFile(path.join(hubData, 'admins.json'), JSON.stringify({ admins: [DEV.email, DEV.adminEmail] }));
+  // The door's port first: starting the API replaces this worktree's API on the same port, which a run that already
+  // listens here still uses.
+  await new Promise<void>((done) => {
+    const probe = createServer()
+      .once('error', () => fail(`Port ${ports.door} is taken: is bun run dev:web already running? Stop it, or pass --port.`))
+      .listen(ports.door, host, () => probe.close(() => done()));
+  });
 
-  const session = await devSession(path.join(hubData, 'dev-session'));
-  const adminSession = await devSession(path.join(hubData, 'dev-admin-session'));
-  const sessions = new Map([[session, DEV.email], [adminSession, DEV.adminEmail]]);
-  // The admin panel's version line: what an image would show, marked as a dev run.
-  const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string };
-  const accountsToken = randomBytes(32).toString('hex');
+  const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const stack = await apiStart({ port: ports.api, data: path.join(data, 'api') }).catch((error: unknown) => fail(`The API did not start: ${reason(error)}`));
+  const passwordsFile = path.join(data, 'api/dev-passwords.json');
+
+  // The API's containers outlive this process: when the setup fails, they stop before it exits.
+  const setup = async () => {
+    const accounts = await devAccounts(stack, passwordsFile);
+    const { daemons } = JSON.parse(await stack.artisan(['vinci:daemons'])) as { daemons: { slug: string; daemon_token: string | null }[] };
+    const token = daemons.find((daemon) => daemon.slug === DEV.user)?.daemon_token;
+
+    if (!token) {
+      throw new Error(`The API has no enabled daemon ${DEV.user}.`);
+    }
+
+    // The admin panel's version line: what an image would show, marked as a dev run.
+    const { version: release } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string };
+
+    return { passwords: accounts, daemonToken: token, version: release };
+  };
+
+  const { passwords, daemonToken, version } = await setup().catch(async (error: unknown) => {
+    await apiStop(ports.api);
+
+    return fail(`The dev accounts could not be set up: ${reason(error)}`);
+  });
+
+  const secure = new URL(publicUrl).protocol === 'https:';
 
   async function forward(request: Request, server: Server<DevSocket>): Promise<Response | undefined> {
     const url = new URL(request.url);
@@ -233,7 +277,7 @@ async function dev() {
 
     headers.delete('host');
 
-    // The hub checks the login with the door's /internal/session; without a cookie there is nothing to check.
+    // The hub checks the login with the API's /internal/session; without a cookie there is nothing to check.
     if (!request.headers.get('cookie')?.includes(`${DEV.sessionCookie}=`)) {
       return new Response('Not logged in: open the login link that `bun run dev:web` printed, once in this browser.\n', { status: 401 });
     }
@@ -266,16 +310,32 @@ async function dev() {
     });
   }
 
-  function login(url: URL): Response {
+  async function login(url: URL): Promise<Response> {
     const given = Buffer.from(url.searchParams.get('secret') ?? '');
 
     if (given.length !== secret.length || !timingSafeEqual(given, Buffer.from(secret))) {
       return new Response(null, { status: 403 });
     }
 
-    const cookie = `${DEV.sessionCookie}=${url.searchParams.get('as') === 'admin' ? adminSession : session}; Path=/; Max-Age=${DEV.loginSeconds}; HttpOnly; SameSite=Lax`;
+    const email = url.searchParams.get('as') === 'admin' ? DEV.adminEmail : DEV.email;
 
-    return new Response(null, { status: 303, headers: { 'Location': '/', 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
+    return devCookies(await devLogin(stack.url, email, passwords[email] ?? ''), secure);
+  }
+
+  // As the edge does: the login pages, with the visitor's scheme.
+  async function auth(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const headers = new Headers(request.headers);
+
+    headers.delete('host');
+    headers.set('x-forwarded-proto', new URL(publicUrl).protocol.slice(0, -1));
+
+    return devCookies(await fetch(new URL(`${url.pathname}${url.search}`, stack.url), {
+      method: request.method,
+      headers,
+      body: request.body,
+      redirect: 'manual',
+    }), secure);
   }
 
   const server = Bun.serve<DevSocket>({
@@ -285,18 +345,16 @@ async function dev() {
     fetch: (request, bun) => {
       const url = new URL(request.url);
 
-      if (url.pathname.startsWith(DEV.internalPath)) {
-        return devInternal(request, url, { sessions, token: accountsToken });
+      if (DEV.internalPath.test(url.pathname)) {
+        return new Response(null, { status: 404 });
       }
 
-      if (url.pathname === DEV.logoutPath) {
-        return new Response('Logged out of the dev install: open the login link that `bun run dev:web` printed to log in again.\n', {
-          headers: { 'Set-Cookie': `${DEV.sessionCookie}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`, 'Cache-Control': 'no-store' },
-        });
-      }
-
-      if (url.pathname === DEV.loginPath) {
+      if (url.pathname === DEV.devLoginPath) {
         return login(url);
+      }
+
+      if (url.pathname.startsWith(DEV.apiPath)) {
+        return auth(request);
       }
 
       return forward(request, bun);
@@ -338,6 +396,8 @@ async function dev() {
         DAEMON_SANDBOX_DIR: sandboxDir,
         DAEMON_ALLOWED_ORIGINS: publicUrl,
         WEB_PUBLIC_URL: publicUrl,
+        VINCI_API_URL: stack.url,
+        VINCI_API_TOKEN: daemonToken,
       },
       stdout: 'inherit',
       stderr: 'inherit',
@@ -348,12 +408,14 @@ async function dev() {
         ...process.env,
         HUB_HOST: '127.0.0.1',
         HUB_PORT: String(ports.hub),
-        HUB_DATA_DIR: hubData,
+        // The dev daemon calls the API itself, and its own port is 47191: the hub's daemon listener takes any free port.
+        HUB_DAEMON_PORT: '0',
         HUB_WEB_URL: `http://127.0.0.1:${ports.web}`,
         HUB_PUBLIC_URL: publicUrl,
-        HUB_ADMIN_EMAILS: `${DEV.email},${DEV.adminEmail}`,
-        HUB_ACCOUNTS_URL: door,
-        HUB_ACCOUNTS_TOKEN: accountsToken,
+        // The API lists the dev person and the template; only the dev person has a daemon here.
+        HUB_DAEMONS: JSON.stringify({ [DEV.user]: { daemonUrl: `http://127.0.0.1:${ports.daemon}`, socketPath: path.join(data, 'data/ipc/rpc.sock') } }),
+        HUB_ACCOUNTS_URL: stack.url,
+        HUB_ACCOUNTS_TOKEN: stack.internalToken,
         VINCI_VERSION: `${version} (dev)`,
       },
       stdout: 'inherit',
@@ -408,9 +470,11 @@ async function dev() {
   }
 
   console.log(`\nDev hub: ${publicUrl}${values.built ? ', serving the built web app (no hot reload)' : ''}. Log in once in each browser with`
-    + ` ${publicUrl}${DEV.loginPath}?secret=${secret} (this run's link; the login lasts 30 days, across restarts). You are ${DEV.email},`
-    + ` an admin of this hub; /admin is the admin panel. ${publicUrl}${DEV.loginPath}?secret=${secret}&as=admin logs this browser in as`
-    + ` ${DEV.adminEmail} instead, an admin with no workspace${values.built ? '' : ', whose panel loads only with --built'}.\n`);
+    + ` ${publicUrl}${DEV.devLoginPath}?secret=${secret} (this run's link; the login lasts 7 days, across restarts). You are ${DEV.email},`
+    + ` an admin of this hub; /admin is the admin panel. ${publicUrl}${DEV.devLoginPath}?secret=${secret}&as=admin logs this browser in as`
+    + ` ${DEV.adminEmail} instead, an admin with no workspace${values.built ? '' : ', whose panel loads only with --built'}.`
+    + ` Both accounts' passwords, for ${publicUrl}${DEV.loginPath}: ${passwordsFile}. The API: ${stack.url}, PostgreSQL: 127.0.0.1:${ports.api + 1}`
+    + ` (bun scripts/api.ts artisan --port ${ports.api} -- <command>).\n`);
 
   const exited = await Promise.race([
     new Promise<string>((done) => {
@@ -429,6 +493,7 @@ async function dev() {
   if (sandboxDir) {
     Bun.spawnSync(['docker', 'rm', '--force', sandboxName], { stdout: 'ignore', stderr: 'ignore' });
   }
+  await apiStop(ports.api);
   await server.stop(true);
 }
 

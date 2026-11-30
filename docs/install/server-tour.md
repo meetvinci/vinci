@@ -25,7 +25,7 @@ One server, one Docker Compose project called `vinci`. Seven containers are shar
 ┌─────┼─────────────────────────────── server ──────────────────────────────┐
 │     ▼  :80 :443                                                           │
 │  caddy ──/auth/*──▶ api :8080 (login, sessions) ──▶ postgres              │
-│     │                     ▲ /internal/session                             │
+│     │                     ▲ /internal/*: logins, people, hub state        │
 │     └──────────────▶ hub :47192 ──web──────────▶ web :47190               │
 │                          │ └──provisioner──▶ provisioner :47193           │
 │                          │                   Docker socket; runs apply    │
@@ -33,6 +33,7 @@ One server, one Docker Compose project called `vinci`. Seven containers are shar
 │        │ user-alice      │ user-bob          │ user-template              │
 │        ▼                 ▼                   ▼                            │
 │  daemon-alice       daemon-bob        daemon-template   :47191 each       │
+│   (each daemon keeps its own data in the API, through the hub's :47191)   │
 │        ▲ exec.sock       ▲                   ▲                            │
 │  sandbox-alice      sandbox-bob       sandbox-template  own network each  │
 │                                                                           │
@@ -44,8 +45,8 @@ One server, one Docker Compose project called `vinci`. Seven containers are shar
 | Container | What it does |
 | --- | --- |
 | `caddy` | The way in: HTTPS on ports 80 and 443 with a Let's Encrypt certificate (plain HTTP to cloudflared, no ports, with the optional tunnel). Sends `/auth/*` to the API, everything else to the hub, and a visit without the login cookie to the login page. |
-| `api`, `postgres` | The Laravel login: the login page, the accounts and each browser's login (a Sanctum token in the `vinci_session` cookie), in PostgreSQL. |
-| `hub` | The front door behind Caddy. Checks every request's login with the API, finds the person by email, sends their app's data calls to their daemon and everything else to `web`. Relays the admin panel to each daemon's owner socket and writes the audit trail. |
+| `api`, `postgres` | The Laravel API and its PostgreSQL database: the login page, the accounts and each browser's login (a Sanctum token in the `vinci_session` cookie), the list of people and admins, the hub's state, and each person's bots, settings, devices and saved secrets. |
+| `hub` | The front door behind Caddy. Checks every request's login with the API, which also names the person's daemon, sends their app's data calls to that daemon and everything else to `web`. Relays the admin panel to each daemon's owner socket and writes the audit trail to the API. On port 47191 it passes each daemon's calls for its own data on to the API. |
 | `web` | The one web app, the admin panel included. Talks only to the hub. |
 | `provisioner` | The only container with the Docker socket. Adds, disables and removes people for the admin panel by running `bun deploy.ts apply`. Answers only the hub. |
 | `firewall` | Keeps daemons and sandboxes off the server's internal addresses. Checks its rules every 2 seconds. |
@@ -100,7 +101,7 @@ vinci_web              internal=true  vinci-hub-1 vinci-web-1
 
 1. **Browser**: team.example.com
 2. **Caddy**: HTTPS; no cookie: the login page
-3. **hub**: asks the API whose `vinci_session` it is, looks the email up in `hub/users.json`
+3. **hub**: asks the API whose `vinci_session` it is and which daemon is theirs
 4. **daemon-\<id>**: `/rpc`, `/files/`, `/avatars/`, `/embed/`, `/health`
 
 Every other path (the pages, scripts and images of the app) goes from the hub to `web`. An admin's change in the panel goes browser → hub → that person's **owner socket** (`/ipc/<id>/rpc.sock`), never as a device of the person. Adding someone goes hub → provisioner → `apply`. A bot's tool call goes daemon → sandbox through `exec.sock`; its model request goes daemon → internet.
@@ -130,38 +131,23 @@ drwx------ 5 root root   4096 backups
 -rw-r--r-- 1 root root 129637 deploy.ts
 drwx------ 5 root root   4096 disks
 -rw------- 1 root root   5132 .env
-drwxrwx--- 2 1000 root   4096 hub
 -rw-r--r-- 1 root root    946 sandbox.yaml
 -rw-r--r-- 1 root root   5704 users.compose.yaml
--rw------- 1 root root    366 users.yaml
 ```
 
 | File | What it is | Who writes it | Secret? |
 | --- | --- | --- | --- |
 | `.env` | Hostname, the API's secrets (and the tunnel token with the tunnel), image tag (`VINCI_TAG`), shared model keys, provisioner token, limits. Never print it. | You | Yes |
-| `users.yaml` | The list of people and admins. | You, the provisioner (panel), the hub (admins) | Emails |
 | `compose.yaml` | The shared containers: hub, web, provisioner, firewall, and two one-off job containers (`tools`, `disks`). | Shipped | No |
 | `caddy.compose.yaml` | The edge: Caddy with its Caddyfile, and the API's and hub's login settings. (`cloudflared.compose.yaml` too, only with the tunnel.) | Shipped | No |
 | `daemon.yaml`, `sandbox.yaml` | The template for every daemon and sandbox: read-only, no privileges, 512 MiB, 1 CPU, 256 processes. | Shipped | No |
-| `users.compose.yaml` | Per person: daemon, sandbox, two networks, three volumes. | `apply`. Never by hand | No |
+| `users.compose.yaml` | Per person, from the people in the API: daemon (with its token for the API), sandbox, two networks, three volumes. | `apply`. Never by hand | Yes |
 | `deploy.ts` | The script for everything on the server: apply, status, backups, restore, firewall. | Shipped | No |
-| `users.yaml.lock` | Exists only while an apply or a panel change runs. | `apply` | No |
-| `hub/` | The hub's folder (owner 1000, mode 770): see below. | The hub, `apply` | Emails |
+| `apply.lock` | Exists only while an apply or a panel change runs. | `apply` | No |
 | `disks/` | Each person's sandbox disk, `<id>.img`, mounted at `disks/<id>/`. | `apply`, then the bots | Bot files |
 | `backups/` | One folder per nightly run, plus `nightly.json`, the last run's result. | `deploy.ts nightly` | Yes, all of it |
 
-| In hub/ | What it is | Written by |
-| --- | --- | --- |
-| `users.json` | Email → person id, daemon address, owner socket path. | `apply` |
-| `admins.json` | Who may open `/admin`. | The hub |
-| `pins.json` | Each daemon's ID, saved on first contact. The hub refuses a daemon whose ID changes. | The hub |
-| `global.json` | For each person and settings section: follows global or overridden. | The hub |
-| `start-sync.json` | The version whose start already copied Global settings to everyone. | The hub |
-| `audit.sqlite` | The admin panel's audit trail (**Activity**). | The hub |
-| `new-users.json` | People an `apply` just created, until the hub makes them follow Global settings. Usually absent. | `apply`; the hub deletes it |
-
-> [!NOTE]
-> An install from 14 November 2026 or older never writes `new-users.json`: there, people added in `users.yaml` start with every section overridden.
+The people, the admins and the hub's state (each daemon's saved ID, who follows Global settings, the audit trail) are not files: they are rows in the API's PostgreSQL database, in the `vinci_postgres-data` volume.
 
 ### Docker's part: images, volumes, networks
 
@@ -204,7 +190,7 @@ $ du -sh /var/lib/docker/volumes/vinci_*/_data
 
 | Volume | What it holds |
 | --- | --- |
-| `vinci_data-<id>` | The person's Vinci: database, encryption key, chats, Pi settings and logins, shared skills. Secret. |
+| `vinci_data-<id>` | The person's Vinci: chats (one Pi store per bot), each bot's own MCP servers, avatars, Pi settings and logins, shared skills. Its bots, settings and saved secrets are in the API's database. Secret. |
 | `vinci_disk-<id>` | Not a real volume: a pointer to `disks/<id>/`, so containers can mount the person's sandbox disk. |
 | `vinci_sandbox-<id>` | Only `exec.sock`: the line between daemon and sandbox. |
 | `vinci_ipc` | One folder per person with their owner socket `rpc.sock`. The hub mounts it all; each daemon only its own folder. |
@@ -253,17 +239,17 @@ Bun lives at `/usr/local/bin/bun`, copied from the daemon image at install. It i
 
 ### What `bun deploy.ts apply` does
 
-Apply makes the server match `users.yaml`. It is safe to run again at any time: on a server that already matches, it restarts nobody and takes a few seconds. The admin panel runs the same code through the provisioner. In order:
+Apply makes the server match the people in the API. It is safe to run again at any time: on a server that already matches, it restarts nobody and takes a few seconds. The admin panel runs the same code through the provisioner. In order:
 
-1. Takes the lock `users.yaml.lock`, so it never runs twice at once.
-2. Writes `users.compose.yaml` from `users.yaml`: a daemon and a sandbox for every enabled person and the template.
-3. Starts the **firewall** and waits until it is healthy. If it is not, apply stops here and changes nobody.
-4. Writes `hub/users.json` (and `hub/new-users.json` for people it creates). A removed person loses access here, before their container stops.
+1. Takes the lock `apply.lock`, so it never runs twice at once.
+2. Starts PostgreSQL and the API (which migrates its database as it starts) and reads the people with `php artisan vinci:daemons`. A removed or disabled person already lost access in the API, before their container stops.
+3. Writes `users.compose.yaml` from that list: a daemon and a sandbox for every enabled person and the template, each daemon with its token for the API.
+4. Starts the **firewall** and waits until it is healthy. If it is not, apply stops here and changes nobody. Then marks the people whose volume it is about to create, so the hub makes them follow Global settings.
 5. Makes each owner-socket folder in the `ipc` volume, and checks the folders the sandbox will mount (it replaces a planted link, removes a planted hard link).
 6. Creates, mounts and grows each **sandbox disk**, and the first time moves the person's bot folders onto it. Warns if the disks could outgrow the server.
 7. By hand only: writes `vinci-disks.service`.
-8. `docker compose up`: Caddy, the API and PostgreSQL, web, every daemon and sandbox; then the hub and the provisioner without recreating them. By hand it waits until everything is healthy.
-9. Joins the hub to each person's network and prints `Applied 2 users: alice, bob (and the template workspace)`.
+8. Creates every container without starting it (Caddy, web, every daemon and sandbox; the containers of people no longer listed go), brings up the hub and the provisioner without recreating them, and joins the hub to each person's network: a daemon needs the hub when it starts.
+9. Starts everything; by hand it waits until everything is healthy. Prints `Applied 2 users: alice, bob (and the template workspace)`.
 
 ### At a reboot
 
@@ -310,8 +296,6 @@ Three terminals are enough during an install or an upgrade: the events above, th
 $ docker compose logs -f --tail 0 --no-color 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
     | grep --line-buffered -v 'GET /health' \
     | grep --line-buffered -E 'message:|WARN|ERROR|Firewall on|Registered tunnel|Waiting for|confines|onnected to'
-hub-1              |   ├─ message: Users loaded
-hub-1              |   ├─ message: Admins loaded
 hub-1              |   ├─ message: Hub started
 hub-1              |   └─ message: The global sync at start already ran for this version
 daemon-alice-1     |   └─ message: Daemon stopped
@@ -342,16 +326,15 @@ vinci-hub-1                16.5MiB / 256MiB    0.10%
 
 `bun deploy.ts status` exits non-zero when someone's daemon or sandbox is not healthy, a disk is full or missing, or the server has less than 10% free. An idle sandbox uses about 3 MiB; it grows while a bot runs commands.
 
-In the browser, the admin panel's **Activity** page shows what admins read and changed, newest first; the hub keeps it in `hub/audit.sqlite`. See [Activity](admin.md#activity).
+In the browser, the admin panel's **Activity** page shows what admins read and changed, newest first; the hub keeps it in the API's database. See [Activity](admin.md#activity).
 
 ### Reading the common log lines
 
 | Line | Means |
 | --- | --- |
-| `Hub started`, `Users loaded` `users: 2`, `template: true` | The hub read `hub/users.json`: two people plus the template. `template: false` after an upgrade means `apply` did not run. |
+| `Hub started` | The hub is up. It reads the people from the API as requests come, at most a second old. |
 | `Admin call relayed to a private door` with `by:`, `user:`, `procedure:` | An admin's panel read or change went to that person's owner socket. |
 | `Pairing grant issued through the hub` | A person's browser paired after login. |
-| `The provisioner did not take the admin list yet; trying again` | Normal once while an apply or the nightly backup holds the lock. A problem only if it goes on for more than a minute. |
 | `The global sync at start already ran for this version` | A restart on the same tag. After an upgrade you see a `global/sync` by `hub start` instead. |
 | `The global sync at start ended` with `people`, `skipped`, `failed` | The copy after an upgrade is done. `failed: []` is the normal end; `skipped` counts people whose Vinci was stopped (their sections wait for **Sync now**). |
 | `Request refused` … `502`, `did not answer /health` | Someone had the app open while their daemon restarted. Only a problem if it repeats once everything is healthy. |
@@ -365,13 +348,12 @@ In the browser, the admin panel's **Activity** page shows what admins read and c
 
 ## A person's world
 
-Everything of one person is in two places on the server: their volume and their sandbox disk. Here is where each thing lives, for `alice`:
+Everything of one person is in three places on the server: their volume, their sandbox disk and their rows in the API's database. Here is where each thing lives, for `alice`:
 
 | What | On the server | In the daemon | In the sandbox |
 | --- | --- | --- | --- |
-| Database: bots, devices, settings, encrypted secrets | `vinci_data-alice` → `data/app.sqlite` | `/data/data/` | no |
-| The key that decrypts the secrets | same, `data/credentials.key` | `/data/data/` | no |
-| Conversations, routines, todos (one file per bot) | same, `data/bots/<botId>/runtime.sql` | `/data/data/bots/` | no |
+| Bots, devices, settings, encrypted secrets | the API's database (`vinci_postgres-data`), rows under her id, encrypted with `API_APP_KEY` from `.env` | no | no |
+| Conversations, routines, todos (one file per bot) | `vinci_data-alice` → `data/bots/<botId>/runtime.sql` | `/data/data/bots/` | no |
 | A bot's own MCP servers | same, `data/bots/<botId>/mcp.json` | `/data/data/bots/` | no |
 | Model logins and keys | same, `pi/auth.json`; shared keys in `.env` | `/data/pi/` | no |
 | Shared skills, instructions, MCP file | same, `home/.agents/` | `/data/home/.agents/` | read only |
@@ -436,11 +418,11 @@ The next message uses the new instructions; a skill shows up within about 30 sec
 > [!WARNING]
 > **Do not put plugins or MCP files in a bot's folder.** A bot can write its own folder, so Vinci loads neither from there. Use the shared `home/.agents/` or the panel.
 >
-> **Do not edit `app.sqlite` or `runtime.sql`.** A hand edit skips the daemon's checks; one invalid value can break a person's whole bot list, and the daemon recovers chats, routines and approvals from `runtime.sql` on every start.
+> **Do not edit a person's rows in the database or `runtime.sql`.** A hand edit skips the daemon's checks; one invalid value can break a person's whole bot list, and the daemon recovers chats, routines and approvals from `runtime.sql` on every start.
 >
 > **Do not delete `daemon.lock`.** It does not stop the daemon; it only lets a second process corrupt its files.
 >
-> **Do not edit `users.compose.yaml` or `hub/users.json`.** Apply rewrites them. Edit `users.yaml`, then run `bun deploy.ts apply`.
+> **Do not edit `users.compose.yaml`.** Apply rewrites it. Change people in the admin panel, or as [the user list](admin.md#the-user-list) says, then run `bun deploy.ts apply`.
 
 If you must change something only a stopped daemon allows, back the person up first: `bun deploy.ts backup alice`.
 
@@ -468,7 +450,7 @@ No check found a problem since the container started.
 
 | Task | How | Details |
 | --- | --- | --- |
-| Add a person | Admin panel → **Add user**. By hand: a line in `users.yaml`, then `bun deploy.ts apply`. Watch two containers start in the events. | [Add a person](admin.md#add-a-person) |
+| Add a person | Admin panel → **Add user**. By hand: `vinci:user` and `vinci:daemon`, then `bun deploy.ts apply`. Watch two containers start in the events. | [Add a person](admin.md#add-a-person) |
 | Disable or remove a person | Admin panel. Their container goes; their volume and disk stay until `bun deploy.ts purge <id>`. | [Remove a person](admin.md#remove-a-person) |
 | Upgrade | Pull the new images, copy the deployment files, `bun deploy.ts nightly`, set `VINCI_TAG`, `docker compose up -d --wait`, `bun deploy.ts apply`. | [Upgrades](admin.md#upgrades) |
 | Roll back | The old version's deployment files and tag, then the same two commands. Some versions need a restore: read the section first. | [Upgrades](admin.md#upgrades), last part |
@@ -480,11 +462,11 @@ No check found a problem since the container started.
 ```sh title="last night's backup"
 $ bun deploy.ts nightly status
 Last run: backups/2026-11-16T030005Z, started 12.0 h ago: ok
-Tag b285c406, 3 workspaces, 0.3 MiB, took 15 s; longest stop alice 4.1 s, hub 2.2 s
+Tag b285c406, 3 workspaces, 0.3 MiB, took 15 s; longest stop alice 4.1 s
 Finished backups on this server: 3 (2026-11-14T151143Z to 2026-11-16T030005Z)
 Off-site copy: off (no BACKUP_S3_BUCKET in .env)
 $ ls backups/2026-11-16T030005Z
-alice.tar.gz  bob.tar.gz  deployment.tar.gz  hub.tar.gz  manifest.json  template.tar.gz
+alice.rows.jsonl.gz  alice.tar.gz  bob.rows.jsonl.gz  bob.tar.gz  deployment.tar.gz  files.tar.gz  manifest.json  postgres.sql.gz  template.rows.jsonl.gz  template.tar.gz
 ```
 
 > [!NOTE]
@@ -499,12 +481,12 @@ The nine steps of [install.md](install.md), and what you should see appear on th
 | [1. Check the server](install.md#1-check-the-server) | Nothing yet. `x86_64`, Ubuntu 24.04, `avx2`, 3.7 GiB or more, 40 GB free. | `free -h; df -h /` |
 | [2. Install Docker](install.md#2-install-docker) | `/var/lib/docker` and `/var/lib/containerd`, the `docker` service enabled, three default networks (`bridge`, `host`, `none`). | `systemctl is-enabled docker; docker network ls` |
 | [3. Get Vinci on](install.md#3-get-vinci-onto-the-server) | Seven `ghcr.io/meetvinci/vinci-*` images with your tag. `/opt/vinci` (mode 700) with the five shipped files and `.env` (mode 600). `/usr/local/bin/bun`. | `docker image ls; ls -la /opt/vinci; bun --version` |
-| [4. Write the team list](install.md#4-write-the-team-list) | `users.yaml`. No container yet. | `ls -l users.yaml` (not `cat`: emails) |
+| [4. Choose the first admin](install.md#4-choose-the-first-admin) | Nothing yet: you choose an email and an id. | |
 | [5. Hostname](install.md#5-point-the-hostname-at-the-server) | Nothing on the server: a DNS record (or, with the tunnel, `cloudflare.env` on your computer, merged into `.env`). | `dig +short <host>` |
 | [6. Login secrets](install.md#6-set-the-login-secrets) | `COMPOSE_FILE`, `VINCI_PUBLIC_HOST`, `API_INTERNAL_TOKEN` and `API_APP_KEY` in `.env`, still `600 root`. | `stat -c "%a %U" .env` |
-| [7. Start Vinci](install.md#7-start-vinci) | In the events: firewall first, then Caddy, the API and PostgreSQL, web, each daemon and sandbox, then hub and provisioner. On disk: `users.compose.yaml`, `hub/` with `users.json`, `disks/<id>.img` and their mounts, `vinci-disks.service`. The hub then creates `admins.json`, `audit.sqlite`, `pins.json` as it reaches each daemon, and `global.json` once people follow Global settings. The Caddy and PostgreSQL images are pulled from Docker Hub the first time. Then `vinci:user` makes the first admin's login. | `docker compose ps; bun deploy.ts status; ls -la hub disks` |
+| [7. Start Vinci](install.md#7-start-vinci) | In the events: PostgreSQL and the API first, then the firewall, then the hub and the provisioner, then Caddy, web and each daemon and sandbox. On disk: `users.compose.yaml`, `disks/<id>.img` and their mounts, `vinci-disks.service`. The Caddy and PostgreSQL images are pulled from Docker Hub the first time. The first `apply` starts only the template; then `vinci:user` and `vinci:daemon` make the first admin, and the second `apply` starts their Vinci. | `docker compose ps; bun deploy.ts status; ls -la disks` |
 | [8. Check it works](install.md#8-check-it-works) | On the first login: `Pairing grant issued through the hub` in the hub log. In the panel: Activity rows for each change you make in Global settings, and `Admin call relayed to a private door` lines in the hub log. | The live log filter |
-| [9. Nightly backups](install.md#9-turn-on-nightly-backups) | The two backup units, then one run: each person's daemon and sandbox stop and start in turn (watch the events), the hub stops for about 2 seconds, and a folder `backups/<time>/` with `nightly.json` beside it. | `bun deploy.ts nightly status` |
+| [9. Nightly backups](install.md#9-turn-on-nightly-backups) | The two backup units, then one run: each person's daemon and sandbox stop and start in turn (watch the events), the file library's storage and search stop briefly, and a folder `backups/<time>/` with `nightly.json` beside it. | `bun deploy.ts nightly status` |
 
 ## Cheat sheet
 
@@ -521,7 +503,7 @@ docker system df                                   # images, containers, volumes
 docker compose exec -T sandbox-<id> ls -la /data/agents   # bot folders, as the bots see them
 docker inspect vinci-hub-1 --format '{{.Config.Image}}'   # the running tag, without opening .env
 
-bun deploy.ts apply                                # after editing users.yaml or .env
+bun deploy.ts apply                                # after changing people by hand, or .env
 bun deploy.ts backup <id>                          # before any risky change
 ```
 

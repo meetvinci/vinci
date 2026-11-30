@@ -7,13 +7,13 @@ import { globalActionSave } from './global-action.save';
 import { GLOBAL } from './global.constants';
 import { globalSections, globalSectionState, globalWithSection } from './global.utils';
 import type * as GlobalTypes from '../../types/global.types';
-import type { ProvisionerUser } from '../../types/provisioner.types';
+import type { UserListed } from '../../types/user.types';
 
 export async function globalActionStart(deps: GlobalTypes.GlobalServiceDeps, { by, attempts }: GlobalTypes.GlobalStartParams): Promise<void> {
   const deadline = Date.now() + GLOBAL.startWaitMs;
   let templateAnswers: Promise<boolean> | undefined;
 
-  async function globalPeople(left: number): Promise<ProvisionerUser[]> {
+  async function globalPeople(left: number): Promise<UserListed[]> {
     const listed = await deps.users.queries.list().catch(async (error: unknown) => {
       if (left <= 1) {
         throw error;
@@ -68,7 +68,7 @@ export async function globalActionStart(deps: GlobalTypes.GlobalServiceDeps, { b
     });
   }
 
-  async function globalIsSkipped({ id, state }: ProvisionerUser): Promise<boolean> {
+  async function globalIsSkipped({ id, state }: UserListed): Promise<boolean> {
     const sections = globalSections(deps.state.file, id).filter(({ mode }) => mode === 'global').map((section) => section.id);
     const user = await deps.users.queries.get({ id });
 

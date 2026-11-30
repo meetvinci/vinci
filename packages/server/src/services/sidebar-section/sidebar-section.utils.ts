@@ -1,14 +1,13 @@
-import type { DatabaseSidebarSection } from '../../types/database.types';
 import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.types';
+import type { StoreSidebarSection } from '../../types/store.types';
 import type { SidebarSection } from '@repo/contracts/universal';
-import type { Selectable } from 'kysely';
 
-export function sidebarSectionRecord(row: Selectable<DatabaseSidebarSection>): SidebarSection {
+export function sidebarSectionRecord(row: StoreSidebarSection): SidebarSection {
   return {
     id: row.id,
     name: row.name,
     rank: row.rank,
-    isCollapsed: row.isCollapsed === 1,
+    isCollapsed: row.isCollapsed,
   };
 }
 

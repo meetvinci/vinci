@@ -1,19 +1,58 @@
 import { z } from 'zod';
+import { userId } from './user.types';
 import type { AuditService } from '../services/audit/audit.service';
 
 export const accountsPutReply = z.object({ created: z.boolean(), password: z.string().min(1).optional() });
 
 export const accountsPasswordReply = z.object({ password: z.string().min(1) });
 
-export const accountsDeleteReply = z.object({ deleted: z.boolean() });
+const accountsDaemonEntry = z.object({
+  slug: userId,
+  name: z.string().nullable(),
+  enabled: z.boolean(),
+  advanced: z.boolean(),
+});
 
-export const accountsSessionReply = z.object({ email: z.email(), expires_at: z.number() });
+export const accountsSessionReply = z.object({
+  email: z.email(),
+  expires_at: z.number(),
+  admin: z.boolean(),
+  daemon: accountsDaemonEntry.nullable(),
+});
+
+const accountsDaemonRow = accountsDaemonEntry.extend({
+  email: z.email().transform((email) => email.toLowerCase()).nullable(),
+  removed: z.boolean(),
+  new: z.boolean(),
+});
+
+export const accountsDaemonsReply = z.object({ daemons: z.array(accountsDaemonRow) });
+
+export const accountsDaemonReply = z.object({ daemon: accountsDaemonRow });
+
+export const accountsCreateReply = accountsDaemonReply.extend({ created: z.boolean(), password: z.string().min(1).optional() });
+
+export const accountsAdminsReply = z.object({ admins: z.array(z.email().transform((email) => email.toLowerCase())) });
+
+export const accountsRemovedReply = z.object({ removed: z.literal(true) });
+
+export const accountsUndoneReply = z.object({ undone: z.literal(true) });
+
+export const accountsPinsReply = z.object({ pins: z.record(userId, z.uuid()) });
+
+export const accountsSectionsReply = z.object({ users: z.record(z.string(), z.json()) });
+
+export const accountsStartReply = z.object({ record: z.object({ version: z.string(), row: z.uuid().nullable() }).nullable() });
+
+export const accountsSavedReply = z.looseObject({});
 
 export const accountsChangedReply = z.object({ changed: z.literal(true) });
 
-export const accountsRefusal = z.object({ seconds: z.number().optional() });
+export const accountsRefusal = z.object({ seconds: z.number().optional(), error: z.string().optional() });
 
-export type AccountsPut = z.infer<typeof accountsPutReply>;
+export type AccountsDaemon = z.infer<typeof accountsDaemonRow>;
+
+export type AccountsSessionDaemon = z.infer<typeof accountsDaemonEntry>;
 
 export interface AccountsServiceParams extends AccountsConfig {
   audit: AuditService;
@@ -34,6 +73,8 @@ export interface AccountsSession {
   email: string;
   token: string;
   expiresAt: number;
+  isAdmin: boolean;
+  daemon: AccountsSessionDaemon | null;
 }
 
 export interface AccountsSessionEntry {
@@ -63,22 +104,41 @@ export interface AccountsTarget {
   by: string;
 }
 
-export interface AccountsPutParams extends AccountsTarget {
-  name: string | null;
+export interface AccountsCreateParams extends AccountsTarget {
+  userId: string;
+  name: string;
+}
+
+export interface AccountsUpdateParams extends AccountsTarget {
+  userId: string;
+  changes: { name?: string; enabled?: boolean; advanced?: boolean };
+}
+
+export interface AccountsDaemonParams extends AccountsTarget {
+  userId: string;
+}
+
+export interface AccountsPinParams {
+  userId: string;
+  serverId: string;
+}
+
+export interface AccountsStartRecord {
+  version: string;
+  row: string | null;
+}
+
+export interface AccountsUndoParams extends AccountsDaemonParams {
+  account: boolean;
 }
 
 export interface AccountsCallParams<T extends z.ZodType> extends AccountsTarget {
   action: string;
-  method: 'GET' | 'PUT' | 'POST' | 'DELETE';
+  method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
   body?: object;
   cookie?: string;
   schema: T;
-}
-
-export interface AccountsPathParams {
-  email: string;
-  suffix?: string;
 }
 
 export interface AccountsRecordParams extends AccountsTarget {

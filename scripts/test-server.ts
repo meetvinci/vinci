@@ -15,8 +15,9 @@ const SERVERS: Partial<Record<string, string>> = Object.fromEntries(
 
 const HCLOUD = ['hcloud', ...(process.env.TEST_SERVERS_HCLOUD_CONTEXT ? ['--context', process.env.TEST_SERVERS_HCLOUD_CONTEXT] : [])];
 const IMAGE = 'ubuntu-26.04';
+const LOCAL_REF = 'local';
 const REGISTRY = 'ghcr.io/meetvinci/';
-const IMAGES = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api'];
+const IMAGES = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api', 'indexer'];
 // Hetzner keeps user-data in its metadata service and caps it at 32 KiB.
 const USER_DATA_LIMIT = 32 * 1024;
 const SSH_WAIT_MS = 10 * 60 * 1000;
@@ -174,6 +175,18 @@ async function loadImages(server: string, tag: string) {
 
   if (!load.success) {
     fail('Sending the images failed.');
+  }
+}
+
+// `--ref local`: the install takes its files from this checkout's HEAD, sent over SSH, instead of from GitHub.
+function sendSource(server: string) {
+  const sent = Bun.spawnSync(['sh', '-c', `git -C "${root}" archive --format=tar.gz HEAD | "$@"`, 'sh', ...sshCommand(server, 'cat > /root/vinci-source.tar.gz.part && mv /root/vinci-source.tar.gz.part /root/vinci-source.tar.gz')], {
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+
+  if (!sent.success) {
+    fail('Sending the checkout failed.');
   }
 }
 
@@ -337,6 +350,11 @@ async function rebuild() {
   await waitFor(`SSH on ${server}`, Date.now() + SSH_WAIT_MS, () => ssh(server, 'true').ok);
   console.log(`[${elapsed()}] SSH up`);
 
+  if (install.ref === LOCAL_REF) {
+    sendSource(server);
+    console.log(`[${elapsed()}] Checkout sent`);
+  }
+
   if (install.registry === '') {
     await loadImages(server, install.tag);
     console.log(`[${elapsed()}] Images loaded`);
@@ -416,7 +434,8 @@ if (!(command in commands)) {
     '  bun scripts/test-server.ts status <server>                                  install result, step timings, containers',
     '  bun scripts/test-server.ts password <server>                                print the admin\'s first password',
     '  bun scripts/test-server.ts render [<server>] --admin <email> [...]          print the user-data rebuild would send',
-    '--host defaults to <ip with dashes>.sslip.io, --ref and --tag to main. --images local sends vinci-*:<tag> from this',
+    '--host defaults to <ip with dashes>.sslip.io, --ref and --tag to main. --ref local sends this checkout\'s HEAD over SSH',
+    'instead of fetching a ref from GitHub. --images local sends vinci-*:<tag> from this',
     `computer (bun run build:images --tag <tag>) instead of pulling from ${REGISTRY}.`,
   ].join('\n'));
 }

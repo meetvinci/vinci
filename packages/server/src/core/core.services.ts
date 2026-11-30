@@ -26,7 +26,7 @@ import { makeTranscriptionService } from '../services/transcription/transcriptio
 import type { CoreServicesParams } from '../types/core.types';
 
 export async function makeServices({
-  database,
+  store,
   attachmentStorage,
   avatarImages,
   credentials,
@@ -45,7 +45,7 @@ export async function makeServices({
   runtime: runtimeOptions,
 }: CoreServicesParams) {
   const tools = makeToolService({
-    database,
+    store,
     credentials,
     settings,
     mcp,
@@ -53,7 +53,7 @@ export async function makeServices({
     providers,
   });
 
-  const collaboration = makeCollaborationService({ database });
+  const collaboration = makeCollaborationService({ store });
   const gifs = makeGifService({ settings });
 
   const runtime = makeRuntimeService({
@@ -67,7 +67,7 @@ export async function makeServices({
   try {
     const server = makeServerService({ settings, network });
     await server.queries.info();
-    const auth = makeAuthService({ database, appScheme });
+    const auth = makeAuthService({ store, appScheme });
     const limits = makeLimitService({ settings });
     await limits.ready;
     auth.onRevoke((deviceId) => {
@@ -78,10 +78,10 @@ export async function makeServices({
     const instruction = makeInstructionService({ settings, loader: instructionLoader });
     const plugin = makePluginService({ settings, loader: pluginLoader });
 
-    const sidebarSections = makeSidebarSectionService({ database });
+    const sidebarSections = makeSidebarSectionService({ store });
 
     const bots = makeBotService({
-      database,
+      store,
       runtime,
       workspace,
       skill,
@@ -104,7 +104,7 @@ export async function makeServices({
 
     const notifications = makeNotificationService({
       credentials,
-      database,
+      store,
       runtime,
       bots,
       settings,
@@ -147,7 +147,7 @@ export async function makeServices({
       }),
       attachments,
       avatars: makeAvatarService({ bots, images: avatarImages }),
-      database,
+      store,
       auth,
       credentials,
       secrets,

@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import { z } from 'zod';
+import type { HubFixtureDaemonRow } from './hub-api.fixture';
 import type { HubFixtureConfig } from './hub.fixture';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -10,27 +10,12 @@ export interface HubFixtureCall {
   body: string;
 }
 
-export function hubFixtureProvisioner({ emails, provisionerToken }: HubFixtureConfig) {
+// The provisioner as the hub calls it: an apply always succeeds, and every enabled daemon the API lists is running.
+export function hubFixtureProvisioner({ provisionerToken }: HubFixtureConfig, daemons: () => HubFixtureDaemonRow[]) {
   const calls: HubFixtureCall[] = [];
 
-  const userBody = z.object({
-    name: z.string(),
-    email: z.string(),
-    enabled: z.boolean(),
-    advanced: z.boolean(),
-  });
-
-  const users = new Map(Object.entries(emails).map(([id, email]) => [id, {
-    id,
-    name: id,
-    email,
-    enabled: true,
-    advanced: false,
-    state: 'running',
-  }]));
-
   const handle = (request: IncomingMessage, response: ServerResponse, body: string) => {
-    const [, kind = '', id = ''] = (request.url ?? '').split('/');
+    const reply = (answer: object) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
 
     calls.push({
       method: request.method ?? '',
@@ -44,24 +29,10 @@ export function hubFixtureProvisioner({ emails, provisionerToken }: HubFixtureCo
       return;
     }
 
-    match({ method: request.method, kind })
-      .with({ method: 'GET', kind: 'users' }, () => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ users: [...users.values()] })))
-      .with({ method: 'PUT', kind: 'users' }, () => {
-        users.set(id, {
-          id,
-          ...userBody.parse(JSON.parse(body)),
-          state: 'running',
-        });
-        response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
-      })
-      .with({ method: 'DELETE', kind: 'users' }, () => {
-        users.delete(id);
-        response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
-      })
-      .with({ method: 'PUT', kind: 'admins' }, () => {
-        z.object({ emails: z.array(z.string()) }).parse(JSON.parse(body));
-        response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
-      })
+    match({ method: request.method, url: request.url })
+      .with({ method: 'GET', url: '/states' }, () => reply({ states: Object.fromEntries(daemons().filter((row) => row.enabled).map((row) => [row.slug, 'running'])) }))
+      .with({ method: 'POST', url: '/apply' }, () => reply({ applied: true }))
+      .with({ method: 'DELETE', url: '/admin-password' }, () => reply({ removed: false }))
       .otherwise(() => response.writeHead(404).end());
   };
 

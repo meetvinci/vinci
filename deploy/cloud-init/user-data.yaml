@@ -70,7 +70,16 @@ write_files:
       install -d -m 700 /opt/vinci
       cd /opt/vinci
       source=$(mktemp -d)
-      curl -fsSL "https://api.github.com/repos/meetvinci/vinci/tarball/$VINCI_REF" | tar -xz -C "$source" --strip-components=1
+      if [ "$VINCI_REF" = local ]; then
+        # The ref `local`: the checkout arrives over SSH as /root/vinci-source.tar.gz (scripts/test-server.ts).
+        until [ -s /root/vinci-source.tar.gz ]; do
+          echo "waiting for /root/vinci-source.tar.gz"
+          sleep 5
+        done
+        tar -xzf /root/vinci-source.tar.gz -C "$source"
+      else
+        curl -fsSL "https://api.github.com/repos/meetvinci/vinci/tarball/$VINCI_REF" | tar -xz -C "$source" --strip-components=1
+      fi
       install -m 600 "$source"/deploy/compose/compose.yaml "$source"/deploy/compose/daemon.yaml "$source"/deploy/compose/sandbox.yaml \
         "$source"/deploy/caddy/caddy.compose.yaml "$source"/scripts/deploy.ts /opt/vinci/
       test -e .env || install -m 600 "$source"/deploy/.env.example .env
@@ -82,7 +91,6 @@ write_files:
       set_env VINCI_REGISTRY "$VINCI_REGISTRY"
       set_env VINCI_TAG "$VINCI_TAG"
       set_env VINCI_PUBLIC_HOST "$VINCI_HOST"
-      set_env HUB_ADMIN_EMAILS "$VINCI_ADMIN"
       set_secret API_APP_KEY "base64:$(openssl rand -base64 32)"
       set_secret API_INTERNAL_TOKEN "$(openssl rand -hex 32)"
       set_secret PROVISIONER_TOKEN "$(openssl rand -hex 32)"
@@ -90,13 +98,7 @@ write_files:
       set_secret VINCI_DB_PASSWORD "$(openssl rand -hex 32)"
       set_secret VINCI_POSTGRES_PASSWORD "$(openssl rand -hex 32)"
       chmod 600 .env
-      # The admin gets a Vinci of their own too, under an id made from their email.
-      if [ ! -e users.yaml ]; then
-        id=$(printf '%s' "${VINCI_ADMIN%%@*}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-' | sed 's/^-*//; s/-*$//')
-        [ -n "$id" ] && [ "$id" != template ] || id=admin
-        printf 'users:\n  %s: %s\nadmins:\n  - %s\n' "$id" "$VINCI_ADMIN" "$VINCI_ADMIN" > users.yaml
-      fi
-      stat -c '%a %n' .env users.yaml
+      stat -c '%a %n' .env
 
       step images
       if [ -n "$VINCI_REGISTRY" ]; then
@@ -121,7 +123,7 @@ write_files:
       bun deploy.ts check
 
       step apply
-      # deploy.ts writes folders the hub (uid 1000) reads, with root's usual umask, as in the install guide.
+      # Root's usual umask from here on, as in the install guide: deploy.ts sets the mode of each secret file it writes.
       umask 022
       bun deploy.ts apply
 
@@ -130,8 +132,13 @@ write_files:
       # its password, so running this again never resets it, also after the hub deleted the file because the admin
       # changed their password.
       password=$(docker compose exec -T api php artisan vinci:user "$VINCI_ADMIN" --new --quiet | tr -d '[:space:]')
-      umask 077
-      [ -z "$password" ] || printf '%s' "$password" > admin-password
+      (umask 077; [ -z "$password" ] || printf '%s' "$password" > admin-password)
+      # The admin gets a Vinci of their own too, under an id made from their email, and is the first admin. Running this
+      # again keeps the same id.
+      id=$(printf '%s' "${VINCI_ADMIN%%@*}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-' | sed 's/^-*//; s/-*$//')
+      [ -n "$id" ] && [ "$id" != template ] || id=admin
+      docker compose exec -T api php artisan vinci:daemon "$id" "$VINCI_ADMIN" --admin
+      bun deploy.ts apply
 
       step backups
       bun deploy.ts nightly install

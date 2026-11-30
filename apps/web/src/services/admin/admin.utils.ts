@@ -215,7 +215,7 @@ export function adminQueriesStatus(results: { isError: boolean; isPending: boole
 export function adminAuditPath({ filter, cursor }: AdminTypes.AdminAuditPathParams): string {
   const search = new URLSearchParams();
 
-  Object.entries({ ...filter, cursor: cursor > 0 ? String(cursor) : undefined }).forEach(([name, value]) => match(value)
+  Object.entries({ ...filter, cursor: cursor === '' ? undefined : cursor }).forEach(([name, value]) => match(value)
     .with(P.string, (text) => search.set(name, text))
     .otherwise(() => undefined));
 
@@ -246,7 +246,11 @@ export function adminAuditSentence({ action, detail }: UniversalTypes.AdminAudit
     .with('users/enable', () => m.admin_activity_user_enable())
     .with('users/disable', () => m.admin_activity_user_disable())
     .with('users/remove', () => m.admin_activity_user_remove())
-    .with('accounts/put', () => m.admin_activity_account_put())
+    .with('accounts/create', () => m.admin_activity_account_create())
+    .with('accounts/update', () => m.admin_activity_account_update())
+    .with('accounts/undo', () => m.admin_activity_account_undo())
+    .with('accounts/admin', () => m.admin_activity_account_admin())
+    .with('accounts/unadmin', () => m.admin_activity_account_unadmin())
     .with('accounts/password', () => m.admin_activity_account_password())
     .with('accounts/remove', () => m.admin_activity_account_remove())
     .with('admins/add', () => m.admin_activity_admin_add({ email: detail ?? '' }))

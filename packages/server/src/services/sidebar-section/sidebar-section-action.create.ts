@@ -3,14 +3,13 @@ import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.type
 import type { SidebarSectionCreateInput } from '@repo/contracts/universal';
 
 export async function sidebarSectionActionCreate(deps: SidebarSectionServiceDeps, { name }: SidebarSectionCreateInput) {
-  const last = await deps.database.db.selectFrom('sidebarSection').select('rank').orderBy('rank', 'desc').executeTakeFirst();
+  const last = deps.store.sections.list().at(-1);
 
-  const row = await deps.database.db.insertInto('sidebarSection').values({
+  const row = await deps.store.sections.create({
     id: crypto.randomUUID(),
     name,
     rank: (last?.rank ?? -1) + 1,
-    updatedAt: Date.now(),
-  }).returningAll().executeTakeFirstOrThrow();
+  });
 
   sidebarSectionNotify(deps);
 

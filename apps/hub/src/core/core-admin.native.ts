@@ -6,7 +6,7 @@ import { match, P } from 'ts-pattern';
 import { adminEmptyReply, adminInput, adminListBody, adminReadBody, adminWriteBody } from '../types/admin.types';
 import { auditListInput } from '../types/audit.types';
 import { globalBotsInput, globalModeInput, globalSyncInput } from '../types/global.types';
-import { userCreateInput, userUpdateInput } from '../types/user.types';
+import { userCreateInput, userId, userUpdateInput } from '../types/user.types';
 import { coreAuditChange, coreAuditOutside, coreAuditRecord } from './core-audit.native';
 import type * as CoreTypes from '../types/core.types';
 import type { UserDaemon } from '../types/user.types';
@@ -14,6 +14,7 @@ import type { z } from 'zod';
 
 const API_PREFIX = '/admin/api/';
 const RELAY_PATH = /^[A-Za-z\d]+(?:\/[A-Za-z\d]+)*$/u;
+const RELAY_ACTION_MAX = 200;
 const RELAY_REFUSED = /^(?:pairing(?:\/|$)|providers\/(?:export|import)$|secrets\/(?:export|import)$|tools\/export$|transcription\/export$|workspace\/|bots\/(?:exportFiles|importFiles)$|attachments\/)/iu;
 const RELAY_READS = /^(?:conversation\/(?:list|history|search|reactions|questions)|artifacts\/(?:get|versions)|tools\/pending|routines\/list|todos\/list)$/iu;
 const RELAY_UNAUDITED = /^(?:conversation\/reactions|artifacts\/versions)$/iu;
@@ -44,16 +45,20 @@ export function coreAdminApi(services: CoreTypes.CoreServices, context: CoreType
     throw new Errors.FORBIDDEN({ internal: 'Admin write without a same-origin Origin and a JSON or Vinci header' });
   }
 
+  if (segments[0] === 'users' && segments.length > 1 && !userId.safeParse(segments[1]).success) {
+    return Promise.resolve(new Response(null, { status: 404, headers: NO_STORE }));
+  }
+
   return match({ method: request.method, segments })
     .with({ method: 'GET', segments: ['me'] }, async () => Response.json({
       email: by,
       version: env.VINCI_VERSION,
-      hasWorkspace: await services.users.queries.find({ email: by }) !== null,
+      hasWorkspace: services.users.queries.session({ identity }) !== null,
     }, { headers: NO_STORE }))
     .with({ method: 'GET', segments: ['audit'] }, async () => {
       const input = coreAdminValid(auditListInput.safeParse(Object.fromEntries(url.searchParams)));
 
-      return Response.json(services.audit.queries.list(input), { headers: NO_STORE });
+      return Response.json(await services.audit.queries.list(input), { headers: NO_STORE });
     })
     .with({ method: 'GET', segments: ['admins'] }, async () => Response.json({ admins: (await services.admins.queries.list()).map((email) => ({ email })) }, { headers: NO_STORE }))
     .with({ method: 'POST', segments: ['admins'] }, () => coreAuditChange(services, context, { action: 'admins/add' }, async (change) => {
@@ -200,6 +205,10 @@ function coreAdminUsers(
 }
 
 function coreAdminRpc(services: CoreTypes.CoreServices, context: CoreTypes.CoreAdminContext, { id, procedure }: Omit<CoreTypes.CoreAdminRelay, 'change'>): Promise<Response> {
+  if (procedure.length > RELAY_ACTION_MAX) {
+    return coreAuditChange(services, context, { action: procedure.slice(0, RELAY_ACTION_MAX), userId: id }, () => Promise.reject(new Errors.FORBIDDEN({ internal: `The admin relay refuses a procedure of more than ${RELAY_ACTION_MAX} characters, which no audit row can name` })));
+  }
+
   if (RELAY_READS.test(procedure) || RELAY_QUIET.test(procedure)) {
     return coreAdminRelay(services, context, {
       id,
@@ -259,7 +268,7 @@ async function coreAdminRelay(
 
   const reply = read?.isWaiting && response.ok ? await response.text() : null;
 
-  if (read?.isAudited && !coreAdminIsNothingWaiting(reply) && !coreAuditRecord(services, {
+  if (read?.isAudited && !coreAdminIsNothingWaiting(reply) && !await coreAuditRecord(services, {
     by: identity.email,
     kind: 'read',
     action: procedure,
@@ -366,7 +375,7 @@ async function coreAdminFile(
 
   const served = response.headers.get('content-range');
 
-  if ((served === null || served.startsWith('bytes 0-')) && !coreAuditRecord(services, {
+  if ((served === null || served.startsWith('bytes 0-')) && !await coreAuditRecord(services, {
     by: identity.email,
     kind: 'read',
     action: procedure,

@@ -1,4 +1,5 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import { isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
 import { ARTIFACT_BLOCKS_CATALOG } from '../artifact/artifact.constants';
@@ -198,7 +199,15 @@ export function makeRuntimeService({
       clearBot: async ({ botId }: UniversalTypes.BotGetInput, context: Context = BACKGROUND_CONTEXT) => {
         const { deps } = await directory.bot(botId);
         await storage.saveCarry({ botId, carry: await runtimeQueryCarry(deps, context) });
-        await directory.close(botId, () => storage.reset({ botId }));
+        // SAFETY: a typed failure is the API refusing to drop the telemetry, before any store file is touched: the store stays whole, so the saved carry must not be replayed over it at the next configure. Any other failure may have removed the store, and the carry is then all that is left.
+        await directory.close(botId, () => storage.reset({ botId }).catch(async (error: unknown) => {
+          await match(isAppError(error))
+            .with(true, () => storage.removeCarry({ botId }))
+            .with(false, () => undefined)
+            .exhaustive();
+
+          throw error;
+        }));
       },
       submit: runtimeBotCall<RuntimeTypes.RuntimeSubmitParams, Awaited<ReturnType<typeof runtimeActionSubmit>>>(directory, runtimeActionSubmit),
       ask: runtimeBotCall(directory, runtimeActionAsk),

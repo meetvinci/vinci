@@ -18,11 +18,11 @@ export async function accountsActionCall<T extends z.ZodType>(
   try {
     const reply = await accountsDriverRequest(deps.config, request);
 
-    accountsRecord(deps, { ...target, status: 200 });
+    await accountsRecord(deps, { ...target, status: 200 });
 
     return reply;
   } catch (error) {
-    accountsRecord(deps, { ...target, status: isAppError(error) ? errorSchemas[error.code].status : 502 });
+    await accountsRecord(deps, { ...target, status: isAppError(error) ? errorSchemas[error.code].status : 502 });
 
     throw error;
   }

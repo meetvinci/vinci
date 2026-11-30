@@ -1,5 +1,5 @@
 import type { AuthServiceDeps } from '../../types/auth.types';
 
-export function authQueryDevices({ database }: AuthServiceDeps) {
-  return database.db.selectFrom('device').select(['id', 'name', 'createdAt']).orderBy('createdAt').orderBy('id').execute();
+export async function authQueryDevices({ store }: AuthServiceDeps) {
+  return store.devices.list().map(({ id, name, createdAt }) => ({ id, name, createdAt }));
 }

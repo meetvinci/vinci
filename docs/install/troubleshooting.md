@@ -10,17 +10,17 @@ Known problems, what they look like, and the fix. Most end with a prompt you can
 Either the daemon does not accept the team address, or the hub does not know the person.
 
 - The daemon: `VINCI_PUBLIC_HOST` in `/opt/vinci/.env` must be the team address without `https://`. Compose turns it into `DAEMON_PUBLIC_URLS`. After a fix, run `docker compose up -d --wait`.
-- The hub: the person's email must be in `/opt/vinci/users.yaml`, and `bun deploy.ts apply` must have run since the last edit.
+- The hub: the person must have an enabled Vinci in the API (the admin panel's **Users**), and `bun deploy.ts apply` must have run since a change by hand.
 
-> On `root@<server>`, in `/opt/vinci`, check that `VINCI_PUBLIC_HOST` in `.env` is `<team>.<domain>`, that `<email>` is in `users.yaml`, and that `hub/users.json` lists it. If not, fix the file and run `bun deploy.ts apply`. Confirm `docker compose logs hub --since 5m` shows "Users loaded" with no error.
+> On `root@<server>`, in `/opt/vinci`, check that `VINCI_PUBLIC_HOST` in `.env` is `<team>.<domain>`, and that `people GET ''` (the `people` function in the user list section of `docs/install/admin.md`) lists `<email>` as enabled and not removed, without printing the other emails. If `.env` was wrong, fix it and run `docker compose up -d --wait`; then run `bun deploy.ts apply` and confirm `docker compose logs hub --since 5m` has no error.
 
 ## A person sees "No workspace for this email"
 
-They logged in, but Vinci has no user with that email: an admin who is not a user, or a person removed from `users.yaml` whose login account stayed. If they should be on the team, add them in the admin panel. If they signed in with the wrong address, the page's **Sign out** link lets them try another. *This page is for admins* means the same for `/admin`: their email is not on the admin list.
+They logged in, but no Vinci belongs to that account: an admin who is not a user, or a person whose Vinci was removed while their admin account stayed. If they should be on the team, add them in the admin panel. If they signed in with the wrong address, the page's **Sign out** link lets them try another. *This page is for admins* means the same for `/admin`: their account is not an admin.
 
 *Your sign-in is turned off* means the person is on the team but an admin turned their sign-in off (**Turn on sign-in** on their page in the admin panel brings it back; their workspace was kept).
 
-> On `root@<server>`, in `/opt/vinci`, check whether `<email>` is in `users.yaml` (and enabled) or in `hub/admins.json`. Report which, without printing the other emails. Change nothing.
+> On `root@<server>`, in `/opt/vinci`, check whether `people GET ''` (the `people` function in the user list section of `docs/install/admin.md`) lists `<email>`, enabled and not removed. Report what it says for that email only, without printing the other emails. Change nothing.
 
 ## The login page says "Too many attempts"
 
@@ -42,17 +42,11 @@ If a login works and the next page sends the person back to the login page, the 
 
 > On `root@<server>`, in `/opt/vinci`, check that `vinci-api-1` and `vinci-postgres-1` are healthy (`bun deploy.ts status`) and that `docker compose logs hub --since 10m` has no "accounts service" errors. If the API is unhealthy, report `docker compose logs api --since 10m` without any line that shows a cookie, token or password.
 
-## Nobody can get in, and the hub log says the users file is invalid
-
-`/opt/vinci/hub/users.json` is missing or was edited by hand, so the hub lets nobody in. `bun deploy.ts apply` writes it from `users.yaml` and checks the list first. After a rollback the log says `unrecognized_keys`: the older hub does not know a newer file. Copy that version's deployment files into `/opt/vinci` and run its `bun deploy.ts apply` ([Upgrades](admin.md#upgrades)).
-
-> On `root@<server>`, in `/opt/vinci`, read the hub's latest log error about `users.json`, then run `bun deploy.ts apply` and confirm `docker compose logs hub --since 5m` shows the users loaded. Don't edit `hub/users.json` by hand.
-
 ## The admin panel answers 403
 
-Your email is not in `/opt/vinci/hub/admins.json`, or the file is invalid (the hub log says so, and then nobody is an admin). Admins who are not users get 403 everywhere except `/admin`; that is expected.
+Your account is not an admin in the API. Admins who are not users get 403 everywhere except `/admin`; that is expected. Another admin adds you in the panel (**Admins**); if nobody can open it any more, make an account an admin on the server.
 
-> On `root@<server>`, in `/opt/vinci`, check that `hub/admins.json` is valid JSON of the form `{"admins": ["<email>"]}` and lists `<email>`. If it is broken, move it aside, set `HUB_ADMIN_EMAILS=<email>` in `.env` and run `docker compose up -d hub`. Confirm `docker compose logs hub --since 5m` shows "Admins seeded" or "Admins loaded" with no error.
+> On `root@<server>`, in `/opt/vinci`, run `docker compose exec -T api php artisan vinci:admin <email>` and confirm it prints `<email> is an admin.`
 
 ## A person gets an error page (502) instead of their bots
 
@@ -75,27 +69,26 @@ When it is one person:
 
 The hub checks that each person's Vinci has the ID it saw the first time. If the ID changed, it refuses to forward. That happens when someone's Vinci was reset on purpose, or when two people's settings point at the same Vinci.
 
-- If you reset that person's Vinci on purpose: stop the hub (`docker compose stop hub`), delete their line in `/opt/vinci/hub/pins.json`, and start it (`docker compose start hub`). The hub keeps pins in memory and would write the old line back.
-- Otherwise: check `hub/users.json` for a copied address. Don't change `pins.json` until you know which Vinci belongs to whom; the hub's log says which check failed.
+- If you reset that person's Vinci on purpose: clear their saved ID in the API and restart the hub, which keeps the IDs in memory: `docker compose exec -T postgres psql -U vinci -d vinci -c "UPDATE daemons SET server_id = NULL WHERE slug = '<id>'"`, then `docker compose restart hub`.
+- Otherwise don't change it until you know which Vinci belongs to whom; the hub's log says which check failed (`Admin action needed: …`).
 
-> On `root@<server>`, the hub returns 502 for Vinci user `<name>`. Compare their `daemonUrl` in `/opt/vinci/hub/users.json` with everyone else's, and report what the hub's log says. Don't change `pins.json` unless I confirm their Vinci was reset on purpose.
+> On `root@<server>`, the hub returns 502 for Vinci user `<id>`. Report the hub's `Admin action needed` log lines for them and `docker compose ps daemon-<id>`. Don't change their saved ID unless I confirm their Vinci was reset on purpose.
 
 ## The admin panel cannot add, disable or remove people
 
 The panel asks the provisioner, which runs `bun deploy.ts apply`. Its log names the step that failed: `docker compose logs provisioner --since 15m`.
 
-- `EACCES` on `hub/users.json`: the `hub` folder is still owned by group 1000 from an older install. Run `bun deploy.ts apply` once by hand as root; it changes the folder to group root, mode 770.
 - `PROVISIONER_TOKEN must be at least 32 random characters`: the provisioner did not start. Fix `.env` and run `docker compose up -d --wait provisioner`.
 - `docker compose up … failed`: the same failure as `apply` by hand would show; run `bun deploy.ts apply` on the server to see Compose's full message. `cannot start a paused container` means someone paused a container: `docker unpause` it. A failed add was undone, so try again.
-- `Another apply or admin panel change is running (users.yaml.lock)`: a by-hand `apply` or another panel change was running. Try again in a minute. If nothing is running, a crash left the lock behind; it is ignored after 10 minutes, or delete `/opt/vinci/users.yaml.lock`.
+- `Another apply or admin panel change is running (apply.lock)`: a by-hand `apply` or another panel change was running. Try again in a minute. If nothing is running, a crash left the lock behind; it is ignored after 10 minutes, or delete `/opt/vinci/apply.lock`.
 
-> On `root@<server>`, in `/opt/vinci`, the admin panel failed to change people. Report the errors in `docker compose logs provisioner --since 15m` and `stat -c "%u:%g %a" hub`, without printing secrets. If it does not print `1000:0 770`, run `bun deploy.ts apply` and confirm it ends with `Applied <n> users`. Change nothing else.
+> On `root@<server>`, in `/opt/vinci`, the admin panel failed to change people. Report the errors in `docker compose logs provisioner --since 15m` and `docker compose logs hub --since 15m`, without printing secrets. Run `bun deploy.ts apply` and confirm it ends with `Applied <n> users`. Change nothing else.
 
 ## Global settings don't open, or there is no `vinci-daemon-template-1`
 
-The template workspace holds the global settings and the suggested bots. `bun deploy.ts apply` starts it; `docker compose up` alone does not, because only `apply` writes it into `users.compose.yaml`. This happens after an upgrade that skipped `apply`: the hub log's `Users loaded` line then says `template: false`.
+The template workspace holds the global settings and the suggested bots. `bun deploy.ts apply` starts it; `docker compose up` alone does not, because only `apply` writes it into `users.compose.yaml`. This happens after an upgrade that skipped `apply`: `docker compose ps` has no `vinci-daemon-template-1`.
 
-> On `root@<server>`, in `/opt/vinci`, run `bun deploy.ts apply` and confirm it ends with `(and the template workspace)`, that `docker compose ps daemon-template` is healthy, and that the next `Users loaded` line in `docker compose logs hub` says `template: true`. Change nothing else.
+> On `root@<server>`, in `/opt/vinci`, run `bun deploy.ts apply` and confirm it ends with `(and the template workspace)`, that `docker compose ps daemon-template` is healthy, and that Global settings open in the admin panel. Change nothing else.
 
 ## The admin panel says a setting follows global (409)
 
@@ -115,19 +108,19 @@ The copy to that person did not work, usually because their Vinci was restarting
 
 ## Every global change answers 503
 
-`/opt/vinci/hub/global.json` is unreadable or invalid, and `docker compose logs hub` says so. The hub refuses section changes rather than guess who follows what. Restore the file from a backup, or fix the JSON by hand; the hub picks it up on the next request.
+The hub could not read who follows what from the API, and `docker compose logs hub` says `The global settings modes cannot be read from the API`. It refuses section changes rather than guess. Check that `vinci-api-1` and `vinci-postgres-1` are healthy (`bun deploy.ts status`), then restart the hub (`docker compose restart hub`), which reads the modes again as it starts.
 
 **Give this to your agent:**
 
-> On `root@<server>`, in `/opt/vinci`, the admin panel's global settings fail. Show me `docker compose logs hub --since 1h | grep -i global`, check that `hub/global.json` is valid JSON of the form `{"users": {"<id>": {"<section>": {"mode": ..., "sync": ...}}}}`, and check `docker compose ps daemon-template` is healthy. Don't edit the file without asking me.
+> On `root@<server>`, in `/opt/vinci`, the admin panel's global settings fail. Show me `docker compose logs hub --since 1h | grep -i global`, and check that `vinci-api-1`, `vinci-postgres-1` and `vinci-daemon-template-1` are healthy. If the API is healthy and the log says the modes cannot be read, run `docker compose restart hub` once. Change nothing else without asking me.
 
 ## Reading a conversation or file in the admin panel fails with 503
 
-The hub could not record the read in its audit trail, `/opt/vinci/hub/audit.sqlite`, so it refused the read. `docker compose logs hub` says `The audit trail could not record a read; the read is refused` with the cause. Usually the disk is full, or the file or the `hub` folder is no longer writable by uid 1000 (for example after a copy as root). If the log says `Audit trail … cannot be opened` instead, the file is damaged: everyone can still use Vinci, but the panel refuses reads until it opens. Stop the hub, move the file aside (`mv hub/audit.sqlite backups/`), and start the hub, which creates a new one; keep the old file as the record. Free space, or `chown 1000:1000 hub/audit.sqlite` and run `bun deploy.ts apply` as root to put the folder right. Changes made in the panel meanwhile still happened; the log has a `The audit trail could not record a change` line for each.
+The hub could not record the read in its audit trail, in the API's database, so it refused the read. `docker compose logs hub` says `The audit trail could not record a read; the read is refused` with the cause. Usually the API or PostgreSQL is down or the disk is full: everyone can still use Vinci, but the panel refuses reads until a row can be written. Changes made in the panel meanwhile still happened; the log has a `The audit trail could not record a change` line for each.
 
 **Give this to your agent:**
 
-> On `root@<server>`, in `/opt/vinci`, the admin panel refuses to show conversations with 503. Show me the last `audit trail` lines of `docker compose logs hub`, `df -h /opt/vinci` and `ls -ln hub`. If `hub/audit.sqlite` is not owned by uid 1000 or the folder is not `1000:0` mode 770, fix that (`chown 1000:1000 hub/audit.sqlite`, `bun deploy.ts apply`). Don't delete or edit the file.
+> On `root@<server>`, in `/opt/vinci`, the admin panel refuses to show conversations with 503. Show me the last `audit trail` lines of `docker compose logs hub`, `bun deploy.ts status` and `df -h /opt/vinci`. If the API or PostgreSQL is unhealthy, report `docker compose logs api --since 10m` without any line that shows a cookie, token or password. Change nothing.
 
 ## Bots never answer, with no error
 

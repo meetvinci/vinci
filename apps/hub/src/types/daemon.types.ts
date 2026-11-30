@@ -1,21 +1,18 @@
-import { z } from 'zod';
+import type { AccountsService } from '../services/accounts/accounts.service';
 import type { UserDaemon } from './user.types';
 
-export const daemonPins = z.record(z.string(), z.uuid()).refine((pins) => new Set(Object.values(pins)).size === Object.keys(pins).length, { message: 'Each daemon server ID may be pinned to one user only' });
-
-export type DaemonPins = z.infer<typeof daemonPins>;
+export type DaemonPins = Record<string, string>;
 
 export interface DaemonServiceParams {
-  directory: string;
+  accounts: AccountsService;
 }
 
-export interface DaemonServiceDeps {
-  path: string;
+export interface DaemonServiceDeps extends DaemonServiceParams {
   state: DaemonState;
 }
 
 export interface DaemonState {
-  pins: DaemonPins;
+  pins: DaemonPins | null;
   checked: Map<string, DaemonChecked>;
   saving: Promise<void>;
 }
@@ -38,9 +35,6 @@ export interface DaemonDoorParams extends DaemonUserParams {
 }
 
 export interface DaemonService {
-  queries: {
-    pinned: () => string[];
-  };
   actions: {
     resolve: (params: DaemonUserParams) => Promise<DaemonTarget>;
     door: (params: DaemonDoorParams) => Promise<Response>;

@@ -1,12 +1,10 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
 import { hubAdminTestKit } from './support/hub-admin.fixture';
 import { HUB_ADMIN_FIXTURE, hubFixtureCookie } from './support/hub.fixture';
 
-const { byHand, emails, admin, provisionerToken } = HUB_ADMIN_FIXTURE;
+const { byHand, emails, admin, accountsToken } = HUB_ADMIN_FIXTURE;
 const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_ADMIN_FIXTURE);
 
 const webEcho = z.object({ path: z.string(), headers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) });
@@ -55,7 +53,7 @@ describe('admin access', () => {
     expect((await hubAdminTestRead(tokens.alice, '/admin/api/me')).json).toMatchObject({ email: emails.alice, hasWorkspace: true });
   });
 
-  it('tells a person their name from users.json, which the sidebar shows', async ({ tokens }) => {
+  it('tells a person their name from the API, which the sidebar shows', async ({ tokens }) => {
     expect((await hubAdminTestRead(tokens.alice, '/hub/whoami')).json).toMatchObject({ email: emails.alice, name: 'Alice Example' });
   });
 
@@ -98,51 +96,28 @@ describe('admin access', () => {
 });
 
 describe('admin list', () => {
-  it('sends its admin list to the provisioner at start, so users.yaml and the hub agree', async ({ fixture }) => {
-    const first = fixture.provisioner.find((call) => call.url === '/admins');
-
-    expect(first).toMatchObject({ method: 'PUT', body: JSON.stringify({ emails: [admin, emails.alice] }) });
-  });
-
-  it('adds and removes admins, syncs users.yaml through the provisioner and keeps the last admin', async ({ fixture, tokens }) => {
+  it('adds and removes admins in the API and keeps the last admin', async ({ fixture, tokens }) => {
     const added = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: 'Carol@Team.Example' } });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/admins');
-    const sync = fixture.provisioner.filter((call) => call.url === '/admins').at(-1);
+    const put = fixture.api.calls.filter((call) => call.method === 'PUT' && call.url.startsWith('/internal/admins/')).at(-1);
     const invalid = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: 'not-an-email' } });
     const remove = (email: string) => hubAdminTestWrite(tokens.root, `/admin/api/admins/${encodeURIComponent(email)}`, { method: 'DELETE' });
     const removals = [await remove('carol@team.example'), await remove(emails.alice), await remove(admin)];
-    const stored = JSON.parse(await readFile(join(fixture.hubData, 'admins.json'), 'utf8'));
+    const stored = [...fixture.api.admins];
     const restored = await hubAdminTestWrite(tokens.root, '/admin/api/admins', { body: { email: emails.alice } });
 
     expect(added.json).toEqual({ email: 'carol@team.example' });
-    expect(listed.json).toEqual({ admins: [{ email: admin }, { email: emails.alice }, { email: 'carol@team.example' }] });
-    expect(sync?.headers.authorization).toBe(`Bearer ${provisionerToken}`);
-    expect(JSON.parse(sync?.body ?? '')).toEqual({ emails: [admin, emails.alice, 'carol@team.example'] });
+    expect(listed.json).toEqual({ admins: [{ email: emails.alice }, { email: 'carol@team.example' }, { email: admin }] });
+    expect(put).toMatchObject({ url: '/internal/admins/carol%40team.example', headers: { authorization: `Bearer ${accountsToken}` } });
     expect(invalid.status).toBe(422);
     expect(removals.map(({ status }) => status)).toEqual([200, 200, 409]);
-    expect(stored).toEqual({ admins: [admin] });
+    expect(stored).toEqual([admin]);
     expect(restored.status).toBe(200);
-  });
-
-  it('fails closed on a malformed admins.json and recovers once fixed', async ({ fixture, tokens }) => {
-    const path = join(fixture.hubData, 'admins.json');
-    const good = await readFile(path, 'utf8');
-
-    await writeFile(path, '{"admins": "everyone"}');
-    await sleep(1500);
-
-    const refused = await hubAdminTestGet('/admin/api/me', tokens.root);
-
-    await writeFile(path, good);
-    await sleep(1500);
-
-    expect(refused.status).toBe(403);
-    expect((await hubAdminTestGet('/admin/api/me', tokens.root)).status).toBe(200);
   });
 });
 
 describe('admin users', () => {
-  it('lists, creates, updates and removes users through the provisioner', async ({ fixture, tokens }) => {
+  it('lists, creates, updates and removes users in the API and applies each through the provisioner', async ({ fixture, tokens }) => {
     const create = (name: string, email: string) => hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name, email } });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/users');
     const carol = await create('Carol Doe', 'carol@team.example');
@@ -150,7 +125,8 @@ describe('admin users', () => {
     const duplicate = await create('Carol', 'carol@team.example');
     const advanced = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'PATCH', body: { advanced: true } });
     const updated = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'PATCH', body: { enabled: false } });
-    const put = fixture.provisioner.filter((call) => call.method === 'PUT' && call.url === '/users/carol-doe').at(-1);
+    const patch = fixture.api.calls.filter((call) => call.method === 'PATCH' && call.url === '/internal/daemons/carol-doe').at(-1);
+    const applied = fixture.provisioner.filter((call) => call.method === 'POST' && call.url === '/apply').map((call) => call.body);
     const audit = await hubAdminTestRead(tokens.root, '/admin/api/audit?user=carol-doe');
     const removed = await hubAdminTestWrite(tokens.root, '/admin/api/users/carol-doe', { method: 'DELETE' });
 
@@ -160,7 +136,7 @@ describe('admin users', () => {
       users: [
         {
           id: 'alice',
-          name: 'alice',
+          name: 'Alice Example',
           email: emails.alice,
           enabled: true,
           advanced: false,
@@ -183,6 +159,7 @@ describe('admin users', () => {
       enabled: true,
       advanced: false,
       state: 'running',
+      password: 'hub-test-new-password',
       bots: [],
     });
     expect(second.json).toMatchObject({ id: 'alice-2' });
@@ -193,12 +170,8 @@ describe('admin users', () => {
       enabled: false,
       advanced: true,
     });
-    expect(JSON.parse(put?.body ?? '')).toEqual({
-      name: 'Carol Doe',
-      email: 'carol@team.example',
-      enabled: false,
-      advanced: true,
-    });
+    expect(JSON.parse(patch?.body ?? '')).toEqual({ enabled: false });
+    expect(applied).toEqual(expect.arrayContaining([JSON.stringify({ id: 'carol-doe' }), JSON.stringify({ id: 'alice-2' })]));
     expect(audit.json).toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({
       action: 'users/advanced',
       detail: 'on',
@@ -206,10 +179,11 @@ describe('admin users', () => {
       status: 200,
     })]) });
     expect(removed.json).toEqual({ removed: true });
-    expect(fixture.provisioner.some((call) => call.method === 'DELETE' && call.url === '/users/carol-doe')).toBe(true);
+    expect(fixture.api.calls.some((call) => call.method === 'DELETE' && call.url === '/internal/daemons/carol-doe')).toBe(true);
+    expect(fixture.api.daemons().find((row) => row.slug === 'carol-doe')).toMatchObject({ removed: true, email: null });
   });
 
-  it('answers 501 to user changes without a provisioner and lists users.json instead', async ({ tokens }) => {
+  it('answers 501 to user changes without a provisioner and lists the people without their state', async ({ tokens }) => {
     const created = await hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name: 'Carol', email: 'carol@team.example' }, base: byHand });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/users', byHand);
 
@@ -244,20 +218,20 @@ describe('people apply created', () => {
   }
 
   it('makes them follow every section and get a template key, and leaves people with data alone', async ({ fixture, tokens }) => {
-    const globalPath = join(fixture.hubData, 'global.json');
-    const newPath = join(fixture.hubData, 'new-users.json');
     const sessionView = z.object({ json: z.object({ id: z.uuid(), prompt: z.object({ id: z.uuid() }).optional() }) });
     const following = JSON.stringify(['chat', 'models', 'secrets', 'sources', 'tools'].map((section) => `${section}:global:in-sync`));
-    const state = async () => z.object({ users: z.record(z.string(), z.record(z.string(), z.object({ mode: z.string(), sync: z.string() }))) }).parse(JSON.parse(await readFile(globalPath, 'utf8'))).users;
+    const sectionState = z.object({ users: z.record(z.string(), z.record(z.string(), z.object({ mode: z.string(), sync: z.string() }))) });
+    const state = async () => sectionState.parse(await Promise.resolve(fixture.api.state.sections)).users;
     const modes = async (id: string) => JSON.stringify(Object.entries((await state())[id] ?? {}).map(([section, { mode, sync }]) => `${section}:${mode}:${sync}`).sort());
     const hasOpenai = async (id: string) => JSON.stringify(await relay(tokens.root, id, 'models/list')).includes('"provider":"openai"');
     const session = async (id: string) => sessionView.parse(await relay(tokens.root, 'template', 'providers/session', { id })).json;
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
 
     const bobBefore = await relay(tokens.root, 'bob', 'conversation/settings');
 
-    await writeFile(newPath, JSON.stringify({ users: ['alice'] }));
+    fixture.api.fresh.add('alice');
 
     const isAliceFollowing = await until(async () => (await modes('alice')) === following);
     const login = sessionView.parse(await relay(tokens.root, 'template', 'providers/login', { providerId: 'openai', authType: 'api_key' })).json;
@@ -273,7 +247,8 @@ describe('people apply created', () => {
     const bob = { state: (await state()).bob, hasKey: await hasOpenai('bob'), settings: await relay(tokens.root, 'bob', 'conversation/settings') };
 
     await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/tools', { method: 'PUT', body: { mode: 'overridden' } });
-    await writeFile(newPath, JSON.stringify({ users: ['alice', 'bob'] }));
+    fixture.api.fresh.add('alice');
+    fixture.api.fresh.add('bob');
 
     const isBobFollowing = await until(async () => (await modes('bob')) === following);
     const bobHasKeyLater = await until(async () => hasOpenai('bob'));
@@ -288,23 +263,24 @@ describe('people apply created', () => {
     expect(await modes('alice')).toContain('tools:overridden:in-sync');
   });
 
-  it('adopts a person once, so an older global.json never puts them back on global', async ({ fixture, tokens }) => {
-    const globalPath = join(fixture.hubData, 'global.json');
-    const newPath = join(fixture.hubData, 'new-users.json');
-    const models = async () => z.object({ users: z.object({ alice: z.object({ models: z.object({ mode: z.string() }) }).optional() }).loose() }).parse(JSON.parse(await readFile(globalPath, 'utf8'))).users.alice?.models.mode;
+  it('adopts a person once, so older global settings modes never put them back on global', async ({ fixture, tokens }) => {
+    const aliceModels = z.object({ users: z.object({ alice: z.object({ models: z.object({ mode: z.string() }) }).optional() }).loose() });
+    const models = async () => aliceModels.parse(await Promise.resolve(fixture.api.state.sections)).users.alice?.models.mode;
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
-    await writeFile(newPath, JSON.stringify({ users: ['alice'] }));
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
+    fixture.api.fresh.add('alice');
 
     const isAdopted = await until(async () => (await models()) === 'global');
-    const isConsumed = await until(async () => access(newPath).then(() => false, () => true));
+    const isConsumed = await until(async () => Promise.resolve(!fixture.api.fresh.has('alice')));
 
     await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/models', { method: 'PUT', body: { mode: 'overridden' } });
 
     const overridden = await models();
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
-    await sleep(4000);
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
+    await sleep(2500);
     await hubAdminTestWrite(tokens.root, '/admin/api/global/sync', { body: { section: 'chat' } });
 
     expect([isAdopted, isConsumed, overridden]).toEqual([true, true, 'overridden']);

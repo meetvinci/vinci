@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import { globalActionAdopt } from './global-action.adopt';
 import { globalActionBots } from './global-action.bots';
 import { globalActionChanged } from './global-action.changed';
@@ -14,27 +13,22 @@ import { globalQueryIsStarted } from './global-query.is-started';
 import { globalQueryPreview } from './global-query.preview';
 import { globalQueryStatus } from './global-query.status';
 import { GLOBAL } from './global.constants';
-import { globalDriverStartWrite } from './global.driver';
 import { globalSections, globalSectionState, globalWrittenSection } from './global.utils';
 import type * as GlobalTypes from '../../types/global.types';
 
-export async function makeGlobalService({ directory, ...services }: GlobalTypes.GlobalServiceParams): Promise<GlobalTypes.GlobalService> {
+export async function makeGlobalService(services: GlobalTypes.GlobalServiceParams): Promise<GlobalTypes.GlobalService> {
   const deps: GlobalTypes.GlobalServiceDeps = {
     ...services,
-    path: join(directory, GLOBAL.file),
-    startPath: join(directory, GLOBAL.startFile),
-    newPath: join(directory, GLOBAL.newFile),
     state: {
       file: { users: {} },
       isBroken: false,
-      mtimeMs: undefined,
+      isLoaded: false,
       saving: Promise.resolve(),
       pending: 0,
       queues: new Map(),
       running: new Map(),
       dirty: new Set(),
       previewKey: randomBytes(32),
-      fresh: { mtimeMs: undefined, ids: [] },
     },
   };
 
@@ -64,7 +58,7 @@ export async function makeGlobalService({ directory, ...services }: GlobalTypes.
       sync: (params) => globalActionSync(deps, params),
       start: ({ by }) => globalActionStart(deps, { by, attempts: GLOBAL.startAttempts }),
       adopt: (params) => globalActionAdopt(deps, params),
-      started: (params) => globalDriverStartWrite(deps.startPath, params),
+      started: (params) => deps.accounts.actions.saveStartSync(params),
       changed: (params) => globalActionChanged(deps, params),
       create: (params) => globalActionCreate(deps, params),
       update: (params) => globalActionUpdate(deps, params),

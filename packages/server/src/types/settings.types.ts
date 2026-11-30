@@ -1,7 +1,7 @@
-import type { DatabaseService } from '../services/database/database.service';
+import type { StoreService } from './store.types';
 
 export interface SettingsServiceDeps {
-  database: DatabaseService;
+  store: StoreService;
 }
 
 export interface SettingsRecord {

@@ -16,6 +16,9 @@ Wire details of the hub, the owner socket and the daemon: [`api.md`](api.md).
 - Caddy is the only way in. One hub is the only front door behind it.
 - The Laravel API (`apps/api`) is the only login. The hub checks the `vinci_session` cookie with it on every request.
 - The daemon never learns about users. Its owner is whoever the hub routes to it.
+- Laravel stores, the daemon decides. The API's PostgreSQL holds the people and admins, the hub's state and each daemon's rows (bots, settings, devices, pairing grants, credentials, telemetry). Product policy stays in the daemon.
+- The per-person unit is a **daemon**: one `daemons` row per person's daemon, plus `template` with no user. Its `slug` is the person's id and names `daemon-<slug>`, `data-<slug>` and `/ipc/<slug>/rpc.sock`. `users.is_admin` marks admins; an admin may have no daemon. Never name a new table, route or class "workspace".
+- A person's volume keeps only what is Pi's or the bots': Pi's stores (`data/bots/<botId>/runtime.sql`), `/data/pi` (`auth.json`, `models.json`), each bot's `data/bots/<botId>/mcp.json`, `data/avatars/`, the bot folders (`agents/`, on the sandbox disk) and `~/.agents`.
 - A Cloudflare Tunnel is optional: only a transport to Caddy for servers with no public address or open ports.
 
 ```mermaid
@@ -23,8 +26,9 @@ flowchart TB
   Browser["browser or PWA"] -->|"https://host, or the optional Cloudflare Tunnel"| Caddy
   subgraph Host["Ubuntu x86 server, Docker"]
     Caddy["Caddy<br/>80 and 443, or plain HTTP behind cloudflared"] -->|"/auth/*, MCP and OAuth routes"| Api["apps/api<br/>login, Sanctum sessions"]
-    Caddy --> Hub["apps/hub<br/>session check, email to daemon"]
-    Hub -->|"/internal/session"| Api
+    Caddy --> Hub["apps/hub<br/>session check, login to daemon"]
+    Hub -->|"/internal/*: session, people, hub state"| Api
+    DaemonA -->|"47191: /internal/daemon/*, own token"| Hub
     Hub -->|"/rpc, /health, /files, /avatars, /embed, /mcp/callback"| DaemonA["daemon: person A<br/>own container, volume, sandbox"]
     Hub --> DaemonB["daemon: person B"]
     Hub -->|"every other path"| Web["apps/web<br/>one shared web app"]
@@ -43,26 +47,29 @@ flowchart TB
 - A login is a Sanctum personal access token, valid 7 days (`App\Accounts\Sessions`). The cookie is HttpOnly, Secure and SameSite=Lax. `/auth/logout` deletes the token.
 - Wrong passwords: 5 per email and address a minute, 20 per email an hour (`LoginLimits`); `php artisan cache:clear` lifts the locks.
 - Open sockets are checked again every 5 s and closed with 1008 when the API refuses the token.
-- The admin panel manages accounts through the API's `/internal/users/{email}` routes. A reset or removal ends every login of that person.
+- The admin panel changes people through the API's `/internal/daemons` and `/internal/admins` routes, and resets passwords with `/internal/users/{email}/password`. A reset or removal ends every login of that person.
 - The hub resolves each request with `GET /internal/session` (the API's internal token, `Authorization: Bearer`). Answers are cached 5 s per token (at most 1000).
 - The hub trusts no identity header, so the web app's SSR calls and open sockets cannot bypass it. It hands the cookie to the web app and strips it before a daemon.
 - `POST /hub/password` changes a person's own password (current and new, 12 to 200 characters) and ends their other logins. Rate limits count with the login's.
-- `php artisan vinci:logins --enable=… --disable=…` runs at the end of every `apply`. A disabled person (`users.disabled_at`) loses every token, and `/auth/login` refuses them like a wrong password. Admins are always enabled.
+- Disabling a person in the API (`users.disabled_at`) ends every token, and `/auth/login` refuses them like a wrong password. Enabling turns the login back on. An admin keeps their login while their daemon is disabled.
 - Networks: `login` (Caddy and API), `accounts` (hub and API), `api` (API and PostgreSQL), all internal. Caddy alone joins `tunnel`, which has the internet.
 - `/internal*` is never public: Caddy answers 404.
 - No public response may name its software. Caddy, the API (Apache, PHP, Laravel), the hub and the web app all drop their version headers.
-- The API also serves a data MCP server (`/mcp`, OAuth routes) for outside clients. The hub runs an MCP-only listener on 47191 (`HUB_DATA_MCP`) that forwards a daemon's `/mcp` to the API's `/internal/mcp`.
-  Each daemon gets a per-person `VINCI_DATA_MCP_TOKEN`, signed with `API_INTERNAL_TOKEN` by `apply`.
+- The API also serves a data MCP server (`/mcp`, OAuth routes) for outside clients.
+- The hub's daemon listener (always on, `HUB_DAEMON_PORT`, 47191) is how daemons reach the API. It forwards only `/internal/daemon/*` (each daemon's own rows), `/internal/mcp` (the data MCP server) and `PUT /mcp/files` (uploads), with the daemon's `Authorization` as it came.
+  Each daemon has `VINCI_API_URL=http://hub:47191` and `VINCI_API_TOKEN`, its daemon token (`daemon.<uuid>.<version>.<hmac>`, signed with `API_INTERNAL_TOKEN`, not stored). `apply` writes both from `php artisan vinci:daemons`. The API refuses the token once the daemon is disabled, removed or its `token_version` raised. A daemon never talks to PostgreSQL.
+  The data MCP server takes its own `daemon-mcp` token, which the daemon reads from `GET /internal/daemon`; only `/internal/mcp` accepts it, and the daemon store refuses it.
+  At start a daemon waits up to 25 s for the hub and the API, so `apply` brings the hub up and joins it to every daemon network before any daemon starts (`up --no-start`, the hub and provisioner, `connectHub`, then `up`).
 
 ### Hub
 
 - It routes by verified identity only. Cookies, `x-bots-server-id`, `Host` and `x-forwarded-*` never pick the daemon.
-- `HUB_DATA_DIR` (`./hub`) holds its state: `users.json` (id, email, name, advanced, `daemonUrl`, `socketPath`), `pins.json`, `admins.json`, `global.json`, `audit.sqlite`, `start-sync.json`, `new-users.json`.
+- The hub keeps no files. Its state is in the API: the people (`daemons`), admins, pins (`daemons.server_id`), global settings modes (`daemon_sections`), new-person flags (`daemons.is_new`), the start sync (`start_syncs`) and the audit trail (`audit_entries`).
+- `/internal/session` answers each login's email, whether it is an admin, and its daemon (slug, name, enabled, advanced). The hub routes by that daemon: `http://daemon-<slug>:47191`, `/ipc/<slug>/rpc.sock`. No enabled daemon means 403.
 - The hub pins each daemon's server ID on first contact and checks `/health` against it before forwarding. A mismatch is a 502.
-- `users.json` is parsed strictly. A missing, unreadable or invalid file means zero users: everyone gets 403.
-- It is reloaded lazily (at most once a second, on the next request).
+- The people list for the panel is read from `GET /internal/daemons`, cached 1 s. Container states come from the provisioner's `GET /states`.
 - `/rpc*`, `/health`, `/files/*`, `/avatars/*`, `/embed/*` and `/mcp/callback` go to the person's daemon. Everything else goes to the web app (`HUB_WEB_URL`).
-- Env: `HUB_HOST`, `HUB_PORT` (47192), `HUB_DATA_DIR`, `HUB_WEB_URL`, `HUB_PUBLIC_URL`, `HUB_ADMIN_EMAILS`, `HUB_VERSION`, `PROVISIONER_URL`, `PROVISIONER_TOKEN`, `HUB_DATA_MCP`.
+- Env: `HUB_HOST`, `HUB_PORT` (47192), `HUB_WEB_URL`, `HUB_PUBLIC_URL`, `HUB_VERSION`, `PROVISIONER_URL`, `PROVISIONER_TOKEN`, `HUB_DAEMON_PORT` (47191; `0`, any free port, in development); `HUB_DAEMONS` (slug to `{daemonUrl, socketPath}`) only in development and tests.
   `HUB_ACCOUNTS_URL` and `HUB_ACCOUNTS_TOKEN` are required: `caddy.compose.yaml` sets them to `http://api:8080` and `API_INTERNAL_TOKEN`.
 - Web: `WEB_HUB_URL` turns on hub mode. Its SSR sends every daemon call to the hub with the cookie, and the web server answers 404 on daemon paths.
   Do not confuse it with the hub's `HUB_WEB_URL`.
@@ -73,32 +80,32 @@ flowchart TB
 
 ### Admin panel and owner socket
 
-- `/admin*` is for emails in `admins.json` (seeded from `HUB_ADMIN_EMAILS` while it is empty). An admin is an email, not necessarily a person.
-  An admin with no `users.json` entry reaches only `/admin*`. `GET /admin/api/me` answers `hasWorkspace` from that same lookup, so the panel hides **Back to app** and offers to add the admin as a user with their email.
-- Pages are the `/admin` area of `apps/web`. `/admin/api/*` is the hub's JSON API: admins, people (through the provisioner), audit, global settings.
+- `/admin*` is for accounts the API marks admin (`users.is_admin`). An admin is an account, not necessarily a person. The first admin comes from cloud-init or `vinci:daemon … --admin`; `vinci:admin <email>` makes another by hand.
+  An admin with no daemon reaches only `/admin*`. `GET /admin/api/me` answers `hasWorkspace` from the same session answer, so the panel hides **Back to app** and offers to add the admin as a user with their email.
+- Pages are the `/admin` area of `apps/web`. `/admin/api/*` is the hub's JSON API: admins, people (written to the API, then applied by the provisioner), audit, global settings.
 - `/admin/api/users/<id>/rpc/*` relays to that person's owner socket. Same-origin POST only, pinned by server ID.
 - The owner socket is a Unix socket in `data/ipc`. The hub mounts the whole `ipc` volume, each daemon only its own folder.
 - It serves an explicit allowlist (`RPC_LOCAL_ALLOWLIST`, `packages/server/src/rpc/rpc-local.utils.ts`) that fails closed.
   It covers the settings and bot forms, devices, and the read-only conversation viewer. Anything that acts as the person in a chat is not on it.
 - No admin device and no impersonation. The admin reads chats read only, through history reads, with no watch and no read marks.
 - The viewer loads nothing from another origin until the admin presses **Load outside content**, which is recorded as a read.
-- The audit trail is `hub/audit.sqlite`, one append-only table: time, admin, kind (read or change), action, person, bot, conversation, status. Never content.
+- The audit trail is the API's append-only `audit_entries`: time, admin, kind (read or change), action, person, bot, conversation, status. Never content. Rows keep the slug, not a foreign key, so they outlive a purge.
   A read that cannot be recorded is refused (503). A change that cannot be recorded stands and logs an error. `GET /admin/api/audit` pages it; the panel's **Activity** shows it.
 - Relayed procedures whose last segment is `list`, `get`, `catalog`, `settings`, `discover`, `shared`, `local`, `state`, `info`, `status` or `session` write no audit row. Every other relayed call is a change.
 - MCP OAuth sign-in is not offered in the panel. The provider's callback lands on the hub, which routes it by the admin's own identity, never the person's daemon.
 
 ### Global settings and the template workspace
 
-- `apply` always runs one extra daemon with the reserved id `template`, in `users.json` with no email. Nobody logs in to it. The admin edits it through the relay as `users/template/rpc/*`.
+- `apply` always runs one extra daemon with the reserved id `template`, the `daemons` row with no user. Nobody logs in to it. The admin edits it through the relay as `users/template/rpc/*`.
 - There are five settings sections: `models`, `chat`, `tools`, `secrets`, `sources` (`apps/hub/src/services/global/global.constants.ts`).
-- Each person's section follows global or is overridden. The hub keeps modes and results in `global.json` and copies a section from the template to each follower through the owner socket.
+- Each person's section follows global or is overridden. The hub keeps modes and results in the API (`daemon_sections`) and copies a section from the template to each follower through the owner socket.
 - Following a section replaces the person's own values for it, wholesale. **Back to global** shows by name what the switch would remove, replace or add.
 - Global secrets are marked `isGlobal`. A sync replaces only those and never removes a person's own secrets. On a name clash the global value wins.
 - OAuth sign-ins, `models.json`, files outside `~/.agents` and symlinks do not travel.
 - Bots on the template are suggested bots. They are copied (profile, instructions, model, mode, the bot's own files) when a person is added or later, and are independent afterwards.
 - A new person starts with every section on global. A person whose volume existed before global settings starts overridden.
-  `apply` lists newly created people in `hub/new-users.json`, which the hub consumes and adopts as all-global.
-- A hub start copies the global sections only when `HUB_VERSION` differs from the one in `hub/start-sync.json` or a section is left *failed*.
+  `apply` flags the people whose volume it created (`vinci:daemons-new`). The hub polls the flags every 2 s, adopts them as all-global, and clears them.
+- A hub start copies the global sections only when `HUB_VERSION` differs from the API's start-sync record or a section is left *failed*.
   A restart on the same version, the nightly backup and `purge` copy nothing. A template file edited by hand needs **Sync now**.
 - The start sync waits for the template and each daemon to answer `/health`, retries a failed copy up to 5 times and skips a stopped person (*pending*).
 - A person can switch Models, Chat or Sources to overridden themselves (`POST /hub/sections/:section/override`, advanced people only, audited). Tools and Secrets are admin-only.
@@ -106,13 +113,13 @@ flowchart TB
 ### Containers per person
 
 - Images (`deploy/docker/Dockerfile`): Bun bundles with no `node_modules`, uid 1000 under tini, read-only root. The seven targets are `daemon`, `sandbox`, `web`, `hub`, `provisioner`, `firewall`, `api`.
-- All daemon state lives on the person's `/data` volume: `DATA_DIR`, `HOME=/data/home`, `PI_CODING_AGENT_DIR=/data/pi`.
+- A daemon's own rows live in the API. Pi's state and the files bots work on live on the person's `/data` volume: `DATA_DIR`, `HOME=/data/home`, `PI_CODING_AGENT_DIR=/data/pi`.
 - Model keys come from `.env` as provider env vars on every daemon. The daemon service lists them one by one. Bots do not see them: the sandbox has none.
 - Commands (`bun scripts/deploy.ts`, on the server `bun deploy.ts`): `images`, `cloudflare`, `check`, `apply`, `status`, `backup`, `nightly`, `restore`, `purge`, `disks`, `firewall`, `provisioner`.
-- `apply` renders `users.compose.yaml` and `hub/users.json` from `users.yaml`.
-  Per id: `daemon-<id>` (network `user-<id>`, volume `data-<id>`) and `sandbox-<id>` (network and volume of its own).
-- `users.yaml` (`users: {<id>: <email> | {email, name, enabled, advanced}}`, `admins: [<email>]`) is the only list of people.
-  A disabled person's container is removed; their volume and `ipc/<id>` stay.
+- The API is the only list of people. `apply` starts PostgreSQL and the API first (`compose up --wait postgres api`, which migrates), reads the list with `php artisan vinci:daemons`, and renders `users.compose.yaml` from it.
+  Per id: `daemon-<id>` (network `user-<id>`, volume `data-<id>`, `VINCI_API_URL` and `VINCI_API_TOKEN`) and `sandbox-<id>` (network and volume of its own).
+  A first `apply` writes an empty `users.compose.yaml` first, so Compose can load it. A disabled person's container is removed; their volume and `ipc/<id>` stay.
+- By hand: `php artisan vinci:user <email>` makes an account and prints its password once; `php artisan vinci:daemon <id> <email> [--name=…] [--advanced] [--admin]` gives it a daemon. Then `apply`.
 - `apply` connects and disconnects the hub to person networks at run time, so open sockets survive adds and removes.
 - The sandbox (`sandbox-<id>`, always on):
   - Bots' `read`, `write`, `edit` and `bash` run there, through Pi's Harness `env` and pi-env's `RemoteExecutionEnv`. The daemon image sets `DAEMON_SANDBOX_DIR=/run/sandbox`.
@@ -134,7 +141,7 @@ flowchart TB
 - Bots keep the public internet and reach nothing internal.
 - Every daemon and sandbox network is a bridge named `mv-d<first 9 hex of sha256(key)>` with `enable_icc=false` and no IPv6. The key is the id, or `sandbox:<id>`.
 - The `firewall` service (host network, `NET_ADMIN` only, `iptables-nft`) keeps two named chains for `-i mv-d+`:
-  - `VINCI-DAEMONS`, jumped from the first rule of `DOCKER-USER`. Bridged: accept NEW TCP to 47191 (the hub to a daemon, a daemon to the hub's MCP listener), drop other NEW.
+  - `VINCI-DAEMONS`, jumped from the first rule of `DOCKER-USER`. Bridged: accept NEW TCP to 47191 (the hub to a daemon, a daemon to the hub's daemon listener), drop other NEW.
     Routed: allow established and `VINCI_INTERNAL_ALLOW`, reject private, CGNAT, link-local, loopback, benchmark, multicast and reserved ranges.
   - `VINCI-DAEMONS-HOST`, jumped from the first rule of `INPUT`: allow established and the allow list, reject the rest (sshd, gateways, any host listener).
 - Rules carry a tag of the whole set. The health check (`firewall check`, every 2 s) rewrites missing or changed rules, moves a jump that is not first, and fails when it had to.
@@ -150,10 +157,10 @@ flowchart TB
 - `bun deploy.ts provisioner` runs in the `vinci-provisioner` image: Bun distroless plus the Docker CLI and Compose. It is the only container with the Docker socket.
   Root with every capability dropped, read-only root, `/opt/vinci` mounted at the same path.
 - It answers only `Authorization: Bearer $PROVISIONER_TOKEN` (at least 32 characters) on 47193 of the internal `provisioner` network, which only the hub shares. It has no internet.
-- Routes: `GET /health`, `GET /users`, `PUT /users/:id {name, email, enabled, advanced?}`, `DELETE /users/:id`, `PUT /admins {emails}` (at most 100), `DELETE /admin-password`.
-- A change runs the same `apply` as by hand, one at a time, and waits only for the changed person's daemon and sandbox.
-  A failed `apply` is a 500 `{error, rolledBack}`. A change that leaves the person enabled is rolled back in `users.yaml`. A disable or removal is kept.
-- A panel change and a by-hand `apply` take `users.yaml.lock`. The second fails at once. A lock older than 10 minutes is a crash leftover and is taken over.
+- Routes: `GET /health`, `GET /states` (each daemon's container state), `POST /apply {id?}`, `DELETE /admin-password`.
+- The hub changes the person in the API first, then calls `POST /apply`. It runs the same `apply` as by hand, one at a time, and waits only for that person's daemon and sandbox.
+  A failed `apply` is a 500 `{error}`. The hub then undoes a create (and applies again), rolls back a change that would leave the person enabled, and keeps a disable or removal.
+- A panel change and a by-hand `apply` take `apply.lock`. The second fails at once. A lock older than 10 minutes is a crash leftover and is taken over.
 
 ### Images and CI
 
@@ -166,12 +173,14 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 
 ### Backups
 
-- A backup is a tar of the whole volume with that person's daemon and sandbox stopped. It holds `credentials.key` and Pi's `auth.json`.
+- A one-person backup (`backup <id>`, and each person in `nightly`) is two files, made with that person's daemon and sandbox stopped: `<id>…tar.gz`, their volume and sandbox disk (Pi's `auth.json` and stores, the bot folders, `~/.agents`), and `<id>….rows.jsonl.gz`, their rows in the API from `php artisan vinci:daemon-export` (bots, preferences, sidebar sections, settings, devices, pairing grants, credentials as ciphertext, telemetry).
+  `restore <id>` imports the rows first (`vinci:daemon-import`, one transaction: the same slug only, and credentials that decrypt with this `API_APP_KEY`, else nothing changes), then fills the volume and disk. It sets the pin to the restored server ID and restarts the hub when that changed. It leaves the `daemons` row, the account, the section modes and the file library alone. An archive without a rows file restores the volume and disk only.
 - `nightly` is a host systemd timer (`nightly install`, `BACKUP_TIME`, default 03:00, 2 hour limit).
-  It backs up every person one at a time, PostgreSQL (`pg_dump`, nobody stopped), the hub folder with the hub stopped, and the deployment files, into `backups/<UTC time>/` with a `manifest.json` (tag, people, sizes, SHA-256).
+  It backs up every person one at a time, PostgreSQL (`pg_dump`, nobody stopped: the people, logins, hub state and every daemon's rows, credentials encrypted with `API_APP_KEY`), the file library, and the deployment files, into `backups/<UTC time>/` with a `manifest.json` (tag, people, sizes, SHA-256).
 - Retention keeps every run of the `BACKUP_KEEP_DAILY` (7) newest days that have one, and the newest run of each of the `BACKUP_KEEP_WEEKLY` (4) newest weeks.
 - Off-site: with `BACKUP_S3_BUCKET` set, each kept run is encrypted with GnuPG (AES-256, `BACKUP_PASSPHRASE`, at least 20 characters) and uploaded with Bun's S3 client. Nothing goes up without a passphrase.
   GnuPG runs from the `vinci-daemon` image of `VINCI_TAG`. `nightly fetch <time>` brings one back. The bucket keeps the same retention.
+- A whole restore (`restore <folder>`) needs the run's `postgres.sql.gz` and a server with no people's volumes. It refills every volume, restores the database, then runs `apply`.
 - Upgrade is `VINCI_TAG` in `.env` plus `docker compose up -d --wait`, then `apply`.
 
 ### Cloud-init and test servers
@@ -179,23 +188,24 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 - `deploy/cloud-init/user-data.yaml` turns a fresh Ubuntu x86 server into an install. Its five values are `{{host}}`, `{{admin}}`, `{{ref}}`, `{{tag}}`, `{{registry}}`. It holds no secret.
 - Log: `/var/log/vinci-install.log`. Result: `/var/log/vinci-install.result` (`ok` or `failed: <step>`).
 - `bun scripts/test-server.ts rebuild|check|status|password|render <server>` works on the disposable Hetzner servers listed in `TEST_SERVERS` in the untracked `.env`.
-  `--host` defaults to `<ip with dashes>.sslip.io`. Let's Encrypt allows 5 identical certificates a week per name, so rotate servers.
+  `--ref local` sends this checkout's HEAD over SSH instead of fetching a ref from GitHub. `--host` defaults to `<ip with dashes>.sslip.io`. Let's Encrypt allows 5 identical certificates a week per name, so rotate servers.
 
 ### User app in a team install
 
 - Every daemon is a team daemon. Its public door refuses, for every device, changes to: a bot's mode, approval rules and timeout, `policyDefaults`, the secrets mode, an MCP server with a `command` or `env`, `mcp.replace` and `limits.configure`.
   The answer is `TEAM_MANAGED` (403). Only a change is refused: an unchanged value passes. The owner socket keeps all of them.
-- The app hides complexity; it is not a permission system. The **Advanced user** switch (per person, set by an admin, kept in `users.yaml`) also shows Models, workspace chat settings and Sources.
+- The app hides complexity; it is not a permission system. The **Advanced user** switch (per person, set by an admin, kept on their `daemons` row) also shows Models, workspace chat settings and Sources.
 - Bot modes: `read-only`, `normal`, `no-questions`. New bots start at `normal`, which follows the person's approval policy (`tools.policy`, with the admin's defaults in `tools.policyDefaults`).
   Only the person trusts an MCP server. Approval details: [`api.md`](api.md).
 - Every bot starts once, the first time its person opens its chat (`bots.open`). No model runs before a person arrives.
 
 ### Development
 
-- `bun run dev:web` (`scripts/hub.ts dev`) starts a dev door that plays the API's login for `dev@example.com`, the daemon, a hub and Vite in hub mode, and prints a login link.
-  The dev identity lives only in that script. Open the stack at its public address: the hub checks the Origin of admin changes against `HUB_PUBLIC_URL`.
+- `bun run dev:web` (`scripts/hub.ts dev`) needs Docker. It starts PostgreSQL and the real Laravel API (`scripts/api.ts`), the daemon with the API's token for `dev`, a hub and Vite in hub mode behind a stand-in for Caddy on the first port, and prints a login link.
+  The accounts are real API accounts: `dev@example.com` (an admin with the daemon `dev`) and `admin@example.com` (an admin with no daemon). Their passwords stay in `<data>/api/dev-passwords.json`. Open the stack at its public address: the hub checks the Origin of admin changes against `HUB_PUBLIC_URL`.
   `--built` serves the built web app instead of Vite, with no hot reload. It is for checking what installs serve; an admin without a workspace (the printed `&as=admin` link) sees the panel only in this mode.
-- Hub tests (`bun run test` in `apps/hub`) run under Node, so Bun's `fetch(url, { unix })` silently ignores `unix`. Use `node:http` `request({ socketPath })`.
+- Hub tests (`bun run test` in `apps/hub`) start the real API once (`hub-ports.setup.ts`) for the test daemons' rows. The hub's own calls go to an API fake (`tests/support/hub-api.fixture.ts`).
+- Hub tests run under Node, so Bun's `fetch(url, { unix })` silently ignores `unix`. Use `node:http` `request({ socketPath })`.
 
 ## Decisions
 
@@ -208,16 +218,17 @@ Only decisions in force. Each has one reason.
 | The hub checks the session itself. No identity header from Caddy | The web app's SSR calls and open sockets would bypass a Caddy header |
 | No admin device and no impersonation: admins act through the owner-socket allowlist | A device paired into a person's daemon would steal their pushes and blur accountability |
 | Admins are fully trusted. They configure bots, MCP included, and may read every chat read only | Configuring bots is what the panel is for; every read is audited without content |
-| New ids come from the name and are unique against every pinned id | A removed person's volume is kept; reusing an id would hand the new person old data |
+| New ids come from the name and are unique against every `daemons` row, removed ones included, until `purge` | A removed person's volume is kept; reusing an id would hand the new person old data |
 | Each person uses their own model API keys. No shared subscription logins, no model gateway | Provider terms forbid routing other people through one subscription |
 | Global settings live in a hidden template workspace, per section, follow or override | The admin learns one set of forms; the template is an ordinary daemon |
+| Laravel stores and the daemon decides; daemons reach the API only over HTTP through the hub | One source of truth the install owns; a daemon reaches only its own rows, never PostgreSQL |
 | Suggested bots are copied, not shared. Conversations, routines and todos never travel | The person owns their copy |
-| A hub start syncs global sections once per version | An upgrade is the sync step; backups and purges restart the hub without copying |
+| A hub start syncs global sections once per version | An upgrade is the sync step; a purge restarts the hub without copying |
 | The team app hides settings instead of blocking them; only the security-relevant ones are also refused by the daemon | Most people were overwhelmed; the daemon decides, so the hub parses no bodies |
-| Bot tools run in one sandbox container per person, always on in Docker; bots of one person share it | The owner socket, `credentials.key`, the database and model keys leave a bot's reach. Per-bot containers would need the Docker socket next to the daemon |
+| Bot tools run in one sandbox container per person, always on in Docker; bots of one person share it | The owner socket, the daemon token, Pi's auth store and model keys leave a bot's reach. Per-bot containers would need the Docker socket next to the daemon |
 | The daemon owns the shared folder and listens; the sandbox dials in | A bot can neither replace `exec.sock` nor make the daemon connect to a path it chose |
 | Nothing a bot can write runs in the daemon | A plugin a bot wrote would read every key |
-| Command MCP servers run in the sandbox; their `env` is visible to that person's bots | Third-party code driven by a bot's input must not sit next to the credentials key |
+| Command MCP servers run in the sandbox; their `env` is visible to that person's bots | Third-party code driven by a bot's input must not sit next to the daemon token and credentials |
 | The secrets proxy is its own loopback-only server and forwards in process | It can check the address it connects to and scrub as a stream with no size limit |
 
 ## Risks and gotchas
@@ -234,10 +245,8 @@ Most important first. Each is current behavior.
 3. **The provisioner holds the Docker socket, which is root on the host.** Whoever holds `PROVISIONER_TOKEN` and reaches port 47193 controls the server.
    Only the hub shares its network. Keep it that way. Nothing else may join a person's `user-<id>` network: removing that person fails while another container is attached.
 4. **Rolling back is not free.** Every one of these has one fix: run the old release's `apply`, or restore.
-   - `users.json` is parsed strictly. A hub older than a new key (`template`, `advanced`, `name`) refuses the file, so everyone gets 403, until the old `apply` rewrites it.
-   - The old provisioner drops the `advanced` key from `users.yaml`, so advanced switches are lost.
-   - Daemons migrate their database on start and do not migrate down. An image older than a migration (the latest is `0010_bot_modes`) needs that person's volume restored.
-   - A restore to an older image after a migration is unsupported.
+   - The API migrates PostgreSQL when it starts and does not migrate down. An older image on a newer database is unsupported: roll back by restoring a whole nightly run of that version.
+   - A version that keeps people in the API cannot go back to one that kept them in files without that older version's backups.
    - Rolling back past the sandbox wakes whatever bots left in their folders.
    - Moving daemon networks to the firewall's bridge options (first `apply` with the firewall) needs the hub and every daemon removed first, or the hub gets `ENOTFOUND` and answers 502.
 5. **`docker compose up -d --wait` alone does not finish an upgrade.** The template and per-person services exist only in `users.compose.yaml`, which only `apply` writes. Run `apply` after it.
@@ -254,10 +263,9 @@ Most important first. Each is current behavior.
    - Bun reports every failed TCP connect as `ECONNREFUSED`; use bash `/dev/tcp` to tell a reject from a closed port.
    - Docker networks reach host services on `0.0.0.0` unless the firewall rejects them. Only the hub reaching a daemon holds between containers, not for host ports.
 8. **Pins and routing.**
-   - A pin mismatch is a 502 with an admin-facing log line, never a forward. Change `pins.json` only after confirming which daemon belongs to whom.
-   - `purge` stops the hub, removes the person's pin and their `global.json` modes, and starts it again. Otherwise a re-added id gets 502 forever.
-   - `users.json` must give each person a unique `daemonUrl` and `socketPath`. The hub rejects a file that does not.
-   - `Users loaded` in the hub log keeps the old count until someone uses Vinci. Count people with `grep -c '"id"' hub/users.json` (the template has no id).
+   - A pin mismatch is a 502 with an admin-facing log line, never a forward. Change a pin (`daemons.server_id`) only after confirming which daemon belongs to whom.
+   - `purge` deletes the person's `daemons` row (`vinci:purge-daemon`), which takes their pin, modes and `daemon_*` rows with it, then restarts the hub, which keeps pins and modes in memory. Otherwise a re-added id gets 502 forever.
+   - A removed person's row stays (no user, `removed_at` set) and keeps their id taken until `purge`.
    - Without `WEB_HUB_URL` the web server falls back to its cookie-address proxy. `WEB_HUB_URL` and `HUB_WEB_URL` are easy to swap.
    - A public origin gets 403 from every daemon unless it is in `DAEMON_PUBLIC_URLS` or `DAEMON_ALLOWED_ORIGINS`. Origins must be bare. `daemon.yaml` hard-codes `https://`, so a plain-HTTP local stack needs a copy.
 9. **Pairing limits are per person.** A daemon counts its person's devices and the hub's calls together. Every wrong PIN counts against all live grants of that daemon, and 5 wrong PINs cancel them all.
@@ -265,15 +273,15 @@ Most important first. Each is current behavior.
    The first redeem on a daemon with no device deletes all grants issued by the CLI (`vinci pair`), so do not run it on a team daemon at the same time as a first visit.
    Any paired device can revoke every other device of that person.
 10. **Backups and restores.**
-    - A whole restore puts the hub folder and every volume back before anything starts. A hub with the backup's `pins.json` refuses a fresh daemon; one without pins pins the fresh ID.
-    - A one-person restore leaves the hub as it is. Global sections hold backup-time values until **Sync now**. A device paired after the backup gets 401 and re-pairs.
+    - A whole restore puts every volume and the database back before `apply` starts anyone. A restored pin refuses a fresh daemon; a person without one pins the fresh ID.
+    - A one-person restore puts back the person's rows and pin from its rows file, and restarts the hub when the pin changed. Their modes, `daemons` row and account stay today's. Global sections hold backup-time values until **Sync now**. A device paired after the backup gets 401 and re-pairs.
     - `backup` and `restore` start containers with `--no-recreate`, so a backup during an upgrade does not move a person onto new deployment files.
 11. **`.env` values cannot carry `$`.** Bun and Compose both expand it. Compose warns on every call. The same file holds every secret: never give a container the whole `.env`.
 12. **Global settings overwrite.**
     - Switching a section to global replaces the person's values, and for `sources` their whole `~/.agents` folder. The preview names what would change but never returns a value.
     - `models.json` does not travel. A new person's first turn goes to the real provider unless their `/data/pi/models.json` says otherwise (a test server's mock model needs it written there).
-    - A person with no `global.json` record whose volume already existed (an install upgraded to global settings, a restored older `global.json`) is overridden on every section until an admin switches one.
-    - An unreadable `global.json` refuses section writes instead of guessing.
+    - A person with no mode record whose volume already existed is overridden on every section until an admin switches one.
+    - Modes the hub cannot read from the API refuse section writes instead of guessing.
 13. **The sandbox's limits.**
     - A hostile MCP server can fill its sandbox's process limit. `npx` and `uvx` servers download on first start, and start for every bot when the daemon starts.
     - A full sandbox disk refuses a new bot cleanly and never blocks a start. A person whose disk is not mounted cannot start, and Docker does not retry.

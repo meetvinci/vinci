@@ -1,6 +1,5 @@
 import { Errors } from '@repo/errors/universal';
 import { globalActionReload } from './global-action.reload';
-import { globalDriverWrite } from './global.driver';
 import type * as GlobalTypes from '../../types/global.types';
 
 export async function globalActionSave(deps: GlobalTypes.GlobalServiceDeps, { change }: GlobalTypes.GlobalSaveParams): Promise<void> {
@@ -15,9 +14,7 @@ export async function globalActionSave(deps: GlobalTypes.GlobalServiceDeps, { ch
 
   const { file } = deps.state;
 
-  const saved = deps.state.saving.then(async () => {
-    deps.state.mtimeMs = await globalDriverWrite(deps.path, file);
-  }).finally(() => {
+  const saved = deps.state.saving.then(() => deps.accounts.actions.saveSections(file)).finally(() => {
     deps.state.pending -= 1;
   });
 

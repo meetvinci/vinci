@@ -10,12 +10,9 @@ import type { RuntimeToolDecision } from '@repo/runtime/server';
 export async function toolActionAuthorize(deps: ToolServiceDeps, call: ToolAuthorizeParams): Promise<RuntimeToolDecision> {
   call.context.abortSignal?.throwIfAborted();
 
-  const toolReadBot = () => deps.database.db.selectFrom('bot')
-    .select(['permission', 'instructions', 'modelProvider'])
-    .where('id', '=', call.botId)
-    .executeTakeFirst();
+  const toolReadBot = () => deps.store.bots.get(call.botId);
 
-  const bot = await toolReadBot();
+  const bot = toolReadBot();
 
   return match({
     bot,
@@ -65,10 +62,8 @@ export async function toolActionAuthorize(deps: ToolServiceDeps, call: ToolAutho
             approvalRules: settings.approvalRules,
           });
 
-          const [latest, latestSettings] = await Promise.all([
-            toolReadBot(),
-            toolQuerySettings(deps),
-          ]);
+          const latestSettings = await toolQuerySettings(deps);
+          const latest = toolReadBot();
 
           const hasCurrentRules = JSON.stringify(settings.approvalRules) === JSON.stringify(latestSettings.approvalRules);
 

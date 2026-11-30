@@ -7,7 +7,7 @@ import type { McpClientService, McpSource } from '@repo/runtime/server';
 export interface McpServiceDeps {
   root: string;
   isSandboxed: boolean;
-  hasDataServer?: boolean;
+  dataServer?: { url: string; token: string };
   internalAllow: string[];
   settings: SettingsService;
   clients: McpClientService;

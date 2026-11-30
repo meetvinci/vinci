@@ -1,17 +1,29 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { apiStart, apiStop } from 'vinci/scripts/api';
 import { assert } from 'vitest';
+import { z } from 'zod';
 import type { Server } from 'node:net';
 import type { TestProject } from 'vitest/node';
 
 // Below 32768, so outside the ephemeral ranges of Linux (32768-60999) and macOS (49152-65535): an outgoing connection never takes one of these ports.
 const HUB_PORTS_FIRST = 20_000;
 const HUB_PORTS_LAST = 32_700;
-// Ten ports per suite, room for ten suites.
+// Ten ports per suite, room for nine suites; the last ten hold the Laravel API (offset 90) and its PostgreSQL (91).
 const HUB_PORTS_SIZE = 100;
+const HUB_PORTS_SUITES = 9;
+const HUB_PORTS_API = 90;
+const HUB_DAEMONS = ['alice', 'bob', 'template'] as const;
+
+const hubDaemonsListed = z.object({ daemons: z.array(z.object({ slug: z.string(), daemon_token: z.string().nullable() })) });
 
 declare module 'vitest' {
   export interface ProvidedContext {
     hubPortBase: number;
+    // The real Laravel API every test daemon keeps its data in, and each daemon's token by `<suite hub port>-<name>`.
+    hubApi: { url: string; tokens: Record<string, string> };
   }
 }
 
@@ -48,6 +60,32 @@ async function hubPortsBlock(attempt: number): Promise<number> {
 }
 
 // One free block per run, so the hub suites never share a port with each other or with another run that already listens.
-export default async function hubPortsSetup(project: TestProject): Promise<void> {
-  project.provide('hubPortBase', await hubPortsBlock(0));
+// The run's API gets one daemon row per test daemon (no person, so no data server, as before), each with its own token.
+export default async function hubPortsSetup(project: TestProject): Promise<() => Promise<void>> {
+  const base = await hubPortsBlock(0);
+  const port = base + HUB_PORTS_API;
+  const data = await mkdtemp(join(tmpdir(), 'vinci-hub-api-'));
+
+  const stop = async () => {
+    await apiStop(port);
+    await rm(data, { recursive: true, force: true });
+  };
+
+  try {
+    const api = await apiStart({ port, data });
+    const slugs = Array.from({ length: HUB_PORTS_SUITES }, (_, suite) => HUB_DAEMONS.map((name) => `${base + suite * 10}-${name}`)).flat();
+
+    await api.sql(`INSERT INTO daemons (id, slug, name, created_at, updated_at) SELECT gen_random_uuid(), slug, slug, now(), now() FROM unnest(ARRAY['${slugs.join("','")}']) AS slug`);
+
+    const { daemons } = hubDaemonsListed.parse(JSON.parse(await api.artisan(['vinci:daemons'])));
+    const tokens = Object.fromEntries(daemons.flatMap(({ slug, daemon_token: token }) => (token && slugs.includes(slug) ? [[slug, token]] : [])));
+
+    project.provide('hubPortBase', base);
+    project.provide('hubApi', { url: api.url, tokens });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+
+  return stop;
 }

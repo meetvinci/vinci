@@ -4,10 +4,8 @@ import { botRecord } from './bot.utils';
 import type { BotServiceDeps } from '../../types/bot.types';
 import type { BotGetInput } from '@repo/contracts/universal';
 
-export async function botQueryGet({ database }: BotServiceDeps, { botId }: BotGetInput) {
-  const bot = await database.db.selectFrom('bot').selectAll().where('id', '=', botId).executeTakeFirst();
-
-  return match(bot)
+export async function botQueryGet({ store }: BotServiceDeps, { botId }: BotGetInput) {
+  return match(store.bots.get(botId))
     .with(P.nonNullable, botRecord)
     .otherwise(() => {
       throw new Errors.NOT_FOUND({ resource: 'bot', resourceId: botId });

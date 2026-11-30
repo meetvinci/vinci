@@ -1,18 +1,18 @@
-import type { DatabaseService } from '../services/database/database.service';
 import type { InstructionService } from '../services/instruction/instruction.service';
 import type { McpService } from '../services/mcp/mcp.service';
 import type { PluginService } from '../services/plugin/plugin.service';
 import type { SettingsService } from '../services/settings/settings.service';
 import type { SkillService } from '../services/skill/skill.service';
 import type { WorkspaceService } from '../services/workspace/workspace.service';
+import type { StoreService } from './store.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 import type { RuntimeService } from '@repo/runtime/server';
 
-export interface BotDatabaseDeps {
-  database: DatabaseService;
+export interface BotStoreDeps {
+  store: StoreService;
 }
 
-export interface BotServiceDeps extends BotDatabaseDeps {
+export interface BotServiceDeps extends BotStoreDeps {
   runtime: RuntimeService;
   workspace: WorkspaceService;
   skill: SkillService;
@@ -56,15 +56,4 @@ export interface BotArrangeParams {
 
 export interface BotMarkReadParams extends UniversalTypes.BotGetInput {
   throughEntryId: number;
-}
-
-export interface BotPreferenceRow {
-  isPinned: number | null;
-  isHidden: number | null;
-  rank: number | null;
-  sectionId: string | null;
-  isMuted: number | null;
-  mutedUntil: number | null;
-  readThroughEntryId: number | null;
-  whenBusy: UniversalTypes.ConversationWhenBusy | null;
 }

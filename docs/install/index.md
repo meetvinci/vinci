@@ -13,6 +13,7 @@ Vinci installs one way: on one Linux server, with Docker, the hub and the admin 
 
 - Every person gets their own Vinci, with their own bots, chats, files and model keys.
 - Each person's Vinci runs in its own locked-down container on the server, and their bots' commands in a second one, their sandbox, which holds no keys. In the app, people only ever see their own bots and data.
+- The server keeps one database, in the Laravel API: the people and admins, their logins, and each person's bots, settings and saved secrets. Each person's chats, bot files and model sign-ins stay in their own Vinci's volume.
 - Everyone uses one web address, for example `https://acme.example.com`. They open it in a browser or add it to their home screen.
 - Vinci handles the login: email and password. The admin panel makes each person's first password and shows it once; the person changes it in their settings.
 - After login, Vinci sends each person to their own bots automatically. The first visit pairs the browser on its own: no PIN, no questions.
@@ -69,27 +70,27 @@ sequenceDiagram
   A-->>B: vinci_session cookie
   B->>H: a page or call, with the cookie (through Caddy)
   H->>A: whose login is this?
-  A-->>H: alice@example.com
-  H->>H: alice's Vinci, from users.json
+  A-->>H: alice@example.com, her Vinci: alice
+  H->>H: send it to alice's Vinci
 ```
 
 Who checks what:
 
 - **Caddy** serves HTTPS, sends `/auth/*` to the API and everything else to the hub. It only looks at whether the `vinci_session` cookie is there: without it, the visitor goes to the login page. It vouches for nobody.
 - **The Laravel API** shows the login page, checks passwords and keeps one login per browser: a [Sanctum](https://laravel.com/docs/sanctum) token in the `vinci_session` cookie, stored only as a hash.
-- **The hub** asks the API whose login a cookie is, on every request and again every 5 seconds for open connections, and trusts no header for identity. It then finds the person by email in its user list and sends them to their own Vinci, or to the admin panel for an admin.
+- **The hub** asks the API whose login a cookie is, on every request and again every 5 seconds for open connections, and trusts no header for identity. The API's answer also names the person's own Vinci and says whether they are an admin, and the hub sends them there, or to the admin panel for an admin.
 
 What ends a login, everywhere within 5 seconds, open chats included:
 
 - **Sign out**: this browser's login, also any copy of its cookie.
 - **Change password**: the person's other logins; this browser stays signed in.
 - **Reset password** in the admin panel, or `vinci:user` on the server: all of that person's logins.
-- **Remove** in the admin panel: the account and all of its logins (an admin from the admin list keeps theirs, to open the panel). **Turn off sign-in** (disable): all of that person's logins, and the login page refuses them like a wrong password until sign-in is on again (an admin from the admin list keeps theirs, to open the panel).
+- **Remove** in the admin panel: the account and all of its logins (an admin keeps theirs, to open the panel). **Turn off sign-in** (disable): all of that person's logins, and the login page refuses them like a wrong password until sign-in is on again (an admin keeps theirs, to open the panel).
 - 7 days after it was made.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour (wrong current passwords at **Change password** count toward the hourly limit). The login page says how long. An email with no account is locked the same way, so the page never tells which accounts exist. To lift every lock at once, on the server: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
-The first admin's password: with an install by hand or by an agent, `docker compose exec -T api php artisan vinci:user <email>` prints it once ([install, step 7](install.md#7-start-vinci)). With cloud-init it is in `/opt/vinci/admin-password`, readable by root only, until that admin changes it: a password change by an email in `HUB_ADMIN_EMAILS` has the provisioner delete the file. Everyone else gets their password from the admin panel, shown once.
+The first admin's password: with an install by hand or by an agent, `docker compose exec -T api php artisan vinci:user <email>` prints it once ([install, step 7](install.md#7-start-vinci)). With cloud-init it is in `/opt/vinci/admin-password`, readable by root only, until that admin changes it: any admin's change of their own password has the provisioner delete the file. Everyone else gets their password from the admin panel, shown once.
 
 More: [Logins](install.md#logins) in the install guide, and [Passwords and logins](admin.md#passwords-and-logins) for admins.
 
@@ -131,6 +132,8 @@ That is: pull the new images, back everyone up, switch to the new tag, then writ
 **Check after:** `docker compose ps` shows every container healthy on the new tag, `bun deploy.ts status` exits 0 and prints the new version on its first line (the admin panel's bottom line shows it too), and `bun scripts/deploy.ts check https://<host>` from your checkout prints only `ok` lines.
 
 **Roll back:** copy the old version's deployment files back, set the old tag, run `docker compose up -d --wait` and `bun deploy.ts apply`. If the new version changed people's data, restore the backup from step 2 ([Roll back](admin.md#roll-back)).
+
+**Installs from before the people moved into the database** have no data migration: their people are made again once, and their bots and settings start empty: [People in the API](admin.md#people-in-the-api).
 
 **Older installs that log in through Cloudflare Access** must move once before they upgrade: [Move from Cloudflare Access](admin.md#move-from-cloudflare-access).
 

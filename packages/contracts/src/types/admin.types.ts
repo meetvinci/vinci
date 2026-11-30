@@ -122,7 +122,7 @@ export const adminRelayRefusal = z.object({ status: z.literal(409), body: adminS
 export const adminAuditKind = z.enum(['read', 'change']);
 
 export const adminAuditEntry = z.object({
-  id: z.number().int(),
+  id: z.uuid(),
   createdAt: z.number().int(),
   by: z.string(),
   kind: adminAuditKind,
@@ -134,7 +134,7 @@ export const adminAuditEntry = z.object({
   status: z.number().int(),
 });
 
-export const adminAuditPage = z.object({ entries: z.array(adminAuditEntry), next: z.number().int().nullable() });
+export const adminAuditPage = z.object({ entries: z.array(adminAuditEntry), next: z.uuid().nullable() });
 
 export const adminAuditFilter = z.object({
   by: adminEmail.optional().catch(undefined),

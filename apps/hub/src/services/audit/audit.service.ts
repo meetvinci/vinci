@@ -1,24 +1,10 @@
-import { log } from '@repo/logger/server';
-import { join } from 'node:path';
 import { auditActionRecord } from './audit-action.record';
 import { auditQueryLastStart } from './audit-query.last-start';
 import { auditQueryList } from './audit-query.list';
-import { AUDIT } from './audit.constants';
-import { auditDatabase } from './audit.utils';
 import type * as AuditTypes from '../../types/audit.types';
 
-export function makeAuditService({ directory }: AuditTypes.AuditServiceParams) {
-  const deps: AuditTypes.AuditServiceDeps = { path: join(directory, AUDIT.file), state: { database: null } };
-
-  try {
-    auditDatabase(deps);
-  } catch (error) {
-    log.error({
-      tag: 'hub-audit',
-      message: `Audit trail ${deps.path} cannot be opened: admin reads are refused until it is fixed`,
-      error,
-    });
-  }
+export function makeAuditService(config: AuditTypes.AuditServiceParams) {
+  const deps: AuditTypes.AuditServiceDeps = { config };
 
   return {
     queries: {
@@ -27,7 +13,6 @@ export function makeAuditService({ directory }: AuditTypes.AuditServiceParams) {
     },
     actions: {
       record: (entry: AuditTypes.AuditEntry) => auditActionRecord(deps, entry),
-      close: () => deps.state.database?.close(),
     },
   };
 }

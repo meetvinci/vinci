@@ -46,7 +46,7 @@ export async function globalClients(deps: GlobalTypes.GlobalServiceDeps, { user 
   const template = await deps.users.queries.template();
 
   if (!template) {
-    throw new Errors.SERVER_UNREACHABLE({ internal: 'There is no template workspace in users.json: run apply' });
+    throw new Errors.SERVER_UNREACHABLE({ internal: 'The API lists no running template workspace: run apply' });
   }
 
   return {

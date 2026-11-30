@@ -1,8 +1,8 @@
-# Vinci for a team: the hub, web app and API. Lives in /opt/vinci next to .env, users.yaml, daemon.yaml,
-# sandbox.yaml and caddy.compose.yaml (deploy/caddy). `bun deploy.ts apply` writes users.compose.yaml (per
-# person a daemon and a sandbox, each with its network and volume, extending daemon.yaml and sandbox.yaml) and
-# hub/users.json from users.yaml. .env sets COMPOSE_FILE to load this file, caddy.compose.yaml and users.compose.yaml
-# together, and cloudflared.compose.yaml (deploy/cloudflare) too for the optional Cloudflare Tunnel.
+# Vinci for a team: the hub, web app and API. Lives in /opt/vinci next to .env, daemon.yaml, sandbox.yaml and
+# caddy.compose.yaml (deploy/caddy). The API keeps the people; `bun deploy.ts apply` reads them from it and writes
+# users.compose.yaml (per person a daemon and a sandbox, each with its network and volume, extending daemon.yaml and
+# sandbox.yaml). .env sets COMPOSE_FILE to load this file, caddy.compose.yaml and users.compose.yaml together, and
+# cloudflared.compose.yaml (deploy/cloudflare) too for the optional Cloudflare Tunnel.
 # The provisioner runs the same apply for the hub's admin panel.
 # Nothing here is published on a host interface: the edge (Caddy on 80 and 443, or behind cloudflared) is the only way in.
 name: vinci
@@ -43,7 +43,8 @@ services:
     network_mode: none
 
   # The only origin besides the API's login pages that Caddy reaches. Sees each person's data/ipc folder (one volume, a subfolder per person) and
-  # nothing else of their data. Its user list, admin list and pins live in ./hub.
+  # nothing else of their data. It keeps nothing on disk: the people, admins, pins, global settings modes and audit trail
+  # are the API's.
   hub:
     image: ${VINCI_REGISTRY:-}vinci-hub:${VINCI_TAG}
     read_only: true
@@ -60,25 +61,23 @@ services:
     environment:
       HUB_PUBLIC_URL: https://${VINCI_PUBLIC_HOST}
       HUB_WEB_URL: http://web:47190
-      HUB_ADMIN_EMAILS: ${HUB_ADMIN_EMAILS:?set HUB_ADMIN_EMAILS in .env}
       # The global sync at start runs once per version, not at every restart.
       HUB_VERSION: ${VINCI_TAG}
       PROVISIONER_URL: http://provisioner:47193
       PROVISIONER_TOKEN: ${PROVISIONER_TOKEN:?set PROVISIONER_TOKEN in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
-      - ./hub:/data
       - ipc:/ipc
     networks:
       edge: {}
       web: {}
       provisioner: {}
 
-  # Adds, disables and removes people for the hub's admin panel by running `bun deploy.ts apply` in /opt/vinci. It
+  # Applies the admin panel's changes to people by running `bun deploy.ts apply` in /opt/vinci. It
   # holds the Docker socket, which is root on the
   # host: it answers only the hub's token on the provisioner network, a fixed set of requests, one change at a time.
   # Root without capabilities: it reads and writes root's files in /opt/vinci and the socket as their owner.
-  # /opt/vinci is mounted at the same path, so Compose resolves ./hub and the other relative paths as on the host.
+  # /opt/vinci is mounted at the same path, so Compose resolves the relative paths as on the host.
   provisioner:
     image: ${VINCI_REGISTRY:-}vinci-provisioner:${VINCI_TAG}
     user: "0:0"
@@ -106,8 +105,8 @@ services:
       provisioner: {}
 
   # Keeps bots off the server's internal addresses: every daemon and sandbox reaches the internet and DNS, the hub
-  # reaches each daemon's port, and nothing else (the hub, web, provisioner, other daemons, cloudflared, the host and
-  # its sshd, cloud metadata, private ranges). Named iptables chains for the daemon and sandbox bridges (mv-d*), in
+  # reaches each daemon's port and each daemon the hub's daemon listener (both 47191), and nothing else (the hub's other
+  # ports, web, provisioner, the API, other daemons, cloudflared, the host and its sshd, cloud metadata, private ranges). Named iptables chains for the daemon and sandbox bridges (mv-d*), in
   # DOCKER-USER and INPUT;
   # no policy and no other rule changes. The rules outlive this container; until it first writes them (at boot, about
   # 0.2 s), daemons are unfiltered, and the hub cannot reach them because their networks drop traffic between
@@ -172,7 +171,6 @@ services:
       objects: {}
       file-search: {}
     volumes:
-      - ./file-owners:/run/vinci-files:ro
       - oauth-keys:/var/www/html/storage/oauth
 
   objects:

@@ -1,7 +1,7 @@
 import type { AuthRevokeParams, AuthServiceDeps } from '../../types/auth.types';
 
-export async function authActionRevoke({ database, revocations }: AuthServiceDeps, { id }: AuthRevokeParams): Promise<void> {
-  await database.db.deleteFrom('device').where('id', '=', id).execute();
+export async function authActionRevoke({ store, revocations }: AuthServiceDeps, { id }: AuthRevokeParams): Promise<void> {
+  await store.devices.remove(id);
 
   for (const notify of revocations) {
     notify(id);

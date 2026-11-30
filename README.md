@@ -12,7 +12,7 @@ Start with the [install overview](docs/install/index.md): how login works, the t
 
 ## Develop
 
-You need [Bun](https://bun.sh) 1.4.
+You need [Bun](https://bun.sh) 1.4 and Docker running (OrbStack or Docker Desktop): `bun run dev:web` starts PostgreSQL and the Laravel API in containers.
 
 ```bash
 git clone git@github.com:meetvinci/vinci.git && cd vinci
