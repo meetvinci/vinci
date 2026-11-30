@@ -5,6 +5,7 @@ import * as StorageTypes from '../../types/storage.types';
 import { storageActionForward } from './storage-action.forward';
 import { STORAGE } from './storage.constants';
 import { storageDriverRequest } from './storage.driver';
+import { storageCountRows } from './storage.utils';
 
 // SAFETY: chord's own recorder keeps span ids, links, propagation and metric intervals and records into memory, never waiting on the API, so a turn never does; its settled rows go to the API every two seconds and before every read.
 export async function makeStorageTelemetryService({ botId, api }: StorageTypes.StorageTelemetryParams): Promise<StorageTypes.StorageTelemetry> {
@@ -18,10 +19,10 @@ export async function makeStorageTelemetryService({ botId, api }: StorageTypes.S
       recorder: await createSqliteTelemetry(database, { retentionMs: STORAGE.telemetryRetentionMs }),
       path: `/${botId}/telemetry`,
       scope: crypto.randomUUID(),
-      state: { forwarding: Promise.resolve(), dropped: 0, refused: 0 },
+      state: { forwarding: undefined, queued: undefined, isAway: false, dropped: 0, refused: 0 },
     };
 
-    const timer = setInterval(() => void storageActionForward(deps), STORAGE.telemetryForwardMs);
+    const timer = setInterval(() => void (deps.state.forwarding ?? storageActionForward(deps)), STORAGE.telemetryForwardMs);
     timer.unref();
 
     return {
@@ -69,7 +70,7 @@ export async function makeStorageTelemetryService({ botId, api }: StorageTypes.S
         await deps.recorder.close();
         await storageActionForward(deps);
 
-        const left = StorageTypes.storageTelemetryCounts.parse(await database.get('SELECT (SELECT count(*) FROM telemetry_spans) AS spans, (SELECT count(*) FROM telemetry_metrics) AS metrics'));
+        const left = await storageCountRows(database);
 
         if (left.spans + left.metrics > 0) {
           log.warn({

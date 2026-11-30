@@ -3,10 +3,10 @@ import { log } from '@repo/logger/server';
 import { storeWebPushSubscription } from '../../types/store.types';
 import { storeActionLoad } from './store-action.load';
 import { STORE } from './store.constants';
-import type { StoreRefusal, StoreServiceDeps, StoreWriteRun } from '../../types/store.types';
+import type { StoreQueueRun, StoreRefusal, StoreServiceDeps } from '../../types/store.types';
 
-// SAFETY: every write runs in this one queue and changes memory only after the API answered. A refused write changed nothing; after any other failure it may have, so every table is read again, and when that fails too the store is stale: the next write or credential read reads every table first and fails if it cannot.
-export function storeWrite<T>(deps: StoreServiceDeps, run: StoreWriteRun<T>): Promise<T> {
+// SAFETY: every write and credential read waits in this one queue, in call order. While the store is stale (below), the call first reads every table again and fails if it cannot.
+export function storeQueue<T>(deps: StoreServiceDeps, run: StoreQueueRun<T>): Promise<T> {
   const current = deps.queue.current.then(async () => {
     if (deps.stale.isStale) {
       try {
@@ -18,6 +18,17 @@ export function storeWrite<T>(deps: StoreServiceDeps, run: StoreWriteRun<T>): Pr
       deps.stale.isStale = false;
     }
 
+    return run();
+  });
+
+  deps.queue.current = current.then(() => undefined, () => undefined);
+
+  return current;
+}
+
+// SAFETY: a write changes memory only after the API answered. A refused write changed nothing; after any other failure it may have, so every table is read again, and when that fails too the store is stale.
+export function storeWrite<T>(deps: StoreServiceDeps, run: StoreQueueRun<T>): Promise<T> {
+  return storeQueue(deps, async () => {
     try {
       return await run();
     } catch (error) {
@@ -37,10 +48,6 @@ export function storeWrite<T>(deps: StoreServiceDeps, run: StoreWriteRun<T>): Pr
       throw error;
     }
   });
-
-  deps.queue.current = current.then(() => undefined, () => undefined);
-
-  return current;
 }
 
 export function storeIsRefused(error: StoreRefusal | null): boolean {

@@ -43,22 +43,20 @@ export async function botActionSwapModels(deps: BotServiceDeps, params: BotSwapM
   // SAFETY: one store call, so every bot changes or none does.
   await match(changes)
     .with([], () => undefined)
-    .otherwise(() => deps.store.bots.update(changes.map(({ next, hasPrimaryChanged, hasFallbackChanged }) => ({
-      id: next.id,
-      ...match(hasPrimaryChanged)
-        .with(true, () => ({ modelProvider: next.modelProvider, modelId: next.modelId, thinkingLevel: next.thinkingLevel }))
-        .with(false, () => ({}))
-        .exhaustive(),
-      ...match(hasFallbackChanged)
-        .with(true, () => ({ fallbackModel: JSON.stringify(next.fallbackModel) }))
-        .with(false, () => ({}))
-        .exhaustive(),
-      updatedAt: now,
-    }))));
-
-  await match(changes)
-    .with([], () => undefined)
     .otherwise(async () => {
+      await deps.store.bots.update(changes.map(({ next, hasPrimaryChanged, hasFallbackChanged }) => ({
+        id: next.id,
+        ...match(hasPrimaryChanged)
+          .with(true, () => ({ modelProvider: next.modelProvider, modelId: next.modelId, thinkingLevel: next.thinkingLevel }))
+          .with(false, () => ({}))
+          .exhaustive(),
+        ...match(hasFallbackChanged)
+          .with(true, () => ({ fallbackModel: JSON.stringify(next.fallbackModel) }))
+          .with(false, () => ({}))
+          .exhaustive(),
+        updatedAt: now,
+      })));
+
       for (const listener of deps.changes) {
         listener();
       }

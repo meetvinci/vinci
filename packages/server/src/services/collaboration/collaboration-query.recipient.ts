@@ -38,4 +38,3 @@ export async function collaborationQueryRecipient(
       throw new Errors.NOT_FOUND({ resource: 'bot', resourceId: recipientId });
     });
 }
-

@@ -1,4 +1,4 @@
-import { isAppError } from '@repo/errors/universal';
+import { match } from 'ts-pattern';
 import { botActionConfigure } from './bot-action.configure';
 import { botValues } from './bot.utils';
 import type { BotServiceDeps } from '../../types/bot.types';
@@ -10,7 +10,7 @@ export async function botActionCreate(deps: BotServiceDeps, params: BotCreateInp
   const now = Date.now();
   const botId = crypto.randomUUID();
 
-  // SAFETY: the folder is made before the row is saved, so a full disk never leaves a bot without one. Only a row the store refused (a taken handle) takes its new folder with it: after a timeout the row may exist.
+  // SAFETY: the folder is made before the row is saved, so a full disk never leaves a bot without one. A failed save takes the new folder with it once the store, read again, does not hold the row; while the store cannot be read the row may exist, and the folder stays.
   await deps.workspace.actions.prepareDirectory({ botId });
 
   await deps.store.bots.create({
@@ -20,9 +20,10 @@ export async function botActionCreate(deps: BotServiceDeps, params: BotCreateInp
     updatedAt: now,
   })
     .catch(async (error: unknown) => {
-      if (isAppError(error) && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND')) {
-        await deps.workspace.actions.removeDirectory({ botId }).catch(() => undefined);
-      }
+      await match(deps.store.isStale() || deps.store.bots.get(botId) !== undefined)
+        .with(true, () => undefined)
+        .with(false, () => deps.workspace.actions.removeDirectory({ botId }).catch(() => undefined))
+        .exhaustive();
 
       throw error;
     });

@@ -1,11 +1,11 @@
 import { storeCredentialValue } from '../../types/store.types';
 import { storeDriverRequest } from './store.driver';
-import { storeWrite } from './store.utils';
+import { storeQueue } from './store.utils';
 import type { StoreCredentialTarget, StoreServiceDeps } from '../../types/store.types';
 
-// SAFETY: the read waits in the write queue, so it never returns a value older than a write sent before it.
-export function storeQueryCredential(deps: StoreServiceDeps, { key }: StoreCredentialTarget): Promise<string | null> {
-  return storeWrite(deps, async () => {
+// SAFETY: the read waits in the write queue, so it never returns a value older than a write sent before it. A read that fails wrote nothing: memory stays as it is.
+export function storeActionReadCredential(deps: StoreServiceDeps, { key }: StoreCredentialTarget): Promise<string | null> {
+  return storeQueue(deps, async () => {
     const cached = deps.rows.values.get(key);
 
     if (cached !== undefined || !deps.rows.credentials.has(key)) {

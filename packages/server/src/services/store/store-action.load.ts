@@ -1,44 +1,23 @@
 import * as StoreTypes from '../../types/store.types';
 import { storeDriverRequest } from './store.driver';
 import type { StoreServiceDeps } from '../../types/store.types';
+import type { z } from 'zod';
 
 export async function storeActionLoad(deps: StoreServiceDeps): Promise<void> {
+  const storeLoadRead = <T extends z.ZodType>(path: string, schema: T) => storeDriverRequest({
+    ...deps,
+    method: 'GET',
+    path,
+  }, schema);
+
   const [settings, credentials, devices, bots, starts, preferences, sections] = await Promise.all([
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/settings',
-    }, StoreTypes.storeSettings),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/credentials',
-    }, StoreTypes.storeCredentials),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/devices',
-    }, StoreTypes.storeDevices),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/bots',
-    }, StoreTypes.storeBots),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/bot-starts',
-    }, StoreTypes.storeBotStarts),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/bot-preferences',
-    }, StoreTypes.storeBotPreferences),
-    storeDriverRequest({
-      ...deps,
-      method: 'GET',
-      path: '/sidebar-sections',
-    }, StoreTypes.storeSidebarSections),
+    storeLoadRead('/settings', StoreTypes.storeSettings),
+    storeLoadRead('/credentials', StoreTypes.storeCredentials),
+    storeLoadRead('/devices', StoreTypes.storeDevices),
+    storeLoadRead('/bots', StoreTypes.storeBots),
+    storeLoadRead('/bot-starts', StoreTypes.storeBotStarts),
+    storeLoadRead('/bot-preferences', StoreTypes.storeBotPreferences),
+    storeLoadRead('/sidebar-sections', StoreTypes.storeSidebarSections),
   ]);
 
   deps.rows = {

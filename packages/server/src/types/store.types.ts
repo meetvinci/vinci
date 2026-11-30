@@ -118,7 +118,7 @@ export interface StoreServiceDeps extends StoreServiceParams {
   stale: { isStale: boolean };
 }
 
-export type StoreWriteRun<T> = () => Promise<T>;
+export type StoreQueueRun<T> = () => Promise<T>;
 
 export interface StoreRefusal {
   code: string;
@@ -197,6 +197,7 @@ export interface StoreBotArrangement {
 
 export interface StoreService {
   daemon: StoreDaemon;
+  isStale: () => boolean;
   settings: {
     get: (keys: string[]) => StoreSetting[];
     set: (records: StoreSetting[]) => Promise<void>;

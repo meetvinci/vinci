@@ -27,7 +27,7 @@ export interface StorageTelemetryDeps extends StorageTelemetryParams {
   recorder: SqliteTelemetry;
   path: string;
   scope: string;
-  state: { forwarding: Promise<void>; dropped: number; refused: number };
+  state: { forwarding: Promise<void> | undefined; queued: Promise<void> | undefined; isAway: boolean; dropped: number; refused: number };
 }
 
 export interface StorageDriverParams {
@@ -73,6 +73,7 @@ const storageTelemetryMetricRow = z.object({
 export const storageTelemetrySpanRows = z.array(storageTelemetrySpanRow);
 export const storageTelemetryMetricRows = z.array(storageTelemetryMetricRow);
 export const storageTelemetryCounts = z.object({ spans: z.number(), metrics: z.number() });
+export type StorageTelemetryCounts = z.infer<typeof storageTelemetryCounts>;
 
 const storageAttributes = z.record(z.string(), z.union([
   z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(z.number()), z.array(z.boolean()),

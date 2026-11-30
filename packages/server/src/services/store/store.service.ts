@@ -7,6 +7,7 @@ import { storeActionEnsureSetting } from './store-action.ensure-setting';
 import { storeActionGrant } from './store-action.grant';
 import { storeActionLoad } from './store-action.load';
 import { storeActionMarkRead } from './store-action.mark-read';
+import { storeActionReadCredential } from './store-action.read-credential';
 import { storeActionRedeem } from './store-action.redeem';
 import { storeActionRemoveBot } from './store-action.remove-bot';
 import { storeActionRemoveDevice } from './store-action.remove-device';
@@ -18,12 +19,11 @@ import { storeActionSetSettings } from './store-action.set-settings';
 import { storeActionSetWebPush } from './store-action.set-web-push';
 import { storeActionUpdateBots } from './store-action.update-bots';
 import { storeActionUpdateSection } from './store-action.update-section';
-import { storeQueryCredential } from './store-query.credential';
 import { storeQueryDaemon } from './store-query.daemon';
 import type { StoreService, StoreServiceDeps, StoreServiceParams } from '../../types/store.types';
 
 // SAFETY: cache rules. The daemon is the only writer of its rows in the API (the admin panel writes through its owner socket), so every table is read once at startup and then served from memory.
-// SAFETY: every write waits in one queue and changes memory only from what the API answered or was sent (store.utils.ts); after a failure that may have written, every table is read again, and while that fails the next write or credential read reads first.
+// SAFETY: every write waits in one queue and changes memory only from what the API answered or was sent (store.utils.ts); after a failed write that may have reached the API, every table is read again, and while that fails the store is stale: the next write or credential read reads first.
 // SAFETY: credential values are read on first use and kept; pairing grants are never kept, since only the API counts wrong PINs and expiry.
 export async function makeStoreService(params: StoreServiceParams): Promise<StoreService> {
   const daemon = await storeQueryDaemon(params);
@@ -48,6 +48,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
 
   return {
     daemon,
+    isStale: () => deps.stale.isStale,
     settings: {
       get: (keys) => keys.flatMap((key) => {
         const value = deps.rows.settings.get(key);
@@ -60,7 +61,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
     credentials: {
       list: () => [...deps.rows.credentials.values()].sort((a, b) => a.key.localeCompare(b.key)),
       has: (key) => deps.rows.credentials.has(key),
-      get: (key) => storeQueryCredential(deps, { key }),
+      get: (key) => storeActionReadCredential(deps, { key }),
       set: (credential) => storeActionSetCredential(deps, credential),
     },
     devices: {

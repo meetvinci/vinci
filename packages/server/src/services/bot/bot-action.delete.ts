@@ -9,7 +9,13 @@ export async function botActionDelete(deps: BotServiceDeps, { botId }: BotGetInp
   await botQueryGet(deps, { botId });
 
   await botQueue(deps, botId, async () => {
-    await deps.store.bots.remove(botId);
+    // SAFETY: a removal whose answer was lost may have happened; the store was read again, so a bot it no longer holds is deleted and the cleanup below still runs.
+    await deps.store.bots.remove(botId).catch((error: unknown) => match(deps.store.isStale() || deps.store.bots.get(botId) !== undefined)
+      .with(true, () => {
+        throw error;
+      })
+      .with(false, () => undefined)
+      .exhaustive());
 
     for (const listener of deps.changes) {
       listener();

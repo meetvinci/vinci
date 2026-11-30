@@ -36,7 +36,15 @@ export async function storeDriverRequest<T extends z.ZodType>({ url, token, meth
       .otherwise((status) => new Errors.INTERNAL_ERROR({ internal: `The API answered ${status} to ${method} ${path}` }));
   }
 
-  const text = await response.text();
+  // SAFETY: a 2xx whose body is not the expected JSON is no answer either.
+  try {
+    const text = await response.text();
 
-  return schema.parse(text === '' ? null : JSON.parse(text));
+    return schema.parse(text === '' ? null : JSON.parse(text));
+  } catch (error) {
+    throw new Errors.INTERNAL_ERROR({
+      internal: `The API answered ${method} ${path} with an unexpected body`,
+      cause: error instanceof Error ? error : undefined,
+    });
+  }
 }
