@@ -39,7 +39,7 @@ docker compose exec -T api php -r 'echo file_get_contents("http://127.0.0.1:8080
 
 ## HTTP API
 
-Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie. Table keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
+Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie. The web app reaches the table, entry, relation and batch routes through the hub at `/hub/data/*`. Table keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
 
 ### Define the data model
 

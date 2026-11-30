@@ -6,6 +6,7 @@ import { parse } from 'cookie-es';
 import { match, P } from 'ts-pattern';
 import { coreAdminApi } from './core-admin.native';
 import { coreAuditChange, coreAuditStatus } from './core-audit.native';
+import { coreData } from './core-data.native';
 import { corePairingConnect, corePairingFileHeaders, corePairingRespond } from './core-pairing.native';
 import { corePassword } from './core-password.native';
 import { coreRefusalPage, coreRefusalWanted } from './core-refusal.native';
@@ -192,6 +193,7 @@ function coreServerRoute(services: CoreTypes.CoreServices, context: CoreTypes.Co
     .with({ method: 'GET', path: '/hub/whoami' }, () => coreServerWhoami(services, context))
     .with({ method: 'GET', path: '/hub/pair' }, () => corePairingRespond(services, context))
     .with({ method: 'POST', path: P.string.regex(/^\/hub\/sections\/[a-z]+\/override$/u) }, ({ path }) => coreServerOverride(services, context, path.split('/')[3] ?? ''))
+    .with({ path: P.string.startsWith('/hub/data/') }, () => coreData(context))
     .with({ path: P.string.startsWith('/hub/') }, () => new Response(null, { status: 404 }))
     .with({ isConnect: true }, async () => {
       const handoff = await corePairingConnect(services, context).catch((error: unknown) => {
