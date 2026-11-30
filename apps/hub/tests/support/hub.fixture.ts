@@ -379,13 +379,21 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     api.sessions.delete(token);
   }
 
-  // Stops one daemon and starts it again on the same data, as `docker restart` does.
-  async function restartDaemon(name: HubFixtureDaemonName): Promise<void> {
+  // Stops one daemon, as `docker stop` does; the provisioner then lists it as stopped.
+  async function stopDaemon(name: HubFixtureDaemonName): Promise<void> {
     const running = children.find((child) => child.label === `daemon ${name}` && !child.isStopping);
+
+    provisioner.stopped.add(name);
 
     if (running) {
       await hubFixtureExit(running);
     }
+  }
+
+  // Stops one daemon and starts it again on the same data, as `docker restart` does.
+  async function restartDaemon(name: HubFixtureDaemonName): Promise<void> {
+    await stopDaemon(name);
+    provisioner.stopped.delete(name);
 
     const daemon = await hubFixtureDaemon(config, root, name, true);
 
@@ -428,6 +436,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     writeUsers,
     restartHub,
     restartDaemon,
+    stopDaemon,
     stop,
   };
 }

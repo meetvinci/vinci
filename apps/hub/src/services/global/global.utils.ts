@@ -19,7 +19,7 @@ export function globalSectionState(file: GlobalTypes.GlobalFile, id: string, sec
 }
 
 export function globalFollowing(): Partial<Record<AdminSectionId, GlobalTypes.GlobalSectionState>> {
-  return Object.fromEntries(GLOBAL.sections.map(({ id }) => [id, { mode: 'global', sync: 'pending' }]));
+  return Object.fromEntries(GLOBAL.sections.map(({ id }) => [id, { mode: 'global', sync: GLOBAL.readSections.has(id) ? 'in-sync' : 'pending' }]));
 }
 
 export function globalSections(file: GlobalTypes.GlobalFile, id: string): AdminSection[] {

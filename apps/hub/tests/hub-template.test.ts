@@ -1,12 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
 import { hubAdminTestKit } from './support/hub-admin.fixture';
 import { HUB_TEMPLATE_FIXTURE } from './support/hub.fixture';
 
 const SUGGESTED = { name: 'Suggested', handle: 'suggested', modelProvider: 'anthropic', modelId: 'claude-opus-5-5', thinkingLevel: 'medium', instructions: 'Team instructions' };
-const { it, get: hubAdminTestGet, write: hubAdminTestWrite } = hubAdminTestKit(HUB_TEMPLATE_FIXTURE);
+const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_TEMPLATE_FIXTURE);
 
 // The template daemon as the admin's forms and the suggested bots use it, apart from the global settings its rows hold (hub-global.test.ts).
 describe('the template workspace', () => {
@@ -82,5 +83,43 @@ describe('the template workspace', () => {
       { status: 503, json: { error: 'global_state_unreadable' } },
     ]);
     expect(read.status).toBe(200);
+  });
+
+  it("writes a stopped person's Chat, Tools and Secrets in sync at a hub start, and leaves their copied sections pending", async ({ fixture, tokens }) => {
+    const state = (sync: string) => ({ mode: 'global', sync });
+
+    fixture.api.state.sections = { users: { alice: { models: state('pending'), chat: { ...state('failed'), error: 'an old copy failed' }, tools: state('pending'), secrets: state('pending'), sources: state('in-sync') } } };
+    await fixture.stopDaemon('alice');
+    await fixture.restartHub({});
+
+    const read = async () => JSON.stringify((await hubAdminTestRead(tokens.root, '/admin/api/users/alice/sections')).json);
+
+    const expected = JSON.stringify({ sections: [
+      { id: 'models', mode: 'global', sync: 'pending' },
+      { id: 'chat', mode: 'global', sync: 'in-sync' },
+      { id: 'tools', mode: 'global', sync: 'in-sync' },
+      { id: 'secrets', mode: 'global', sync: 'in-sync' },
+      { id: 'sources', mode: 'global', sync: 'pending' },
+    ] });
+
+    const until = async (deadline: number): Promise<string> => {
+      const sections = await read();
+
+      if (sections === expected || Date.now() > deadline) {
+        return sections;
+      }
+
+      await sleep(250);
+
+      return until(deadline);
+    };
+
+    const sections = await until(Date.now() + 30_000);
+
+    await fixture.restartDaemon('alice');
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
+
+    expect(sections).toBe(expected);
   });
 });
