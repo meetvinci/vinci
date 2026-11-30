@@ -68,7 +68,7 @@ const edgeFile = 'caddy.compose.yaml';
 const deploymentFiles = ['.env', 'users.compose.yaml', 'compose.yaml', edgeFile, 'daemon.yaml', 'sandbox.yaml', 'deploy.ts'];
 const laravelSecretLength = 32;
 // `check`: what a production server needs, and the least a test server gets away with (a warning, not a failure).
-const serverMemoryGib = 3.7;
+const serverMemoryGib = 7.5;
 const serverDiskGb = { production: 40, test: 30 };
 const serverUbuntu = '24.04';
 // `check <address>`: what a public response must not carry. Headers that name the software behind the address or
