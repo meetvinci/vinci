@@ -26,8 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $dataApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp', 'internal/daemon', 'internal/daemon/*');
         $middleware->trimStrings(except: [$dataApi]);
         $middleware->convertEmptyStringsToNull(except: [$dataApi]);
-        // A page that needs a login (the OAuth consent, connected apps) sends a guest to the login page and back. The hub's
-        // JSON check gets a 401 instead (see the exception rendering below).
+        // A page that needs a login (the OAuth consent, connected apps) sends a guest to the login page and back. Everything
+        // else gets a 401 instead (see the exception rendering below).
         $middleware->redirectGuestsTo(fn (Request $request) => '/auth/login?redirect_url='.rawurlencode($request->getRequestUri()));
         // The hub's server-to-server calls: Caddy never routes /internal, and InternalToken guards it.
         $middleware->preventRequestForgery(except: ['internal/*']);
@@ -45,8 +45,11 @@ return Application::configure(basePath: dirname(__DIR__))
             $error instanceof HttpResponseException => null,
             $error->getPrevious() instanceof TokenMismatchException => response('', 302, ['Location' => '/auth/login?redirect_url='.rawurlencode((string) $request->input('redirect_url', '/'))]),
             $error instanceof HttpExceptionInterface => response('', $error->getStatusCode(), $error->getHeaders()),
-            // No login, or an ended one: a 401 for the hub's JSON check, the login page for a page load.
-            $error instanceof AuthenticationException => $request->expectsJson() ? response('', 401) : response('', 302, ['Location' => $error->redirectTo($request)]),
+            // No login, or an ended one: only a page of the web guard goes to the login page. The hub's calls under
+            // /internal, MCP clients (/mcp and /internal/mcp, whose 401 carries WWW-Authenticate) and JSON get a 401.
+            $error instanceof AuthenticationException => $request->expectsJson() || $request->is('internal/*') || array_diff($error->guards(), [null, 'web']) !== []
+                ? response('', 401)
+                : response('', 302, ['Location' => $error->redirectTo($request)]),
             $error instanceof ValidationException => response('', $error->status),
             default => response('', 500),
         });
