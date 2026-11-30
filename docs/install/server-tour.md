@@ -478,7 +478,7 @@ The nine steps of [install.md](install.md), and what you should see appear on th
 
 | Step | What appears on the server | Look with |
 | --- | --- | --- |
-| [1. Check the server](install.md#1-check-the-server) | Nothing yet. `x86_64`, Ubuntu 24.04, `avx2`, 3.7 GiB or more, 40 GB free. | `free -h; df -h /` |
+| [1. Check the server](install.md#1-check-the-server) | Nothing yet. `x86_64`, Ubuntu 24.04, `avx2`, 7.5 GiB or more, 40 GB free. | `free -h; df -h /` |
 | [2. Install Docker](install.md#2-install-docker) | `/var/lib/docker` and `/var/lib/containerd`, the `docker` service enabled, three default networks (`bridge`, `host`, `none`). | `systemctl is-enabled docker; docker network ls` |
 | [3. Get Vinci on](install.md#3-get-vinci-onto-the-server) | Seven `ghcr.io/meetvinci/vinci-*` images with your tag. `/opt/vinci` (mode 700) with the five shipped files and `.env` (mode 600). `/usr/local/bin/bun`. | `docker image ls; ls -la /opt/vinci; bun --version` |
 | [4. Choose the first admin](install.md#4-choose-the-first-admin) | Nothing yet: you choose an email and an id. | |
