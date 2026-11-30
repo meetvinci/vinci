@@ -4,6 +4,7 @@ import { storeDriverRequest } from './store.driver';
 import type { StoreServiceDeps } from '../../types/store.types';
 import type { z } from 'zod';
 
+// SAFETY: the modes are read before the own rows. The API flips a mode and copies the global values into the own rows in one transaction, so own rows read after the modes are never older than them; a mode changed after this read makes the next reload read every table again.
 export async function storeActionLoad(deps: StoreServiceDeps): Promise<void> {
   const storeLoadRead = <T extends z.ZodType>(path: string, schema: T) => storeDriverRequest({
     ...deps,
@@ -11,10 +12,11 @@ export async function storeActionLoad(deps: StoreServiceDeps): Promise<void> {
     path,
   }, schema);
 
-  const [settings, credentials, global, devices, bots, starts, preferences, sections] = await Promise.all([
+  const global = await storeLoadRead('/global', StoreTypes.storeGlobal);
+
+  const [settings, credentials, devices, bots, starts, preferences, sections] = await Promise.all([
     storeLoadRead('/settings', StoreTypes.storeSettings),
     storeLoadRead('/credentials', StoreTypes.storeCredentials),
-    storeLoadRead('/global', StoreTypes.storeGlobal),
     storeLoadRead('/devices', StoreTypes.storeDevices),
     storeLoadRead('/bots', StoreTypes.storeBots),
     storeLoadRead('/bot-starts', StoreTypes.storeBotStarts),
