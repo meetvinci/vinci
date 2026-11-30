@@ -4,12 +4,14 @@ import { Button } from '@repo/ui/button';
 import { Skeleton } from '@repo/ui/skeleton';
 import { Table, TableBody, TableCell, TableRow } from '@repo/ui/table';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useParams } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { useDataModelEntryArchive } from '@/hooks/use-data-model-entry-archive';
 import { useDataModelEntryAttempts } from '@/hooks/use-data-model-entry-attempts';
 import { useDataModelEntryDraft } from '@/hooks/use-data-model-entry-draft';
 import { useDataModelEntryEdit } from '@/hooks/use-data-model-entry-edit';
+import { useDataModelRecordOpen } from '@/hooks/use-data-model-record-open';
 import { dataModelSheetQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelEntryFailures, dataModelFieldIsEmpty, dataModelRetryCommit } from '@/services/data-model/data-model.utils';
@@ -41,6 +43,8 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
   const [active, setActive] = useState<DataModelTypes.DataModelCellRef | null>(null);
   const [edited, setEdited] = useState<DataModelTypes.DataModelCellEditing | null>(null);
   const isArchived = search.archived === true;
+  const open = useDataModelRecordOpen();
+  const opened = useParams({ strict: false });
   const list = dataModelSheetQuery({ tableKey: table.table_key, search });
 
   useEffect(() => () => clearTimeout(searching.current), []);
@@ -235,6 +239,11 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
         setEdited(null);
       })
       .when(() => key === 'Tab' && (event.shiftKey ? index > 0 : index < columns.length - 1), () => move(0, event.shiftKey ? -1 : 1))
+      .when(() => key === ' ' && entry.id !== DATA_MODEL.draftId && target.closest('button, a') === null, () => void open({
+        view: 'panel',
+        tableKey: table.table_key,
+        entryId: entry.id,
+      }))
       .when(() => !canEdit, () => false)
       .with('Enter', () => (kind === 'boolean' ? commit(entry, { patch: { values: { [active.column]: entry.values[active.column] !== true } } }) : setEdited({})))
       .with('Backspace', 'Delete', () => clear(entry, active.column))
@@ -302,6 +311,7 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
                 entry={entry}
                 failures={failures.filter((failure) => failure.entry.id === entry.id)}
                 idPrefix={`${gridId}-${String(entry.id)}`}
+                isOpen={opened.entryId === String(entry.id)}
                 isReadOnly={isLocked(entry)}
                 isSaving={entry.id === DATA_MODEL.draftId && draft.isSaving}
                 key={entry.id}

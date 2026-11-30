@@ -97,7 +97,7 @@
   "data_model_field_save_failed": "Couldn’t save the field.",
   "data_model_field_unique": "No duplicates",
   "data_model_field_unique_hint": "No two entries can share the same value.",
-  "data_model_keys_hint": "Arrow keys move. Enter edits. Backspace clears.",
+  "data_model_keys_hint": "Arrow keys move. Enter edits. Backspace clears. Space opens.",
   "data_model_kind_text": "Text",
   "data_model_kind_text_hint": "Words, notes, anything typed",
   "data_model_kind_number": "Number",
@@ -133,7 +133,57 @@
   "data_model_problem_reason": "{failed} The server said: {reason}",
   "data_model_problem_signed_out": "{failed} You are signed out. Sign in again.",
   "data_model_problem_unreachable": "{failed} The server didn’t answer.",
+  "data_model_record_open": "Open {name}",
+  "data_model_record_expand": "Open as full page",
+  "data_model_record_collapse": "Show beside the table",
+  "data_model_record_back": "Back to {table}",
+  "data_model_record_previous": "Previous entry",
+  "data_model_record_next": "Next entry",
+  "data_model_record_position": "{position} of {count}",
+  "data_model_record_position_more": "{position} of the first {count}",
+  "data_model_record_saved": "Saved",
+  "data_model_record_unsaved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} change not saved",
+        "countPlural=other": "{count} changes not saved"
+      }
+    }
+  ],
   "data_model_record_field_failed": "Couldn’t save “{field}”.",
+  "data_model_record_dismiss": "Dismiss",
+  "data_model_record_empty_show": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Show {count} empty field",
+        "countPlural=other": "Show {count} empty fields"
+      }
+    }
+  ],
+  "data_model_record_empty_hide": "Hide empty fields",
+  "data_model_record_archived": "This entry is archived. Restore it to change it.",
+  "data_model_record_missing": "This entry doesn’t exist.",
+  "data_model_record_load_failed": "Couldn’t load the entry.",
+  "data_model_record_link_existing": "Link existing",
+  "data_model_record_link_new": "Create new",
+  "data_model_record_create_submit": "Create and link",
+  "data_model_record_links_empty": "Nothing linked yet.",
+  "data_model_record_links_all": "Show all {count}",
+  "data_model_record_unlink": "Unlink {name}",
   "data_model_relation_target": "Which table do you want to link to?",
   "data_model_relation_amount": "How many {to} can one {from} have?",
   "data_model_relation_one": "Only one",

@@ -128,6 +128,20 @@ export interface DataModelEntryAttempt {
   commit: DataModelEntryCommit;
 }
 
+export type DataModelEntryStatus = 'idle' | 'saving' | 'saved' | 'failed';
+
+export type DataModelRecordView = 'panel' | 'page';
+
+export interface DataModelRecordTarget extends DataModelTableParams, DataModelEntryParams {
+  view: DataModelRecordView;
+  replace?: boolean;
+}
+
+export interface DataModelTextDraftParams {
+  initial: string;
+  onCommit: (text: string) => boolean;
+}
+
 export interface DataModelSheetParams extends DataModelTableParams {
   search: UniversalTypes.DataSheetSearch;
 }

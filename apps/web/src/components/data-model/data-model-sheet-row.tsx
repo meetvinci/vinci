@@ -8,10 +8,12 @@ import { dataModelProblem } from '@/services/data-model/data-model.utils';
 import IconArchive from '~icons/lucide/archive';
 import IconArchiveRestore from '~icons/lucide/archive-restore';
 import IconEllipsis from '~icons/lucide/ellipsis';
+import IconPanelRight from '~icons/lucide/panel-right';
 import IconAlert from '~icons/lucide/triangle-alert';
 import IconX from '~icons/lucide/x';
 import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
 import { DataModelCell } from './data-model-cell';
+import { DataModelRecordLink } from './data-model-record-link';
 import type * as DataModelTypes from '@/types/data-model.types';
 import type { DataEntry, DataTableDetail } from '@repo/contracts/universal';
 
@@ -24,6 +26,7 @@ interface DataModelSheetRowProps {
   editing: DataModelTypes.DataModelCellEditing | null
   isReadOnly: boolean
   isSaving: boolean
+  isOpen: boolean
   onDone: (step?: DataModelTypes.DataModelCellStep) => void
   onCommit: (commit: DataModelTypes.DataModelEntryCommit) => void
   onArchive: () => void
@@ -41,6 +44,7 @@ export function DataModelSheetRow({
   editing,
   isReadOnly,
   isSaving,
+  isOpen,
   ...actions
 }: DataModelSheetRowProps) {
   const columns = [null, ...table.fields];
@@ -52,7 +56,7 @@ export function DataModelSheetRow({
     .otherwise(() => 'archived' as const);
 
   return (
-    <TableRow>
+    <TableRow selected={isOpen}>
       <TableCell pinned className="left-0">
         <div className="flex h-8 items-center justify-center">
           {match(state)
@@ -146,6 +150,25 @@ export function DataModelSheetRow({
                   onClick={() => actions.onRetry(failure)}
                 >
                   <IconAlert />
+                </Button>
+              ) : null}
+              {!field && (state === 'active' || state === 'archived') && !isEditing ? (
+                <Button
+                  aria-label={m.data_model_record_open({ name: entry.name })}
+                  className="mr-1 shrink-0"
+                  render={(
+                    <DataModelRecordLink
+                      entryId={entry.id}
+                      tableKey={table.table_key}
+                      view="panel"
+                    />
+                  )}
+                  size="icon-xs"
+                  tabIndex={-1}
+                  title={m.data_model_record_open({ name: entry.name })}
+                  variant="quiet"
+                >
+                  <IconPanelRight />
                 </Button>
               ) : null}
             </div>
