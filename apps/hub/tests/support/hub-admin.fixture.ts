@@ -40,7 +40,7 @@ export function hubAdminTestKit(config: HubFixtureConfig) {
     body: body ? JSON.stringify(body) : undefined,
   }));
 
-  const person = async (token: string) => {
+  const pair = async (token: string) => {
     const handoff = await get('/connect', token);
     const { pin } = authPairCode.parse(new URL(handoff.headers.get('location') ?? '', hub).searchParams.get('code'));
 
@@ -52,7 +52,7 @@ export function hubAdminTestKit(config: HubFixtureConfig) {
 
     const device = z.object({ json: authRedeemResult }).parse(await redeemed.json()).json;
 
-    return makeHttpClient(() => ({
+    const client = makeHttpClient(() => ({
       url: `${hub}/rpc`,
       serverId: device.serverId,
       token: () => device.token,
@@ -65,7 +65,11 @@ export function hubAdminTestKit(config: HubFixtureConfig) {
         return fetch(url, { ...init, headers });
       },
     }));
+
+    return { device, client };
   };
+
+  const person = async (token: string) => (await pair(token)).client;
 
   const it = test.extend<HubAdminTestFixtures>({
     config: [config, { scope: 'file' }],
@@ -85,5 +89,5 @@ export function hubAdminTestKit(config: HubFixtureConfig) {
     }, { scope: 'file' }],
   });
 
-  return { it, get, read, write, person };
+  return { it, get, read, write, pair, person };
 }

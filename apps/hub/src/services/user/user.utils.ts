@@ -2,6 +2,7 @@ import { adminTemplateId } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { USER } from './user.constants';
+import { userDriverSocket } from './user.driver';
 import type { AccountsDaemon, AccountsSessionDaemon } from '../../types/accounts.types';
 import type { ProvisionerState } from '../../types/provisioner.types';
 import type * as UserTypes from '../../types/user.types';
@@ -130,4 +131,33 @@ export async function userUndoUpdate(deps: UserTypes.UserServiceDeps, { changes,
     user: target.userId,
     error,
   }));
+}
+
+export async function userRevokeDevices(deps: UserTypes.UserServiceDeps, id: string): Promise<void> {
+  const daemon = userAddress(deps, id);
+
+  if (!daemon) {
+    return;
+  }
+
+  try {
+    const socket = userDriverSocket((request) => deps.daemons.actions.door({ user: daemon, request }));
+    const devices = await socket.devices.list();
+
+    await Promise.all(devices.map((device) => socket.devices.revoke({ id: device.id })));
+
+    log.info({
+      tag: 'hub',
+      message: 'Revoked the devices of a user',
+      user: id,
+      devices: devices.length,
+    });
+  } catch (error) {
+    log.warn({
+      tag: 'hub',
+      message: 'Could not revoke the devices of a user',
+      user: id,
+      error,
+    });
+  }
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AccountsService } from '../services/accounts/accounts.service';
 import type { ProvisionerService } from '../services/provisioner/provisioner.service';
 import type { AccountsDaemon, AccountsSession } from './accounts.types';
+import type { DaemonService } from './daemon.types';
 import type { ProvisionerState } from './provisioner.types';
 
 export const userId = z.string().regex(/^[a-z\d][a-z\d-]{0,62}$/u);
@@ -46,6 +47,7 @@ export type UserAddresses = Partial<Record<string, Omit<UserDaemon, 'id'>>>;
 export interface UserServiceParams {
   provisioner: ProvisionerService;
   accounts: AccountsService;
+  daemons: DaemonService;
   addresses: UserAddresses | null;
 }
 
