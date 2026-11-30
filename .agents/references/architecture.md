@@ -13,6 +13,8 @@
 
 Vinci is a bot backend installed with Docker. One hub per install takes identity from the Laravel API's Sanctum sessions (it checks the `vinci_session` cookie with the API) and routes each person to their own daemon, in its own container next to their sandbox. Each daemon serves one owner and runs each bot as a persistent Pi Durable agent. Web, iOS and macOS apps are clients of the install.
 
+Laravel stores and the daemon decides. The Laravel API's PostgreSQL holds everything Vinci itself keeps: the people and admins, the hub's state, and each daemon's bots, settings, devices, pairing grants, credentials and telemetry. Laravel guards ownership, uniqueness and integrity; product policy stays in TypeScript. Clients keep talking oRPC to their daemon and never call Laravel for bot data. Only Pi's stores and the files bots work on stay on a person's volume.
+
 Laravel owns the data MCP server and its tools in `apps/api/app/Mcp/`. The hub relays installed bots to its private endpoint. External clients use OAuth at the public endpoint.
 
 ### System
@@ -27,8 +29,9 @@ flowchart TB
     Daemon["apps/daemon<br/>listener, composition"] --> Server["packages/server<br/>product services, RPC"]
     Server --> Runtime["packages/runtime<br/>Pi integration"]
     Runtime --> Stores["one Pi store per bot"]
-    Server --> SQL["app.sqlite"]
   end
+  Server -->|"its own rows over HTTP, daemon token"| Api["apps/api<br/>PostgreSQL"]
+  Runtime -->|"telemetry"| Api
   Runtime --> Models["model providers"]
   Server -->|"push"| Expo["Expo push service"]
   Server -->|"Web Push"| WebPush["browser push services"]
@@ -40,15 +43,16 @@ flowchart TB
 flowchart TB
   Clients["browser, PWA, admin panel"] -->|"HTTPS, or the optional Cloudflare Tunnel"| Caddy
   subgraph Host["Team server"]
-    Caddy["Caddy<br/>the edge"] -->|"/auth/*"| Api["apps/api<br/>login, Sanctum sessions"]
+    Caddy["Caddy<br/>the edge"] -->|"/auth/*"| Api["apps/api<br/>login, Sanctum sessions, PostgreSQL"]
     Caddy --> Hub
-    Hub["apps/hub<br/>session check, email to daemon, admin list"] -->|"/internal/session"| Api
-    Hub -->|"daemon paths"| Daemons["one daemon container per user"]
+    Hub["apps/hub<br/>session check, login to daemon, admin panel"] -->|"/internal/*: session, people, hub state"| Api
+    Hub -->|"daemon paths"| Daemons["one daemon container per person, plus the template"]
     Hub -->|"other paths, /admin pages"| Web["apps/web<br/>one shared web app"]
     Web -->|"SSR with the session cookie"| Hub
     Hub -.->|"owner socket: pairing grant, admin allowlist"| Daemons
-    Hub -->|"/admin/api user changes"| Provisioner["provisioner<br/>Docker socket, users.yaml"]
-    Provisioner -->|"apply"| Daemons
+    Daemons -->|"port 47191: /internal/daemon/*"| Hub
+    Hub -->|"/admin/api people changes, after the API"| Provisioner["provisioner<br/>Docker socket"]
+    Provisioner -->|"apply the people the API lists"| Daemons
   end
 ```
 
@@ -92,7 +96,7 @@ flowchart TB
 | daemon `src/entry-sandbox-bridge.native.ts` | Bun | pi-env's transport to a person's sandbox, bundled next to the daemon entry; the daemon runs it per connection |
 | hub `src/entry.native.ts` | Bun | the team hub: checks the login with the Laravel API and routes it to that user's daemon |
 | server `src/entry.server.ts` | any host | `makeServices`, `coreHandler` and portable product services |
-| server `src/entry.native.ts` | Bun | database, workspace, MCP discovery and credential-key factories |
+| server `src/entry.native.ts` | Bun | workspace, MCP discovery, attachment, avatar, network and link factories |
 | runtime `src/entry.server.ts` | any host | `makeRuntimeService` and the runtime port types |
 | runtime `src/entry.native.ts` | Bun | Pi storage, storage lock, loaders, MCP clients, provider auth |
 | runtime `src/entry-sandbox-bridge.native.ts` | Bun | only the sandbox bridge, so its bundle stays small |
@@ -131,12 +135,11 @@ packages/<package>/src/
     ├── <domain>-<part>.service.ts      a sub-service with its own state, built by its domain or daemon
     ├── <domain>[-<part>].extension.ts  a Pi Durable extension; never renamed once shipped
     ├── <domain>[-<part>].task.ts       a Pi task definition
-    ├── <domain>.driver.ts              a low-level adapter: SQLite, HTTP, subprocess
+    ├── <domain>.driver.ts              a low-level adapter: HTTP, subprocess, a library's SQLite
     ├── <domain>.native.ts              the domain's native-only implementation
     ├── <domain>.prompts.ts             model-facing text
     ├── <domain>[-<part>].utils.ts      shared helpers of the domain
-    ├── <domain>[-<part>].constants.ts  one SCREAMING_CASE object of config values and limits
-    └── migrations/<NNNN>_<name>.sql    server database only: ordered, data-preserving migrations
+    └── <domain>[-<part>].constants.ts  one SCREAMING_CASE object of config values and limits
 ```
 
 ### packages/client
@@ -165,6 +168,10 @@ packages/contracts/src/
 └── types/<domain>.types.ts             Zod schemas and inferred types; no implementations
 ```
 
+### apps/api
+
+The Laravel API on PostgreSQL: login and Sanctum sessions, the data MCP server, files, and every row Vinci stores. A `daemons` row is the unit: one per person's daemon, plus `template` with no user. Its `slug` names that daemon's containers, volumes and owner socket. Each daemon's own rows (`daemon_*` tables, UUID keys) cascade with it and are reached only with that daemon's token under `/internal/daemon/*`. The hub and the provisioner use `API_INTERNAL_TOKEN` on the other `/internal/*` routes. Never name a table, route or class for the per-person unit "workspace": it is a daemon.
+
 ### apps/indexer
 
 The private Python service extracts file text, performs OCR and embeds chunks and queries. Laravel owns storage, authorization, jobs and retrieval.
@@ -192,7 +199,7 @@ apps/hub/
 ├── vitest.config.ts                    only the global setup below
 ├── tests/<app>[-<part>].test.ts         Vitest end-to-end tests against real throwaway processes
 ├── tests/support/<app>[-<part>].fixture.ts  the processes, servers and helpers those tests start
-└── tests/support/<app>-ports.setup.ts  Vitest global setup: one free port block per run, outside the ephemeral ranges
+└── tests/support/<app>-ports.setup.ts  Vitest global setup: free port block, the real Laravel API for test daemons
 ```
 
 ### apps/web
@@ -291,9 +298,9 @@ packages/
 ├── scripts/workspace.sh                worktree setup and run, called by orca.yaml
 ├── orca.yaml                           Orca worktree setup
 ├── .dockerignore                       keeps dependencies, build output, secrets and local data out of image builds
-├── deploy/docker/Dockerfile            hub, web, daemon, sandbox and provisioner image targets built from one repo checkout
+├── deploy/docker/Dockerfile            every image target (hub, web, daemon, sandbox, API, provisioner…) from one checkout
 ├── deploy/docker/<name>.sh             a script an image runs, such as the daemon's vinci CLI wrapper
-├── deploy/compose/compose.yaml         the team stack: hub, provisioner, web app, networks and the one-off tools service
+├── deploy/compose/compose.yaml         the team stack: hub, provisioner, web, API, PostgreSQL, networks, the tools service
 ├── deploy/compose/daemon.yaml          the hardened daemon service each person's generated service extends
 ├── deploy/compose/sandbox.yaml         the hardened sandbox service where each person's bot tools run
 ├── deploy/cloudflare/cloudflared.compose.yaml  the optional tunnel connector to Caddy; the tunnel and its DNS come from scripts/deploy.ts cloudflare
@@ -311,9 +318,9 @@ packages/
 | Location | Owns |
 | --- | --- |
 | `apps/daemon` | Entry, startup composition, listener and transport, signals, shutdown. |
-| `apps/hub` | The team front door: the login check with the Laravel API, the users file, routing each identity to its own daemon, server ID pinning, the first-visit pairing hand-off, the admin list and admin API, relaying admin calls to owner sockets, the admin audit trail, and copying global settings sections and suggested bots from the template workspace's owner socket to each user's. No product logic. |
+| `apps/hub` | The team front door: the login check with the Laravel API, routing each identity to the daemon the API names for it, relaying each daemon's `/internal/daemon/*` calls to the API on port 47191, server ID pinning, the first-visit pairing hand-off, the admin API, relaying admin calls to owner sockets, the admin audit trail, and copying global settings sections and suggested bots from the template workspace's owner socket to each user's. No product logic. |
 | `apps/web`, `apps/desktop`, `apps/mobile` | UI, server connections, device credential storage. Web uses TanStack Start SSR and query hydration; SSR calls the daemon through the shared client, the browser through the `/rpc` proxy with WebSockets for live updates. Web credentials live in a cookie and reach the daemon as Bearer headers. |
-| `packages/server` | Product services: bots, pairing, settings, credentials, permissions, skill, instruction, plugin and MCP selection and discovery; RPC handlers. |
+| `packages/server` | Product services: bots, pairing, settings, credentials, permissions, the daemon store (its rows in the API), skill, instruction, plugin and MCP selection and discovery; RPC handlers. |
 | `packages/runtime` | Pi integration: Harness, conversations, tools, hooks, approvals, tasks, watches, recovery, skill, instruction and plugin loading, MCP clients. |
 | `packages/contracts` | Public schemas, input and output types, oRPC contracts and errors, including the schemas clients validate forms, search params, pairing codes and stored preferences with. No implementations. |
 | `packages/client` | Typed RPC calls, reconnect, applying Pi view updates, and the data and view helpers web and mobile share. Chat and bot hooks live here, not in the apps. `./client` stays free of React. No UI components; apps keep route-bound hooks, toasts and navigation. |
@@ -323,11 +330,11 @@ packages/
 
 Native code stays in its owning package behind `/native`. Using files, SQLite or subprocesses does **not** make code daemon logic.
 
-- Server/native owns app database construction, credential-key loading, workspace directories and MCP configuration-file discovery.
+- Server owns the daemon store, the HTTP client of the daemon's rows in the API. Server/native owns workspace directories and MCP configuration-file discovery.
 - Runtime/native owns Pi storage, the host alarm, execution environment, image processing for `read`, skill, instruction and plugin loaders, and MCP connections and tools.
 - The daemon constructs and injects these services. It does not implement their operations.
-- Startup opens stores, runs migrations once, restores bots, resumes Pi, then starts listening. Pairing and other actions use initialized services; they never boot the app or run migrations.
-- Shutdown closes the listener, runtime, MCP clients, app database and Pi storage in reverse dependency order, including on startup failure.
+- Startup reads the daemon's rows from the API once, opens Pi storage, restores bots, resumes Pi, then starts listening. Pairing and other actions use initialized services; they never boot the app.
+- Shutdown closes the listener, runtime, MCP clients and Pi storage in reverse dependency order, including on startup failure.
 
 ### Dependencies
 
@@ -373,17 +380,18 @@ export type SkillService = ReturnType<typeof makeSkillService>;
 - One implicit owner per independent daemon. Devices pair with revocable credentials. Inside a daemon there are no users, organizations, roles or password login.
 - A team installation runs one daemon per user behind the hub. Identity comes from the Laravel API's Sanctum sessions, checked at the hub, which routes by the verified email, never by a client-chosen address or header. The Cloudflare Tunnel is only an optional transport.
 - Pairing stores token hashes and atomically consumes grants with device creation. Issuing a grant requires an authenticated device or trusted local transport. CLI pairing uses the owner-only daemon socket before or after initial setup; public transport cannot acquire local authority.
-- App persistence uses `node:sqlite` and Kysely. SQL identifiers are snake_case; `CamelCasePlugin` maps TypeScript camelCase. Migrations preserve existing data.
-- The hub's audit trail is one append-only `bun:sqlite` table in `HUB_DATA_DIR/audit.sqlite`, opened directly, without Kysely or migrations.
-- Generic non-secret key/value data belongs to the shared `settings` service and table, with domain keys such as `skills.directories`, `mcp.paths` and `tools.approvalRules`.
+- App persistence is the Laravel API. A daemon reaches only its own rows, over HTTP with its daemon token (`VINCI_API_TOKEN`, calling `${VINCI_API_URL}/internal/daemon/*`; in an install the hub's listener on port 47191 forwards it), never PostgreSQL. Tables are snake_case and the daemon speaks camelCase; the API renames keys both ways. Laravel migrations change the schema.
+- A daemon is the only writer of its rows (the admin panel writes through its owner socket), so the `store` service reads every table once at start and serves reads from memory. A write changes memory only from what the API answered.
+- The hub keeps no files. The people, admins, pins, global settings modes, adoption flags, start sync and audit trail are API rows it reaches with `API_INTERNAL_TOKEN`.
+- Generic non-secret key/value data belongs to the shared `settings` service (the API's `daemon_settings`), with domain keys such as `skills.directories`, `mcp.paths` and `tools.approvalRules`.
 - Domain settings RPCs return settings objects, not individual flags. Writes are partial: omission preserves, `[]` clears lists, nullable fields use `null` to clear. Return updated settings.
-- Application secrets use the shared encrypted `credentials` service and table. AES-GCM uses a fresh IV and authenticates the credential name. The native encryption key stays outside the database. No secret-read RPC or secret values in catalogs or errors.
-- Pi provider authentication stays in Pi's `ModelRuntime` and auth store. Do not duplicate it in application SQL.
+- Application secrets use the shared `credentials` service (the API's `daemon_credentials`, encrypted with the API's own key). Only the daemon-token route that reads one value returns it; no listing, log or error does. No secret-read RPC or secret values in catalogs or errors.
+- Pi provider authentication stays in Pi's `ModelRuntime` and auth store (`/data/pi`). Do not duplicate it in the API.
 - `env` contains process and build configuration only. Bot settings and secrets belong in persistence. Derive bot directories from the data root and bot ID; never store machine-specific home paths in bot rows. A working directory is not a sandbox.
-- Pi owns transcripts and execution state. No SQL message mirror, approval table, second task queue or custom waiter registry.
+- Pi owns transcripts and execution state. No message mirror in the API, approval table, second task queue or custom waiter registry.
 - Each bot owns one Pi store, `data/bots/<botId>/runtime.sql`; Pi has no delete API, so the store file is the unit of erasure. Never rename an open or recently closed store file; delete it. One daemon lock guards every store. A failed store closes only its bot; an alarm reopens it. Closing a store holds the bot until the file work ends, so no request reopens a store being cleared or deleted. Configure, clear and delete share one per-bot queue.
 - Cross-bot work crosses stores through Pi tasks with stable request IDs, never a shared store. Store-local IDs restart after a clear, so cross-store keys include a random per-store ID. Shared extensions and the model-request limiter are built once for all stores.
-- Owner chat preferences (pin, hidden, rank, mute, read position) live in app SQL `bot_preference`; Pi supplies only derived summaries.
+- Owner chat preferences (pin, hidden, rank, mute, read position) live in the API's `daemon_bot_preferences`; Pi supplies only derived summaries.
 - Host wake-up goes through the runtime `AlarmService` port: native timer or Cloudflare Durable Object alarm. Each store arms its earliest saved Pi deadline; there is no job table.
 - Runtime owns the command catalog and execution. Expose generic `commands.list` and `commands.execute`; new runtime commands must not require new RPC endpoints. Keep Pi command names and dispatch out of server policy and daemon transport.
 
@@ -395,7 +403,7 @@ Before adding infrastructure, inspect the installed library API and official exa
 - Only explicitly trusted tool registrations bypass approval as reads. Names do not grant trust, and an MCP `readOnlyHint` counts only for a server Vinci ships or one the person trusted. A bot's mode decides first: Read only denies other tools, No questions allows calls, Normal follows the person's approval policy and asks when nothing in it lets the call run.
 - Under Normal a judge may let a call run instead of asking: a sandboxed command while the person has a secret, and a call outside the sandbox while approval rules exist. The judge is a decision model reached through Pi's model runtime (Jev, Clef or another classifier of a signed-in provider), else a low-cost chat model of the bot's provider; any failure asks. It considers owner allow and ask rules in one assessment; ask-first rules win. Recheck policy after the judge and human answers. Load context only when a call goes to the judge.
 - Approval decisions and deadlines live in task-scoped Pi documents. Recovery restores their waits; host timers do not wake an offline host. External tool effects are not guaranteed exactly-once.
-- Bot identity maps to a stable Pi conversation through a session document. Bot SQL commits before file system and MCP preparation; no external work inside SQL transactions.
+- Bot identity maps to a stable Pi conversation through a session document. A new bot's folder is made before its row is saved and removed if the save fails; MCP preparation follows the saved row.
 - Serialize configuration per bot, keeping other bots parallel. After slow preparation, reread bot and relevant domain settings; retry if relevant values changed before publishing to Pi. `updatedAt` is not a unique version. Restore before resume; reconcile before submission.
 - Skill service owns settings and inheritance. Runtime uses Pi `loadSkills` and `formatSkillsForPrompt`, including manual-only discovery. Shared inheritance can be disabled without hiding bot-local skills.
 - MCP service owns settings, inheritance, file discovery and merge policy. Runtime clients receive parsed configuration and own connections, tool registration, cancellation and disposal. Runtime does not call server discovery.
