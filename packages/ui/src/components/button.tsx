@@ -70,6 +70,7 @@ const buttonVariants = cva({
         'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         'active:scale-[0.99] active:transition-none',
       ],
+      cover: ['absolute inset-0 transition-none hover:bg-muted', 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'],
       floating: [
         'border bg-background text-foreground shadow-sm hover:bg-accent',
       ],
@@ -95,6 +96,7 @@ const buttonVariants = cva({
     { variant: ['primary', 'red'], size: 'sm', class: 'h-7.5' },
     { variant: ['primary', 'red'], size: 'lg', class: 'h-10.5' },
     { variant: ['primary', 'red'], size: 'icon', class: 'size-8.5' },
+    { variant: 'cover', class: 'h-auto rounded-md p-0' },
   ],
   defaultVariants: {
     variant: 'primary',

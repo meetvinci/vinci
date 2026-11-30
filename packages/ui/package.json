@@ -167,6 +167,7 @@
     "./status-dot": "./src/components/status-dot.tsx",
     "./styles.css": "./src/styles.css",
     "./switch": "./src/components/switch.tsx",
+    "./table": "./src/components/table.tsx",
     "./tabs": "./src/components/tabs.tsx",
     "./text-swap": "./src/components/text-swap.tsx",
     "./textarea": "./src/components/textarea.tsx",
