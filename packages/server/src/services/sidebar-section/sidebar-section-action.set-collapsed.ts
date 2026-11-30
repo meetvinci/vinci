@@ -5,17 +5,13 @@ import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.type
 import type { SidebarSectionSetCollapsedInput } from '@repo/contracts/universal';
 
 export async function sidebarSectionActionSetCollapsed(deps: SidebarSectionServiceDeps, { sectionId, isCollapsed }: SidebarSectionSetCollapsedInput) {
-  const row = await deps.database.db.updateTable('sidebarSection')
-    .set({ isCollapsed: Number(isCollapsed), updatedAt: Date.now() })
-    .where('id', '=', sectionId)
-    .returningAll()
-    .executeTakeFirst();
-
-  const section = match(row)
-    .with(P.nonNullable, (value) => value)
+  match(deps.store.sections.get(sectionId))
+    .with(P.nonNullable, () => undefined)
     .otherwise(() => {
       throw new Errors.NOT_FOUND({ resource: 'sidebar section' });
     });
+
+  const section = await deps.store.sections.update({ id: sectionId, isCollapsed });
 
   sidebarSectionNotify(deps);
 

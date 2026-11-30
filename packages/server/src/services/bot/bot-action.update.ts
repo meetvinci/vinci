@@ -1,31 +1,30 @@
 import { Errors } from '@repo/errors/universal';
 import { match, P } from 'ts-pattern';
 import { botActionConfigure } from './bot-action.configure';
-import { botRecord, botValues } from './bot.utils';
+import { botQueue, botRecord, botValues } from './bot.utils';
 import type { BotServiceDeps } from '../../types/bot.types';
 import type { BotUpdateInput } from '@repo/contracts/universal';
 
 export async function botActionUpdate(deps: BotServiceDeps, { botId, ...changes }: BotUpdateInput) {
-  await deps.database.db.transaction().execute(async (tx) => {
-    const row = await tx.selectFrom('bot').selectAll().where('id', '=', botId).executeTakeFirst();
-
-    const previous = match(row)
+  // SAFETY: the bot's queue keeps two changes to one bot from both starting from the same earlier row.
+  await botQueue(deps, botId, async () => {
+    const { id: _id, createdAt: _createdAt, ...previous } = match(deps.store.bots.get(botId))
       .with(P.nonNullable, botRecord)
       .otherwise(() => {
         throw new Errors.NOT_FOUND({ resource: 'bot', resourceId: botId });
       });
 
-    const bot = { ...previous, ...changes, updatedAt: Date.now() };
+    const { updatedAt, ...bot } = { ...previous, ...changes, updatedAt: Date.now() };
     deps.runtime.queries.validateModel(bot);
 
-    const duplicate = await tx.selectFrom('bot').select('id')
-      .where('handle', '=', bot.handle).where('id', '!=', botId).executeTakeFirst();
+    match(deps.store.bots.list().some((other) => other.handle === bot.handle && other.id !== botId))
+      .with(true, () => {
+        throw new Errors.CONFLICT();
+      })
+      .with(false, () => undefined)
+      .exhaustive();
 
-    match(duplicate).with(P.nonNullable, () => {
-      throw new Errors.CONFLICT();
-    }).otherwise(() => undefined);
-
-    await tx.updateTable('bot').set({ ...botValues(bot), updatedAt: bot.updatedAt }).where('id', '=', botId).execute();
+    await deps.store.bots.update([{ id: botId, ...botValues(bot), updatedAt }]);
   });
 
   for (const listener of deps.changes) {

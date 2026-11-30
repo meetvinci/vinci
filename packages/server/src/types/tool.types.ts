@@ -1,14 +1,14 @@
 import type { CredentialsService } from '../services/credentials/credentials.service';
-import type { DatabaseService } from '../services/database/database.service';
 import type { McpService } from '../services/mcp/mcp.service';
 import type { SecretService } from '../services/secret/secret.service';
 import type { SettingsService } from '../services/settings/settings.service';
+import type { StoreService } from './store.types';
 import type { Context } from '@earendil-works/chord/context';
 import type { ToolAction, ToolSettings } from '@repo/contracts/universal';
 import type { ProviderService, RuntimeToolCall } from '@repo/runtime/server';
 
 export interface ToolServiceDeps {
-  database: DatabaseService;
+  store: StoreService;
   credentials: CredentialsService;
   settings: SettingsService;
   mcp: McpService;

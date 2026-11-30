@@ -5,17 +5,13 @@ import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.type
 import type { SidebarSectionRenameInput } from '@repo/contracts/universal';
 
 export async function sidebarSectionActionRename(deps: SidebarSectionServiceDeps, { sectionId, name }: SidebarSectionRenameInput) {
-  const row = await deps.database.db.updateTable('sidebarSection')
-    .set({ name, updatedAt: Date.now() })
-    .where('id', '=', sectionId)
-    .returningAll()
-    .executeTakeFirst();
-
-  const section = match(row)
-    .with(P.nonNullable, (value) => value)
+  match(deps.store.sections.get(sectionId))
+    .with(P.nonNullable, () => undefined)
     .otherwise(() => {
       throw new Errors.NOT_FOUND({ resource: 'sidebar section' });
     });
+
+  const section = await deps.store.sections.update({ id: sectionId, name });
 
   sidebarSectionNotify(deps);
 

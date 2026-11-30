@@ -97,7 +97,16 @@ export async function coreNativeRun(): Promise<void> {
         body: request.body,
         redirect: 'error',
       }) },
-      '/mcp': { POST: (request) => {
+      // SAFETY: a daemon's own rows, forwarded as they come (method, body, Authorization); the API answers each only for the daemon its token names. No other /internal path is forwarded.
+      '/internal/daemon': { GET: (request) => coreNativeDaemonStore(request, accountsConfig.url) },
+      '/internal/daemon/*': {
+        GET: (request) => coreNativeDaemonStore(request, accountsConfig.url),
+        POST: (request) => coreNativeDaemonStore(request, accountsConfig.url),
+        PUT: (request) => coreNativeDaemonStore(request, accountsConfig.url),
+        PATCH: (request) => coreNativeDaemonStore(request, accountsConfig.url),
+        DELETE: (request) => coreNativeDaemonStore(request, accountsConfig.url),
+      },
+      '/internal/mcp': { POST: (request) => {
         const headers = new Headers();
 
         for (const name of ['authorization', 'accept', 'content-type', 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'origin']) {
@@ -201,4 +210,29 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
       error,
     })))
     .otherwise(() => undefined);
+}
+
+async function coreNativeDaemonStore(request: Request, api: string): Promise<Response> {
+  const url = new URL(request.url);
+  const target = new URL(`${url.pathname}${url.search}`, api);
+  const headers = new Headers();
+
+  if (target.pathname !== '/internal/daemon' && !target.pathname.startsWith('/internal/daemon/')) {
+    return new Response(null, { status: 404 });
+  }
+
+  for (const name of ['authorization', 'accept', 'content-type']) {
+    const value = request.headers.get(name);
+
+    if (value !== null) {
+      headers.set(name, value);
+    }
+  }
+
+  return fetch(target, {
+    method: request.method,
+    headers,
+    body: request.body,
+    redirect: 'error',
+  });
 }

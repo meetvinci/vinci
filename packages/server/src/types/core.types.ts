@@ -1,7 +1,6 @@
 import type { AttachmentStorageService } from '../services/attachment/attachment-storage.service';
 import type { AvatarImageService } from '../services/avatar/avatar-image.service';
 import type { CredentialsService } from '../services/credentials/credentials.service';
-import type { DatabaseService } from '../services/database/database.service';
 import type { LinkResolverService } from '../services/link/link-resolver.service';
 import type { McpAuthService } from '../services/mcp/mcp-auth.service';
 import type { McpService } from '../services/mcp/mcp.service';
@@ -10,10 +9,11 @@ import type { ServerNetworkService } from '../services/server/server-network.ser
 import type { ServerService } from '../services/server/server.service';
 import type { SettingsService } from '../services/settings/settings.service';
 import type { WorkspaceService } from '../services/workspace/workspace.service';
+import type { StoreService } from './store.types';
 import type * as ServerTypes from '@repo/runtime/server';
 
 export interface CoreServicesParams {
-  database: DatabaseService;
+  store: StoreService;
   attachmentStorage: AttachmentStorageService;
   avatarImages: AvatarImageService;
   credentials: CredentialsService;

@@ -5,7 +5,7 @@ import type { CollaborationServiceDeps } from '../../types/collaboration.types';
 import type { CollaborationRecipientParams } from '@repo/runtime/server';
 
 export async function collaborationQueryRecipient(
-  { database }: CollaborationServiceDeps,
+  { store }: CollaborationServiceDeps,
   { botId, recipientId, hops }: CollaborationRecipientParams,
 ) {
   match(botId === recipientId)
@@ -22,13 +22,11 @@ export async function collaborationQueryRecipient(
     .with(false, () => undefined)
     .exhaustive();
 
-  const bots = await database.db.selectFrom('bot')
-    .select(['id', 'name', 'handle'])
-    .where('id', 'in', [botId, recipientId])
-    .execute();
+  const [sender, recipient] = [botId, recipientId].map((id) => {
+    const bot = store.bots.get(id);
 
-  const sender = bots.find((bot) => bot.id === botId);
-  const recipient = bots.find((bot) => bot.id === recipientId);
+    return bot && { id: bot.id, name: bot.name, handle: bot.handle };
+  });
 
   return match({ sender, recipient })
     .with({ sender: P.nonNullable, recipient: P.nonNullable }, (pair) => ({
@@ -40,3 +38,4 @@ export async function collaborationQueryRecipient(
       throw new Errors.NOT_FOUND({ resource: 'bot', resourceId: recipientId });
     });
 }
+

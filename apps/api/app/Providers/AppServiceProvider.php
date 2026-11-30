@@ -9,7 +9,8 @@ use Laravel\Sanctum\Sanctum;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Passport\Passport;
 use App\Models\OAuthUser;
-use App\Models\User;
+// The daemon store.
+use App\Models\Daemon;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,19 +34,10 @@ class AppServiceProvider extends ServiceProvider
         Passport::loadKeysFrom(storage_path('oauth'));
         Passport::authorizationView(fn ($parameters) => response()->view('authorize', $parameters)
             ->withHeaders(['Cache-Control' => 'no-store', 'Content-Security-Policy' => "frame-ancestors 'none'"]));
-        Auth::viaRequest('vinci-daemon', function (Request $request) {
-            $token = $request->bearerToken() ?? '';
-            if (!str_starts_with($token, 'daemon.')) {
-                return null;
-            }
-            [, $encoded, $signature] = array_pad(explode('.', $token, 3), 3, '');
-            $secret = config('vinci.internal_token');
-            if (!$secret || !hash_equals(hash_hmac('sha256', "mcp:$encoded", $secret), $signature)) {
-                return null;
-            }
-            // The token is signed, not stored, so nothing deletes it: a disabled person's is refused here.
-            return User::where('email', base64_decode($encoded, true))->whereNull('disabled_at')->first();
-        });
+        // The daemon store: a daemon's token names its person for the data server. The template daemon has none,
+        // and a disabled daemon, or a disabled person's, is refused.
+        Auth::viaRequest('vinci-daemon', fn (Request $request) => Daemon::fromDaemonToken($request->bearerToken())
+            ?->user()->whereNull('disabled_at')->first());
         // The login token comes in its cookie, never in Authorization: that header carries the hub's internal token.
         Sanctum::getAccessTokenFromRequestUsing(fn (Request $request) => $request->cookie(Sessions::COOKIE));
     }

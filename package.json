@@ -35,7 +35,6 @@
     "@types/react": "^19.3.0",
     "@vitest/coverage-v8": "5.0.1",
     "evlog": "^2.29.0",
-    "kysely": "^0.29.6",
     "@peculiar/x509": "1.14.3",
     "oxlint": "1.85.0",
     "oxlint-plugin-arch": "0.12.2",

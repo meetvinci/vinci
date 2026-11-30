@@ -1,8 +1,8 @@
-import type { DatabaseService } from '../services/database/database.service';
+import type { StoreService } from './store.types';
 
 export type SidebarSectionChangeListener = () => void;
 
 export interface SidebarSectionServiceDeps {
-  database: DatabaseService;
+  store: StoreService;
   changes: Set<SidebarSectionChangeListener>;
 }

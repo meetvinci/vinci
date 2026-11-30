@@ -1,8 +1,8 @@
-import type { DatabaseService } from '../services/database/database.service';
+import type { StoreService } from './store.types';
 import type { ServerAddress } from '@repo/contracts/universal';
 
 export interface AuthServiceParams {
-  database: DatabaseService;
+  store: StoreService;
   appScheme: string;
 }
 
