@@ -80,10 +80,13 @@ export function notificationCommitIsRelevant(changes: readonly PiDurableTypes.Co
   return attention.replies.length > 0 || attention.failures.length > 0 || attention.shouldRebuild;
 }
 
-// A reply is for the user unless it answers another bot outside the bot's main chat, where the user does not read it.
 export async function notificationReplyIsForOwner({ harness, botId }: NotificationServiceDeps, entry: PiDurableTypes.EntryRecord, context: Context) {
   const input = await harness.commit(async (tx) => {
-    return notificationReadInput();
+    const conversation = await tx.conversation(entry.conversationId);
+
+    return match(conversation?.owner)
+      .with(P.nonNullable, () => null)
+      .otherwise(() => notificationReadInput());
 
     async function notificationReadInput(cursor?: PiDurableTypes.Cursor): Promise<PiDurableTypes.EntryRecord | undefined> {
       const page = await tx.scanEntries({
@@ -100,6 +103,7 @@ export async function notificationReplyIsForOwner({ harness, botId }: Notificati
   }, context);
 
   return match(input)
+    .with(null, () => false)
     .with({ kind: P.union(COLLABORATION.message, COLLABORATION.reply) }, async () => (
       (await harness.snapshot(runtimeBotConversations, botId, context))?.conversationId === entry.conversationId
     ))
