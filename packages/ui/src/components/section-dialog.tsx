@@ -12,7 +12,7 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 interface SectionDialogProps {
   title: string
   description: string
-  /** `page` draws the same sections in place, without the dialog or its close button. */
+  /** `page` draws the same sections in place, without the dialog or its close button, as tall as its content: the page scrolls, not the sections. */
   variant?: 'dialog' | 'page'
   /** Fills the screen, for content that needs room. */
   isExpanded?: boolean
@@ -33,7 +33,7 @@ export function SectionDialog({ title, description, variant = 'dialog', isExpand
 
   if (variant === 'page') {
     return (
-      <section aria-label={title} className="@container/section-dialog flex h-[min(44rem,calc(100svh-12rem))] min-h-96 flex-col">
+      <section aria-label={title} className="@container/section-dialog flex min-h-96 flex-col">
         <div className={SECTION_DIALOG_FRAME}>{children}</div>
       </section>
     );
@@ -190,7 +190,7 @@ export function SectionDialogBody({ title, description, actions, footer, childre
           {children}
         </div>
       </div>
-      {footer}
+      {footer ? <div className="sticky bottom-0">{footer}</div> : null}
     </div>
   );
 }
