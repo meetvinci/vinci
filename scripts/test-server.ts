@@ -17,7 +17,7 @@ const HCLOUD = ['hcloud', ...(process.env.TEST_SERVERS_HCLOUD_CONTEXT ? ['--cont
 const IMAGE = 'ubuntu-26.04';
 const LOCAL_REF = 'local';
 const REGISTRY = 'ghcr.io/meetvinci/';
-const IMAGES = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api'];
+const IMAGES = ['daemon', 'sandbox', 'web', 'hub', 'provisioner', 'firewall', 'api', 'indexer'];
 // Hetzner keeps user-data in its metadata service and caps it at 32 KiB.
 const USER_DATA_LIMIT = 32 * 1024;
 const SSH_WAIT_MS = 10 * 60 * 1000;
