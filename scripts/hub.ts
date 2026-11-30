@@ -273,6 +273,11 @@ async function dev() {
     fail('--built could not build the web app: see the vite output above');
   }
 
+  // Nothing has started yet.
+  if (signalled) {
+    process.exit(0);
+  }
+
   const ports = { door: base, daemon: base + 1, hub: base + 2, web: base + 3, sandbox: [base + 4, base + 5], api: base + 6 };
   const hub = `http://127.0.0.1:${ports.hub}`;
   const publicUrl = values.url ? URL.parse(values.url)?.origin ?? fail(`--url is not an address: ${values.url}`) : `http://localhost:${ports.door}`;

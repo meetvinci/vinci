@@ -97,7 +97,7 @@ dev_port() {
   local current base
   mkdir -p "$REGISTRY"
   current=$(env_value VINCI_DEV_PORT)
-  if [ -n "$current" ] && claim_block "$current" 2>/dev/null; then
+  if [ -n "$current" ] && claim_block "$current"; then
     echo "$current"
     return
   fi
@@ -230,14 +230,13 @@ archive_main() {
   stop_pids stack_pids 5
 
   if docker info >/dev/null 2>&1; then
-    local containers networks volumes
+    # Their anonymous volumes go with the containers.
+    local containers networks
     read -ra containers <<< "$(docker ps --all --quiet --filter "label=$DOCKER_LABEL" | tr '\n' ' ')"
     [ ${#containers[@]} -eq 0 ] || docker rm --force --volumes "${containers[@]}" >/dev/null
     read -ra networks <<< "$(docker network ls --quiet --filter "label=$DOCKER_LABEL" | tr '\n' ' ')"
     [ ${#networks[@]} -eq 0 ] || docker network rm "${networks[@]}" >/dev/null
-    read -ra volumes <<< "$(docker volume ls --quiet --filter "label=$DOCKER_LABEL" | tr '\n' ' ')"
-    [ ${#volumes[@]} -eq 0 ] || docker volume rm "${volumes[@]}" >/dev/null
-    success "Removed ${#containers[@]} containers, ${#networks[@]} networks, ${#volumes[@]} volumes"
+    success "Removed ${#containers[@]} containers and ${#networks[@]} networks"
   else
     warn "Docker is not running: no containers to remove"
   fi
