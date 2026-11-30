@@ -112,27 +112,46 @@ dev_port() {
   return 1
 }
 
-# The `bun scripts/hub.ts dev` processes running from this checkout.
-dev_pids() {
-  local pid cwd
-  for pid in $(pgrep -f 'scripts/hub\.ts dev' || true); do
+# The processes matching $1 whose working folder is one of the others.
+pids_in() {
+  local pattern=$1 pid cwd dir
+  shift
+  for pid in $(pgrep -f "$pattern" || true); do
     if [ -d "/proc/$pid" ]; then
       cwd=$(readlink "/proc/$pid/cwd" || true)
     else
       cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
     fi
-    # `bun run dev:web` runs it from the root; turbo (dev:all) from apps/hub.
-    case "$cwd" in "$ROOT" | "$ROOT/apps/hub") echo "$pid" ;; esac
+    for dir in "$@"; do
+      [ "$cwd" = "$dir" ] && echo "$pid"
+    done
   done
   return 0
 }
 
-descendants() {
-  local child
-  for child in $(pgrep -P "$1" || true); do
-    descendants "$child"
-    echo "$child"
+# This checkout's `scripts/hub.ts dev`: `bun run dev:web` runs it from the root, turbo (dev:all) from apps/hub.
+dev_pids() {
+  pids_in 'scripts/hub\.ts dev' "$ROOT" "$ROOT/apps/hub"
+}
+
+# What it starts: the daemon, the hub and the web app (Vite, or the built app's server).
+stack_pids() {
+  pids_in 'src/entry\.native\.ts|vite|server\.bun\.ts' "$ROOT/apps/daemon" "$ROOT/apps/hub" "$ROOT/apps/web"
+}
+
+# Sends SIGTERM to what the function $1 lists, waits up to $2 seconds, then sends SIGKILL to what is left.
+stop_pids() {
+  local list=$1 limit=$2 waited=0 pids
+  read -ra pids <<< "$($list | tr '\n' ' ')"
+  [ ${#pids[@]} -gt 0 ] || return 0
+  echo "Stopping ${pids[*]}"
+  kill -TERM "${pids[@]}" 2>/dev/null || true
+  while [ $waited -lt "$limit" ] && [ -n "$($list)" ]; do
+    sleep 1
+    waited=$((waited + 1))
   done
+  read -ra pids <<< "$($list | tr '\n' ' ')"
+  [ ${#pids[@]} -eq 0 ] || { warn "Still running after ${waited}s, killing: ${pids[*]}"; kill -KILL "${pids[@]}" 2>/dev/null || true; }
 }
 
 # ─── Setup ───────────────────────────────────────────
@@ -206,21 +225,9 @@ archive_main() {
     exit 0
   fi
 
-  local pids pid waited=0
-  read -ra pids <<< "$(dev_pids | tr '\n' ' ')"
-  if [ ${#pids[@]} -gt 0 ]; then
-    echo "Stopping the dev stack (${pids[*]})"
-    kill -TERM "${pids[@]}" 2>/dev/null || true
-    while [ $waited -lt 30 ] && [ -n "$(dev_pids)" ]; do
-      sleep 1
-      waited=$((waited + 1))
-    done
-    for pid in $(dev_pids); do
-      warn "Still running after ${waited}s: killing $pid and its processes"
-      read -ra pids <<< "$(descendants "$pid" | tr '\n' ' ')"
-      kill -KILL "${pids[@]}" "$pid" 2>/dev/null || true
-    done
-  fi
+  # The stack stops what it started on SIGTERM; a stack that was killed leaves its processes to the second sweep.
+  stop_pids dev_pids 30
+  stop_pids stack_pids 5
 
   if docker info >/dev/null 2>&1; then
     local containers networks volumes
