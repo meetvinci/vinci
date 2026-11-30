@@ -46,7 +46,8 @@ class Daemons
             $account = $this->accounts->ensure($email, $name);
             $user = $this->accounts->find($email);
             $this->accounts->enable($user);
-            $daemon = Daemon::query()->create(['slug' => $slug, 'user_id' => $user->getKey(), 'name' => $name, 'is_enabled' => true, 'is_advanced' => false]);
+            // Read back, so the columns left to their defaults (is_new, token_version) are in the reply too.
+            $daemon = Daemon::query()->create(['slug' => $slug, 'user_id' => $user->getKey(), 'name' => $name, 'is_enabled' => true, 'is_advanced' => false])->refresh();
 
             return ['daemon' => self::shown($daemon->load('user')), ...$account];
         });

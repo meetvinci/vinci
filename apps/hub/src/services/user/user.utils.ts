@@ -95,6 +95,12 @@ export async function userUndoCreate(deps: UserTypes.UserServiceDeps, params: Us
     user: params.userId,
     error,
   }));
+  await deps.provisioner.actions.apply({}).catch((error: unknown) => log.error({
+    tag: 'hub',
+    message: 'Applying the taken-back create failed: the new person\'s containers may still run until the next apply',
+    user: params.userId,
+    error,
+  }));
 }
 
 export async function userUndoUpdate(deps: UserTypes.UserServiceDeps, { changes, current, ...target }: UserTypes.UserUndoUpdateParams): Promise<void> {
