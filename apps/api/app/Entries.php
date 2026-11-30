@@ -194,6 +194,7 @@ class Entries extends DataController
         $data = $request->validate(['name' => 'sometimes|required|string|max:255']);
         $fields = Fields::definitions($row->table_key);
         $patch = $this->objectInput($request, 'values');
+        $written = array_keys((array) $patch);
         EntryStorage::write($row->table_key, $id, $fields, $patch, $create);
         foreach ($patch as $key => $value) {
             abort_if($fields->get($key)?->kind === 'relation', 422, "Set $key through related.");
@@ -201,6 +202,7 @@ class Entries extends DataController
         if ((array) $patch) {
             DB::update('UPDATE entries SET values = values || ?::jsonb WHERE id = ?', [json_encode($patch, JSON_THROW_ON_ERROR), $id]);
         }
+        ValueSources::prune($row->table_key, $id, $written);
         if ($data) {
             DB::table('entries')->where('id', $id)->update($data);
         }

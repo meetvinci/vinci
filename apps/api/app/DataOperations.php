@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class DataOperations
@@ -36,7 +37,7 @@ class DataOperations
 
     public static function readOnly(string $name): bool
     {
-        return in_array($name, ['list_files', 'search_files', 'list_tables', 'get_table', 'query_entries', 'get_entry', 'list_relations', 'get_relation', 'batch_read'], true);
+        return in_array($name, ['list_files', 'get_file', 'search_files', 'list_tables', 'get_table', 'query_entries', 'get_entry', 'list_relations', 'get_relation', 'batch_read'], true);
     }
 
     public static function run(array $operation, object $input): mixed
@@ -46,8 +47,11 @@ class DataOperations
         $parameters = [];
         foreach (array_filter(explode(' ', $path)) as $key) {
             $value = $arguments->$key ?? null;
-            $valid = in_array($key, ['entry_id', 'relation_id'], true) ? is_int($value) && $value > 0
-                : is_string($value) && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $value);
+            $valid = match ($key) {
+                'entry_id', 'relation_id' => is_int($value) && $value > 0,
+                'file_id' => Str::isUuid($value),
+                default => is_string($value) && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $value),
+            };
             abort_unless($valid, 422, "Invalid $key.");
             $parameters[] = (string) $value;
             unset($arguments->$key);

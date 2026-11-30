@@ -10,7 +10,7 @@ abstract class DataController extends Controller
 {
     public const KEY = 'regex:/^[a-z][a-z0-9_]{0,63}$/D';
 
-    private const LOCK_NAME = 'vinci:data-model';
+    public const LOCK_NAME = 'vinci:data-model';
 
     public function callAction($method, $parameters)
     {

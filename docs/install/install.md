@@ -13,7 +13,7 @@ You need:
 
 - **A server.** Ubuntu 24.04 on x86 (amd64), with root SSH access. It must run Docker Engine directly on Linux (step 2). Keeping each person's Vinci away from the others relies on Docker Engine's own network rules; OrbStack and other Mac or Windows Docker apps do not enforce them, so never run a team there.
   - Memory: 4 GB for up to 5 people, 8 GB for up to about 13. The server also runs one workspace for the global settings, sized like a person. A "4 GB" server shows about 3.7 GiB in `free -h`; that is enough. MCP servers that run a command (`npx`, `uvx`) cost more: each bot runs its own copy from the moment its person's Vinci starts, about 150 MiB per bot for one `npx` and one `uvx` server. With such servers in Global settings, plan 4 GB for about 3 people with two bots each ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)).
-  - Add capacity for file search to the workspace estimates above. The indexer alone has a 2 GiB memory limit. Allow space for the indexer image, plus originals, vectors and their backups.
+  - Add capacity for file search to the workspace estimates above. The indexer alone may use 4 GiB while it reads a file (about 1 GiB between files). Allow 5 GB of disk for its image, plus originals, page images, vectors and their backups.
   - Disk: at least 40 GB.
   - The CPU must support AVX2. Most current servers do.
 - **A hostname for the team**, for example `acme.example.com`, whose DNS you can change, and ports 80 and 443 of the server open to the internet: Caddy, on the server, gets a Let's Encrypt certificate for it and serves Vinci there. A server without a public address or open ports can use the [Cloudflare Tunnel](#optional-cloudflare-tunnel) instead.

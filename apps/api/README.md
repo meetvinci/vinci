@@ -151,4 +151,34 @@ For the discovery contract and design sources, see [Describing Vinci data tools]
 
 Call `upload_file` only when the user explicitly asks to save an original. Installed bots pass the workspace path and optional tags. Other MCP clients pass `filename`, byte `size` (1–52,428,800) and optional `tags`, then PUT the original bytes to the returned `upload_url` with `Authorization: Bearer <upload_token>`. The ticket expires after ten minutes. A retry with the same ticket returns the first saved file. The response includes its ID, indexing status and authenticated download link.
 
-Use `list_files` for metadata and status, `set_file_tags` to replace tags, and `search_files` with `mode` set to `text` or `semantic` and an optional `tag`. Literal search also matches filenames and exact tags at any indexing status. A metadata match returns the filename and a null page. Passage matches include a page number when available. `retry_file_index` requeues failed indexing. The authenticated HTTP operations under `/api` are `POST /files`, `GET /files`, `PATCH /files/tags`, `POST /files/search`, `POST /files/reindex` and `GET /files/{id}/content`. File writes and reads are separate from data batches.
+Use `list_files` and `get_file` for metadata and status, `set_file_tags` and `rename_file` to change a file, `trash_files` and `restore_files` for the trash, `link_file` and `unlink_file` to connect a file with a data model entry, `set_value_source` to record which passage an entry value came from, and `retry_file_index` after a failure. Only a person deletes a file for good, in the web app. `search_files` searches by word and by meaning at once and takes `query`, `tag`, `kind`, `added_after`, `added_before` and `limit`. File writes and reads are separate from data batches.
+
+A file belongs to one user and only they reach it. Entries belong to the app instance, so each user keeps their own source beside a shared value. A bot's daemon names the bot and chat as `source` when it uploads a file or sets a value source. Every other client is refused that argument.
+
+| Method and path (under `/api`) | Input or result |
+|---|---|
+| GET /files | Newest first. `page`, `per_page` (1–200, default 50), `kind`, `tag`, and `trashed=1` for the trash. Returns `data` and `next_page`. |
+| GET /files/summary | Counts of all, searchable, still reading, unreadable and trashed files, and each tag with its count. |
+| GET /files/{id} | The file with its entries, the values that came from it and up to four similar files. |
+| GET /files/{id}/passages | What was read, 50 passages a page. |
+| GET /files/{id}/pages/{number} | A page, slide, image or video frame as WebP, also while the file is in the trash. |
+| GET /files/{id}/content | The original. Takes one byte range. `inline=1` opens images, audio, video and PDF in place. |
+| POST /files/download | `{"file_ids":[…]}`, up to 50 originals as one zip. |
+| POST /files, then PUT /files/upload-content | The upload ticket as above. |
+| PATCH /files/{id} | `name` and `tags`, each optional. |
+| PATCH /files/bulk | `file_ids` (up to 200) with `add_tags` and `remove_tags`. A file holds 20 tags. |
+| POST /files/trash, POST /files/restore | `{"file_ids":[…]}`. All of them or, if one is not there, none. |
+| DELETE /files | `{"file_ids":[…]}`, for good. Every one must be in the trash. Files already gone are passed over. |
+| POST /files/reindex | `{"file_id":"…"}`, for a failed file. |
+| POST /files/search | `query` (up to 1,000 characters) with the filters above. Files in order with their hits, and how many files were searched, are still being read or cannot be read. |
+| PUT or DELETE /files/{id}/entries/{entry_id} | Link or unlink an entry. |
+| GET /entries/{entry_id}/files | The user's linked files and the sources of the entry's values. |
+| PUT or DELETE /entries/{entry_id}/sources/{field_key} | `{"file_id":"…","passage_id":"…"}` for a set value of a field that is no relation. |
+
+A file in the trash is in no list, search or entry. Passage IDs are strings. A hit's `ranges` and a passage's boxes count Unicode code points. Its `marks` are fractions of a page from the top left.
+
+Search takes a word where a word starts, in any case. Quoted text is the only thing searched for and must stand there as written. Passages with every word come first, and of those the ones close in meaning. Then come files whose name or tags match, then passages by meaning. `closeness` is `words`, `very_close`, `close` or `less_close`. `FileSearch::CLOSENESS` holds the limits for the Granite model. When nothing is close the three nearest passages are returned as `less_close`.
+
+A value's source is kept until that value changes. It is hidden as soon as the entry holds another value and removed at the next write of that field.
+
+The `indexing` service reads uploads one at a time. A recording may take 45 minutes. Trashing a file leaves its reading to finish, and deleting one ends it. `vinci:resume-indexing` runs when the service starts and hands back the file a stop interrupted.
