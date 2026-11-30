@@ -3,6 +3,7 @@ import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { getLocale } from '@repo/i18n/runtime';
 import { match, P } from 'ts-pattern';
+import { teamXsrfHeaders } from '@/services/team/team.utils';
 import { DATA_MODEL } from './data-model.constants';
 import type * as DataModelTypes from '@/types/data-model.types';
 import type { DataEntry, DataField, DataOption } from '@repo/contracts/universal';
@@ -11,7 +12,7 @@ import type { output, ZodType } from 'zod';
 export async function dataModelRequest<T extends ZodType>({ method, path, body, schema, signal }: DataModelTypes.DataModelRequest<T>): Promise<output<T>> {
   const response = await fetch(`${DATA_MODEL.path}${path}`, {
     method,
-    headers: { 'accept': 'application/json', 'content-type': 'application/json' },
+    headers: { 'accept': 'application/json', 'content-type': 'application/json', ...teamXsrfHeaders() },
     body: body && JSON.stringify(body),
     cache: 'no-store',
     redirect: 'manual',
