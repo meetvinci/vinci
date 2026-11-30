@@ -193,7 +193,7 @@ apps/daemon/src/
 apps/hub/
 ├── src/entry.native.ts                 the hub entry
 ├── src/core/core.native.ts             startup composition, signals and shutdown
-├── src/core/core-<part>.native.ts      one transport concern: server and routing, the daemon listener, WebSocket relay, pairing hand-off, admin API, admin audit, refusal page, password change
+├── src/core/core-<part>.native.ts      one transport concern: server and routing, the daemon listener, the browser's data relay, WebSocket relay, pairing hand-off, admin API, admin audit, refusal page, password change
 ├── src/services/<domain>/              hub services in the service pattern: accounts, user, daemon, pairing, admin, provisioner, global, audit
 ├── src/types/<domain>.types.ts         hub schemas, deps and service types
 ├── vitest.config.ts                    only the global setup below
@@ -318,7 +318,7 @@ packages/
 | Location | Owns |
 | --- | --- |
 | `apps/daemon` | Entry, startup composition, listener and transport, signals, shutdown. |
-| `apps/hub` | The team front door: the login check with the Laravel API, routing each identity to the daemon the API names for it, relaying each daemon's `/internal/daemon/*` calls to the API on port 47191, server ID pinning, the first-visit pairing hand-off, the admin API, relaying admin calls to owner sockets, the admin audit trail, and copying global settings sections and suggested bots from the template workspace's owner socket to each user's. No product logic. |
+| `apps/hub` | The team front door: the login check with the Laravel API, routing each identity to the daemon the API names for it, relaying each daemon's `/internal/daemon/*` calls to the API on port 47191, relaying signed-in browsers' `/hub/data/*` requests to the API's data routes, server ID pinning, the first-visit pairing hand-off, the admin API, relaying admin calls to owner sockets, the admin audit trail, and copying global settings sections and suggested bots from the template workspace's owner socket to each user's. No product logic. |
 | `apps/web`, `apps/desktop`, `apps/mobile` | UI, server connections, device credential storage. Web uses TanStack Start SSR and query hydration; SSR calls the daemon through the shared client, the browser through the `/rpc` proxy with WebSockets for live updates. Web credentials live in a cookie and reach the daemon as Bearer headers. |
 | `packages/server` | Product services: bots, pairing, settings, credentials, permissions, the daemon store (its rows in the API), skill, instruction, plugin and MCP selection and discovery; RPC handlers. |
 | `packages/runtime` | Pi integration: Harness, conversations, tools, hooks, approvals, tasks, watches, recovery, skill, instruction and plugin loading, MCP clients. |
