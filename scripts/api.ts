@@ -11,14 +11,14 @@ import { parseArgs } from 'node:util';
 // from the source, bind mounted into the image of deploy/docker/Dockerfile's api target (PHP and its extensions), with
 // PHP's own server: an edit to apps/api applies on the next request, a new composer.lock on the next start, and only a
 // change to the Dockerfile's api target needs `build`. Composer runs in its own container, so the host needs no PHP.
-// Migrations run at every start. Plain Node APIs, so a Vitest global setup can import apiStart and apiStop too.
+// Migrations run at every start. Every container and network carries the checkout's label, which
+// `scripts/workspace.sh archive` removes. Plain Node APIs, so a Vitest global setup can import apiStart and apiStop too.
 const API = {
   image: 'vinci-api:dev',
   postgresImage: 'postgres:18-alpine',
   composerImage: 'composer:2',
-  // The dev port block's seventh port (scripts/hub.ts) and its data folder.
-  port: 47196,
-  data: '~/.config/vinci-dev/api',
+  // The seventh port of this checkout's dev block (scripts/hub.ts), and its data folder.
+  port: Number(process.env.VINCI_DEV_PORT ?? 47190) + 6,
   database: 'vinci',
   readyMs: 180_000,
   pollMs: 250,
@@ -27,6 +27,8 @@ const API = {
 
 const root = path.resolve(import.meta.dirname, '..');
 const source = path.join(root, 'apps/api');
+const label = ['--label', `vinci.dev.checkout=${root}`];
+const dataDefault = path.join(root, '.local/api');
 
 interface ApiSecrets {
   appKey: string;
@@ -133,7 +135,7 @@ async function apiVendor(user: string): Promise<void> {
     return;
   }
 
-  await apiDocker(['run', '--rm', '--user', user, '--env', 'COMPOSER_HOME=/tmp/composer', '--volume', `${source}:/app`, '--workdir', '/app',
+  await apiDocker(['run', '--rm', ...label, '--user', user, '--env', 'COMPOSER_HOME=/tmp/composer', '--volume', `${source}:/app`, '--workdir', '/app',
     API.composerImage, 'install', '--no-interaction', '--prefer-dist', '--no-progress']);
 }
 
@@ -162,7 +164,7 @@ async function apiWait(what: string, container: string, ready: () => Promise<boo
 export async function apiStop(port: number): Promise<void> {
   const names = apiNames(port);
 
-  await apiRun('docker', ['rm', '--force', names.api, names.postgres]);
+  await apiRun('docker', ['rm', '--force', '--volumes', names.api, names.postgres]);
   await apiRun('docker', ['network', 'rm', names.network]);
 }
 
@@ -191,11 +193,11 @@ export async function apiStart({ port, data, build = false }: { port: number; da
     apiImage(build),
     apiVendor(user),
   ]);
-  await apiDocker(['network', 'create', names.network]);
+  await apiDocker(['network', 'create', ...label, names.network]);
 
   try {
     // As its own uid, so the files in the data folder stay the developer's.
-    await apiDocker(['run', '--detach', '--name', names.postgres, '--network', names.network, '--user', user, '--publish', `127.0.0.1:${port + 1}:5432`,
+    await apiDocker(['run', '--detach', ...label, '--name', names.postgres, '--network', names.network, '--user', user, '--publish', `127.0.0.1:${port + 1}:5432`,
       '--volume', `${folders.postgres}:/var/lib/postgresql`, '--env', 'POSTGRES_PASSWORD', '--env', `POSTGRES_DB=${API.database}`, API.postgresImage], env);
     // Over TCP: the first start's initialization server listens on its socket only.
     await apiWait('PostgreSQL', names.postgres, async () => (await apiRun('docker', ['exec', names.postgres, 'pg_isready', '--host', '127.0.0.1', '--username', 'postgres', '--dbname', API.database])).code === 0);
@@ -214,7 +216,7 @@ export async function apiStart({ port, data, build = false }: { port: number; da
       'exec php artisan serve --host=0.0.0.0 --port=8080 --no-reload',
     ].join(' && ');
 
-    await apiDocker(['run', '--detach', '--name', names.api, '--network', names.network, '--user', user, '--publish', `127.0.0.1:${port}:8080`,
+    await apiDocker(['run', '--detach', ...label, '--name', names.api, '--network', names.network, '--user', user, '--publish', `127.0.0.1:${port}:8080`,
       '--volume', `${source}:/src/apps/api`, '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`,
       '--volume', `${folders.storage}:/storage`, '--workdir', '/src/apps/api',
       '--env', 'APP_KEY', '--env', 'API_INTERNAL_TOKEN', '--env', 'DB_PASSWORD', '--env', 'APP_ENV=local', '--env', 'LOG_CHANNEL=stderr',
@@ -244,7 +246,7 @@ function apiOptions(args: string[]) {
     args,
     options: {
       port: { type: 'string', default: String(API.port) },
-      data: { type: 'string', default: API.data },
+      data: { type: 'string', default: dataDefault },
     },
     allowPositionals: true,
   });
@@ -294,7 +296,7 @@ if (import.meta.main) {
   if (!(command in commands)) {
     console.error('Usage: bun scripts/api.ts start|build|stop [--port <API port>] [--data <directory>]\n'
       + '       bun scripts/api.ts artisan [--port <API port>] -- <artisan command> [arguments]\n'
-      + `  PostgreSQL takes the port after the API's. Defaults: --port ${API.port} --data ${API.data}`);
+      + `  PostgreSQL takes the port after the API's. Defaults: --port ${API.port} --data ${dataDefault}`);
     process.exit(1);
   }
 

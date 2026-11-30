@@ -295,7 +295,7 @@ packages/
 ├── docs/meta.json  docs/<topic>/meta.json  the order of the docs site's sections and of a section's pages
 ├── scripts/<app>.ts                    one script per app, a subcommand per build, release or dev step
 ├── scripts/deploy.ts                   container images and deployment, a subcommand per step; `provisioner` serves apply to the hub
-├── scripts/workspace.sh                worktree setup and run, called by orca.yaml
+├── scripts/workspace.sh                worktree setup (dev ports, .env) and archive, called by orca.yaml
 ├── orca.yaml                           Orca worktree setup
 ├── .dockerignore                       keeps dependencies, build output, secrets and local data out of image builds
 ├── deploy/docker/Dockerfile            every image target (hub, web, daemon, sandbox, API, provisioner…) from one checkout
