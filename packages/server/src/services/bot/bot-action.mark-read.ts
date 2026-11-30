@@ -5,10 +5,7 @@ import type { BotMarkReadParams, BotServiceDeps } from '../../types/bot.types';
 export async function botActionMarkRead(deps: BotServiceDeps, { botId, throughEntryId }: BotMarkReadParams) {
   await botQueryGet(deps, { botId });
 
-  const row = await deps.store.preferences.set({
-    botId,
-    readThroughEntryId: Math.max(deps.store.preferences.get(botId)?.readThroughEntryId ?? 0, throughEntryId),
-  });
+  const row = await deps.store.preferences.markRead({ botId, throughEntryId });
 
   for (const listener of deps.changes) {
     listener();

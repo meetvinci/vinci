@@ -1,6 +1,6 @@
 import { isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { storeWebPushEndpoint as storeWebPushEndpointSchema } from '../../types/store.types';
+import { storeWebPushSubscription } from '../../types/store.types';
 import { storeActionLoad } from './store-action.load';
 import type { StoreServiceDeps, StoreWriteRun } from '../../types/store.types';
 
@@ -28,5 +28,5 @@ export function storeWrite<T>(deps: StoreServiceDeps, run: StoreWriteRun<T>): Pr
 }
 
 export function storeWebPushEndpoint(webPush: string | null): string | null {
-  return storeWebPushEndpointSchema.safeParse(JSON.parse(webPush ?? 'null')).data?.subscription.endpoint ?? null;
+  return storeWebPushSubscription.safeParse(JSON.parse(webPush ?? 'null')).data?.subscription.endpoint ?? null;
 }

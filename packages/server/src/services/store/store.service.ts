@@ -8,6 +8,7 @@ import { storeActionCreateSection } from './store-action.create-section';
 import { storeActionEnsureSetting } from './store-action.ensure-setting';
 import { storeActionGrant } from './store-action.grant';
 import { storeActionLoad } from './store-action.load';
+import { storeActionMarkRead } from './store-action.mark-read';
 import { storeActionRedeem } from './store-action.redeem';
 import { storeActionRemoveBot } from './store-action.remove-bot';
 import { storeActionRemoveDevice } from './store-action.remove-device';
@@ -93,6 +94,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
       list: () => [...deps.rows.preferences.values()],
       get: (botId) => deps.rows.preferences.get(botId),
       set: (preference) => storeActionSetPreference(deps, preference),
+      markRead: (read) => storeActionMarkRead(deps, read),
       arrange: (arrangement) => storeActionArrangeBots(deps, arrangement),
     },
     sections: {

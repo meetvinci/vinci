@@ -23,11 +23,11 @@ class Devices extends DaemonStore
         return response()->noContent();
     }
 
-    // An app's push token belongs to one device: it leaves any other device of this daemon that had it.
+    // An app's push token belongs to one device: it leaves any other device of this daemon that had it. A device
+    // revoked meanwhile is no error: there is nothing left to push to.
     public function push(Request $request, string $device)
     {
         $input = $request->validate(['push_token' => ['present', 'nullable', 'string', 'max:4096'], 'push_url' => ['present', 'nullable', 'string', 'max:4096']]);
-        $this->found($device);
 
         if ($input['push_token'] !== null) {
             $this->rows(self::TABLE)->where('push_token', $input['push_token'])->update(['push_token' => null, 'push_url' => null]);
@@ -46,7 +46,6 @@ class Devices extends DaemonStore
             'web_push' => ['present', 'nullable', 'json', 'max:16384'],
             'if_endpoint' => ['sometimes', 'string', 'max:4096'],
         ]);
-        $this->found($device);
 
         $endpoint = $input['web_push'] === null ? null : (json_decode($input['web_push'], true)['subscription']['endpoint'] ?? null);
 
@@ -59,10 +58,5 @@ class Devices extends DaemonStore
             ->update(['web_push' => $input['web_push']]);
 
         return response()->noContent();
-    }
-
-    private function found(string $device): void
-    {
-        abort_unless($this->rows(self::TABLE)->where('id', $device)->exists(), 404);
     }
 }

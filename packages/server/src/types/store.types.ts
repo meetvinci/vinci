@@ -11,7 +11,7 @@ export const storeDaemon = z.object({
 
 export const storeSetting = z.object({ key: z.string(), value: z.string() });
 
-export const storeCredential = z.object({
+const storeCredential = z.object({
   key: z.string(),
   createdAt: storeMs,
   updatedAt: storeMs,
@@ -75,7 +75,7 @@ export const storeBotStarts = z.array(z.uuid());
 export const storeBotPreferences = z.array(storeBotPreference);
 export const storeSidebarSections = z.array(storeSidebarSection);
 export const storeEmpty = z.null();
-export const storeWebPushEndpoint = z.object({ subscription: z.object({ endpoint: z.string() }) });
+export const storeWebPushSubscription = z.object({ subscription: z.object({ endpoint: z.string() }) });
 
 export type StoreDaemon = z.infer<typeof storeDaemon>;
 export type StoreSetting = z.infer<typeof storeSetting>;
@@ -155,6 +155,11 @@ export interface StoreCredentialSetParams {
   value: string | null;
 }
 
+export interface StoreMarkReadParams {
+  botId: string;
+  throughEntryId: number;
+}
+
 export interface StoreSidebarSectionUpdateParams extends StoreSidebarSectionChanges {
   id: string;
 }
@@ -220,6 +225,7 @@ export interface StoreService {
     list: () => StoreBotPreference[];
     get: (botId: string) => StoreBotPreference | undefined;
     set: (params: StoreBotPreferenceSetParams) => Promise<StoreBotPreference>;
+    markRead: (params: StoreMarkReadParams) => Promise<StoreBotPreference>;
     arrange: (arrangement: StoreBotArrangement) => Promise<void>;
   };
   sections: {

@@ -24,7 +24,11 @@ export async function botActionUpdate(deps: BotServiceDeps, { botId, ...changes 
       .with(false, () => undefined)
       .exhaustive();
 
-    await deps.store.bots.update([{ id: botId, ...botValues(bot), updatedAt }]);
+    // SAFETY: only the fields this change names are sent, so a model swap saved meanwhile is not written back over.
+    const values = botValues(bot);
+    const sent = Object.fromEntries(Object.entries(values).filter(([field]) => Object.hasOwn(changes, field)));
+
+    await deps.store.bots.update([{ id: botId, ...sent, updatedAt }]);
   });
 
   for (const listener of deps.changes) {

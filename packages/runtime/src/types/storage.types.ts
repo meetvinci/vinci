@@ -43,7 +43,7 @@ export type StorageTelemetrySink = TelemetryTypes.TelemetryContext & TelemetryTy
 
 export type StorageTelemetryQuery = TelemetryTypes.TraceQuery;
 
-export const storageTelemetrySpanRow = z.object({
+const storageTelemetrySpanRow = z.object({
   id: z.string(),
   trace_id: z.string(),
   parent_id: z.string().nullable(),
@@ -56,7 +56,7 @@ export const storageTelemetrySpanRow = z.object({
   status: z.string(),
 });
 
-export const storageTelemetryMetricRow = z.object({
+const storageTelemetryMetricRow = z.object({
   interval_ms: z.number(),
   series_key: z.string(),
   name: z.string(),
@@ -77,7 +77,7 @@ const storageAttributes = z.record(z.string(), z.union([
   z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(z.number()), z.array(z.boolean()),
 ]));
 
-export const storageTelemetrySpanAnswer = z.object({
+const storageTelemetrySpanAnswer = z.object({
   id: z.string(),
   traceId: z.string(),
   parentId: z.string().nullable(),

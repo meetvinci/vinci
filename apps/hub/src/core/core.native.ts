@@ -98,14 +98,8 @@ export async function coreNativeRun(): Promise<void> {
         redirect: 'error',
       }) },
       // SAFETY: a daemon's own rows, forwarded as they come (method, body, Authorization); the API answers each only for the daemon its token names. No other /internal path is forwarded.
-      '/internal/daemon': { GET: (request) => coreNativeDaemonStore(request, accountsConfig.url) },
-      '/internal/daemon/*': {
-        GET: (request) => coreNativeDaemonStore(request, accountsConfig.url),
-        POST: (request) => coreNativeDaemonStore(request, accountsConfig.url),
-        PUT: (request) => coreNativeDaemonStore(request, accountsConfig.url),
-        PATCH: (request) => coreNativeDaemonStore(request, accountsConfig.url),
-        DELETE: (request) => coreNativeDaemonStore(request, accountsConfig.url),
-      },
+      '/internal/daemon': (request) => coreNativeDaemonStore(request, accountsConfig.url),
+      '/internal/daemon/*': (request) => coreNativeDaemonStore(request, accountsConfig.url),
       '/internal/mcp': { POST: (request) => {
         const headers = new Headers();
 
