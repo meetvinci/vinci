@@ -28,8 +28,9 @@ class VinciMcpToken extends Command
             return self::SUCCESS;
         }
 
-        if ($user->disabled_at !== null) {
-            $this->output->getErrorStyle()->writeln('This account\'s login is turned off: enable the person first.');
+        // /mcp serves only a user: a token for anyone else would be refused on every call.
+        if (! $user->can('user')) {
+            $this->output->getErrorStyle()->writeln('This account has no active personal space, which /mcp needs: add it as a user or turn its personal space on first.');
             return self::FAILURE;
         }
 

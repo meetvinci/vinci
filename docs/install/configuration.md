@@ -171,13 +171,13 @@ bun scripts/deploy.ts cloudflare destroy --zone <domain> --hostname <team>.<doma
 
 ### Connecting an MCP client
 
-Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Approving gives it access to all tables, fields, entries and relations, with the `mcp:use` scope, which `/mcp` requires. Its access token lasts a day and the client renews it by itself with a refresh token, which lasts 90 days and is replaced on each renewal: a client unused for 90 days asks you to log in again. A user's password change, an admin's password reset, removing the user and turning off their sign-in end every token they gave an app, on its next call. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
+Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Only a user whose personal space is on can connect: an admin who is not a user, or whose own Vinci is disabled, sees *This account can't connect apps* instead of **Allow**, and an app they connected before gets 403 on every call until their Vinci is enabled again; then it works with no new consent. Approving gives it access to all tables, fields, entries and relations, with the `mcp:use` scope, which `/mcp` requires. Its access token lasts a day and the client renews it by itself with a refresh token, which lasts 90 days and is replaced on each renewal: a client unused for 90 days asks you to log in again. A user's password change, an admin's password reset, removing the user and turning off their sign-in end every token they gave an app, on its next call. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
 
 Applying the updated deployment provisions the data server for every person's daemon. Existing and new bots discover its tools as `vinci-data`.
 
 ### Unattended MCP clients
 
-From the install directory, issue a bearer token for an existing Vinci account. The command writes the token once to stdout. Put it in the job's secret store. Set the URL and email below to match your install.
+From the install directory, issue a bearer token for an existing Vinci account whose personal space is on: a user, enabled. For an admin who is not a user, or whose Vinci is disabled, the command refuses, and a token issued before gets 403 until that Vinci is enabled again. The command writes the token once to stdout. Put it in the job's secret store. Set the URL and email below to match your install.
 
 ```sh
 VINCI_URL=https://vinci.example.com

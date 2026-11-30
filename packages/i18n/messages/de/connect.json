@@ -53,6 +53,8 @@
   "mcp_oauth_access": "Diese App kann Datensätze, Beziehungen, Modelle und Attribute in dieser Vinci-Installation lesen, erstellen, ändern und löschen.",
   "mcp_oauth_allow": "Vollzugriff auf Daten erlauben",
   "mcp_oauth_deny": "Ablehnen",
+  "mcp_oauth_refused": "Dieses Konto kann keine Apps verbinden",
+  "mcp_oauth_refused_hint": "Apps verbinden sich nur mit einem Konto, dessen Workspace eingeschaltet ist, und dieses hat keinen. Ein Admin kann einen Benutzer mit dieser E-Mail hinzufügen oder seinen Workspace einschalten.",
   "mcp_oauth_apps": "Verbundene Apps",
   "mcp_oauth_disconnect": "Verbindung trennen",
   "mcp_oauth_empty": "Keine verbundenen Apps."

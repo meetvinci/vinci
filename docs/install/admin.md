@@ -34,7 +34,7 @@ The admin panel lives at `https://<team>.<domain>/admin`. Only accounts that hol
 - The first admin comes from the install: `vinci:daemon <id> <email> --admin` ([install, step 7](install.md#7-start-vinci)), or [cloud-init](install.md#install-with-cloud-init).
 - In the panel, admins add and remove other admins. The last admin cannot be removed.
 - By hand, `docker compose exec -T api php artisan vinci:admin <email>` makes an existing account an admin, and `--remove` takes that away (not from the last admin).
-- **Add admin** also makes a login for someone who has none and shows the password once; give it to them. If it is lost, remove the admin and add them again. **Remove** deletes that login too, unless the account also has a Vinci: their login and Vinci stay. Removing an admin's Vinci keeps their login for the panel but disconnects their MCP clients and CLI tokens.
+- **Add admin** also makes a login for someone who has none and shows the password once; give it to them. If it is lost, remove the admin and add them again. **Remove** deletes that login too, unless the account also has a Vinci: their login and Vinci stay. Removing an admin's Vinci keeps their login for the panel but disconnects their MCP clients and CLI tokens. The data MCP server serves only users with a personal space that is on: an admin who is not a user cannot connect an MCP client or get a CLI token, and while an admin's Vinci is disabled their MCP clients and CLI tokens get 403, and work again once it is enabled.
 - The panel changes a person's settings and bots through that person's owner socket. It never pairs as a device and cannot send messages or answer questions as them.
 - Every change made in the panel is recorded with the admin's email: see [Activity](#activity).
 
@@ -847,6 +847,10 @@ Each note applies once: to the first upgrade that reaches that version. An insta
 #### Global settings read from the template
 
 Followers of Chat, Tools and Secrets, and of the model for new bots, now read the template's values instead of a copy. Nothing moves in the upgrade and nothing is to do by hand. The values earlier copies wrote into each user's own settings stay there, unused while they follow global; overriding a section later replaces them with the global values of that moment. Global secrets an older hub copied to a follower are no longer used: the template's own list is. The first hub start of this version marks these sections *in sync* for everyone who follows them, so an old *pending* or *failed* on them goes away. A rollback to an older version copies the sections again at its first start, as before.
+
+#### MCP access needs a personal space
+
+The data MCP server (`/mcp`) now serves only users whose personal space is on. **An admin who is not a user, or whose own Vinci is disabled, loses MCP access:** each call of an MCP client or `vinci:mcp-token` job they set up gets 403 with *this account has no active personal space*, and the consent page tells them *This account can't connect apps* instead of offering **Allow**. Nothing is revoked: to give such an admin access back, add a user with their email or enable their Vinci, and their clients and tokens work again with no new consent. Users keep their access. To see who is affected, compare the panel's admins with its users: an admin with no user, or with a disabled one, is refused.
 
 #### MCP tokens with scopes
 

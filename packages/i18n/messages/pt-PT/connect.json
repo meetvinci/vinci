@@ -53,6 +53,8 @@
   "mcp_oauth_access": "Esta aplicação pode ler, criar, alterar e eliminar registos, relações, modelos e atributos nesta instalação do Vinci.",
   "mcp_oauth_allow": "Permitir acesso total aos dados",
   "mcp_oauth_deny": "Recusar",
+  "mcp_oauth_refused": "Esta conta não pode ligar aplicações",
+  "mcp_oauth_refused_hint": "As aplicações só se ligam a uma conta com o espaço de trabalho ativo, e esta não tem nenhum. Um administrador pode adicionar um utilizador com este email ou ativar o seu espaço de trabalho.",
   "mcp_oauth_apps": "Aplicações ligadas",
   "mcp_oauth_disconnect": "Desligar",
   "mcp_oauth_empty": "Sem aplicações ligadas."
