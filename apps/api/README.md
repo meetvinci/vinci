@@ -20,6 +20,8 @@ Laravel stores and guards ownership, uniqueness and integrity; the daemon decide
   preferences, sidebar sections, telemetry) under `/internal/daemon/*`, reached only with that daemon's token
   (`DaemonToken`, `Daemon::daemonToken()`). In an install the daemon calls them through the hub's port 47191.
   Credentials are encrypted with the app key, and only `POST /internal/daemon/credentials/read` returns a value.
+- The data MCP server at `/internal/mcp` takes only the daemon's `daemon-mcp` token (`Daemon::mcpToken()`), which
+  `GET /internal/daemon` hands the daemon; the daemon store refuses it.
 - Commands: `vinci:user <email>` (an account, its password printed once), `vinci:daemon <slug> <email> [--admin]
   [--advanced] [--name=…]` (give an account a daemon), `vinci:admin <email> [--remove]`, `vinci:daemons` (every daemon
   with its token, as JSON, for `bun deploy.ts apply`), `vinci:daemons-new`, `vinci:purge-daemon <slug>` and

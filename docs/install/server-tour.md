@@ -248,8 +248,8 @@ Apply makes the server match the people in the API. It is safe to run again at a
 5. Makes each owner-socket folder in the `ipc` volume, and checks the folders the sandbox will mount (it replaces a planted link, removes a planted hard link).
 6. Creates, mounts and grows each **sandbox disk**, and the first time moves the person's bot folders onto it. Warns if the disks could outgrow the server.
 7. By hand only: writes `vinci-disks.service`.
-8. `docker compose up`: Caddy, the API and PostgreSQL, web, every daemon and sandbox; then the hub and the provisioner without recreating them. By hand it waits until everything is healthy.
-9. Joins the hub to each person's network and prints `Applied 2 users: alice, bob (and the template workspace)`.
+8. Creates every container without starting it (Caddy, web, every daemon and sandbox; the containers of people no longer listed go), brings up the hub and the provisioner without recreating them, and joins the hub to each person's network: a daemon needs the hub when it starts.
+9. Starts everything; by hand it waits until everything is healthy. Prints `Applied 2 users: alice, bob (and the template workspace)`.
 
 ### At a reboot
 

@@ -56,8 +56,10 @@ flowchart TB
 - `/internal*` is never public: Caddy answers 404.
 - No public response may name its software. Caddy, the API (Apache, PHP, Laravel), the hub and the web app all drop their version headers.
 - The API also serves a data MCP server (`/mcp`, OAuth routes) for outside clients.
-- The hub's internal listener on 47191 (`HUB_DATA_MCP`, `true` in `caddy.compose.yaml`) is how daemons reach the API. It forwards only `/internal/daemon/*` (each daemon's own rows), `/internal/mcp` (the data MCP server) and `PUT /mcp/files` (uploads), with the daemon's `Authorization` as it came.
+- The hub's daemon listener (always on, `HUB_DAEMON_PORT`, 47191) is how daemons reach the API. It forwards only `/internal/daemon/*` (each daemon's own rows), `/internal/mcp` (the data MCP server) and `PUT /mcp/files` (uploads), with the daemon's `Authorization` as it came.
   Each daemon has `VINCI_API_URL=http://hub:47191` and `VINCI_API_TOKEN`, its daemon token (`daemon.<uuid>.<version>.<hmac>`, signed with `API_INTERNAL_TOKEN`, not stored). `apply` writes both from `php artisan vinci:daemons`. The API refuses the token once the daemon is disabled, removed or its `token_version` raised. A daemon never talks to PostgreSQL.
+  The data MCP server takes its own `daemon-mcp` token, which the daemon reads from `GET /internal/daemon`; only `/internal/mcp` accepts it, and the daemon store refuses it.
+  At start a daemon waits up to 25 s for the hub and the API, so `apply` brings the hub up and joins it to every daemon network before any daemon starts (`up --no-start`, the hub and provisioner, `connectHub`, then `up`).
 
 ### Hub
 
@@ -67,7 +69,7 @@ flowchart TB
 - The hub pins each daemon's server ID on first contact and checks `/health` against it before forwarding. A mismatch is a 502.
 - The people list for the panel is read from `GET /internal/daemons`, cached 1 s. Container states come from the provisioner's `GET /states`.
 - `/rpc*`, `/health`, `/files/*`, `/avatars/*`, `/embed/*` and `/mcp/callback` go to the person's daemon. Everything else goes to the web app (`HUB_WEB_URL`).
-- Env: `HUB_HOST`, `HUB_PORT` (47192), `HUB_WEB_URL`, `HUB_PUBLIC_URL`, `HUB_VERSION`, `PROVISIONER_URL`, `PROVISIONER_TOKEN`, `HUB_DATA_MCP`; `HUB_DAEMONS` (slug to `{daemonUrl, socketPath}`) only in development and tests.
+- Env: `HUB_HOST`, `HUB_PORT` (47192), `HUB_WEB_URL`, `HUB_PUBLIC_URL`, `HUB_VERSION`, `PROVISIONER_URL`, `PROVISIONER_TOKEN`, `HUB_DAEMON_PORT` (47191; `0`, any free port, in development); `HUB_DAEMONS` (slug to `{daemonUrl, socketPath}`) only in development and tests.
   `HUB_ACCOUNTS_URL` and `HUB_ACCOUNTS_TOKEN` are required: `caddy.compose.yaml` sets them to `http://api:8080` and `API_INTERNAL_TOKEN`.
 - Web: `WEB_HUB_URL` turns on hub mode. Its SSR sends every daemon call to the hub with the cookie, and the web server answers 404 on daemon paths.
   Do not confuse it with the hub's `HUB_WEB_URL`.
@@ -139,7 +141,7 @@ flowchart TB
 - Bots keep the public internet and reach nothing internal.
 - Every daemon and sandbox network is a bridge named `mv-d<first 9 hex of sha256(key)>` with `enable_icc=false` and no IPv6. The key is the id, or `sandbox:<id>`.
 - The `firewall` service (host network, `NET_ADMIN` only, `iptables-nft`) keeps two named chains for `-i mv-d+`:
-  - `VINCI-DAEMONS`, jumped from the first rule of `DOCKER-USER`. Bridged: accept NEW TCP to 47191 (the hub to a daemon, a daemon to the hub's internal listener), drop other NEW.
+  - `VINCI-DAEMONS`, jumped from the first rule of `DOCKER-USER`. Bridged: accept NEW TCP to 47191 (the hub to a daemon, a daemon to the hub's daemon listener), drop other NEW.
     Routed: allow established and `VINCI_INTERNAL_ALLOW`, reject private, CGNAT, link-local, loopback, benchmark, multicast and reserved ranges.
   - `VINCI-DAEMONS-HOST`, jumped from the first rule of `INPUT`: allow established and the allow list, reject the rest (sshd, gateways, any host listener).
 - Rules carry a tag of the whole set. The health check (`firewall check`, every 2 s) rewrites missing or changed rules, moves a jump that is not first, and fails when it had to.
@@ -186,7 +188,7 @@ Laravel owns the private Files library. Explicit Vinci Data MCP uploads write or
 - `deploy/cloud-init/user-data.yaml` turns a fresh Ubuntu x86 server into an install. Its five values are `{{host}}`, `{{admin}}`, `{{ref}}`, `{{tag}}`, `{{registry}}`. It holds no secret.
 - Log: `/var/log/vinci-install.log`. Result: `/var/log/vinci-install.result` (`ok` or `failed: <step>`).
 - `bun scripts/test-server.ts rebuild|check|status|password|render <server>` works on the disposable Hetzner servers listed in `TEST_SERVERS` in the untracked `.env`.
-  `--host` defaults to `<ip with dashes>.sslip.io`. Let's Encrypt allows 5 identical certificates a week per name, so rotate servers.
+  `--ref local` sends this checkout's HEAD over SSH instead of fetching a ref from GitHub. `--host` defaults to `<ip with dashes>.sslip.io`. Let's Encrypt allows 5 identical certificates a week per name, so rotate servers.
 
 ### User app in a team install
 

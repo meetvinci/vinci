@@ -68,6 +68,7 @@ A required value that is missing stops `docker compose` with a message naming it
 | --- | --- | --- |
 | `HUB_HOST` | `0.0.0.0` (set by the image) | Listen on the container's network. Outside the image the default is `127.0.0.1`. |
 | `HUB_PORT` | `47192` (set by the image) | The port Caddy connects to. Internal only. |
+| `HUB_DAEMON_PORT` | `47191` (the default) | The port where each person's Vinci reaches the hub for its own data and the data MCP server; the hub passes those calls on to the API. Internal only. |
 | `HUB_WEB_URL` | `http://web:47190` (set by Compose) | Where the hub sends everything that is not for a daemon. Not the same as the web app's `WEB_HUB_URL`. |
 | `HUB_PUBLIC_URL` | `https://<team>.<domain>` (set by Compose) | The team address, so the web app knows it is served over HTTPS at that name. Required. |
 | `HUB_VERSION` | the image tag, `VINCI_TAG` from `.env` (set by Compose) | The version whose start the hub copies the global settings on. A restart on the same version copies nothing (the API records the version). Without it every start copies them. Give each upgrade its own tag: new images under the same tag (such as `latest`) count as the same version, so press *Sync now* after such an upgrade. |
@@ -133,7 +134,7 @@ Nothing is published on the server's network interfaces except ports 80 and 443 
 | `vinci_web` | the hub and the web app | no |
 | `vinci_api` | the Laravel API and PostgreSQL | no |
 | `vinci_provisioner` | the hub and the provisioner | no |
-| `vinci_user-<id>` | one person's container and the hub; bridge `mv-d<9 hex>`, no traffic between containers but the hub to port 47191, no IPv6 | yes, public addresses only: bots need model providers, MCP servers and the web |
+| `vinci_user-<id>` | one person's container and the hub; bridge `mv-d<9 hex>`, no traffic between containers but port 47191 (the hub to the person's Vinci, and their Vinci to the hub), no IPv6 | yes, public addresses only: bots need model providers, MCP servers and the web |
 | `vinci_sandbox-<id>` | one person's sandbox only; a bridge `mv-d<9 hex>` like theirs, so the firewall treats it the same, no IPv6 | yes, public addresses only: bots' commands need the web |
 
 A person's container cannot reach another person's container, the web app, cloudflared or the hub's files, and has no Docker socket. It reaches the internet and nothing internal: not the hub, the server itself or its SSH, the cloud provider's metadata service (`169.254.169.254`) or private addresses, unless `VINCI_INTERNAL_ALLOW` names one ([what a bot can reach](admin.md#what-a-bot-can-do-and-reach)). Still never put secrets in the server's user-data or cloud-init. The hub joins each person's network while running, so adding someone never restarts it. Don't attach other containers to a `vinci_user-<id>` or `vinci_sandbox-<id>` network: it breaks that person's isolation, and removing the person then fails because their network is still in use.
