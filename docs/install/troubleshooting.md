@@ -96,15 +96,15 @@ The person follows the global value for that section, so the panel does not chan
 
 ## *Back to global* shows no list, or the switch is refused
 
-Before switching a person's section back to global, the panel asks the hub what the switch would remove, replace or add (`GET /admin/api/users/<id>/sections/<section>/preview`), and the switch carries that answer's marker.
+Before switching a person's Models or Sources back to global, the panel asks the hub what the switch would remove, replace or add (`GET /admin/api/users/<id>/sections/<section>/preview`), and the switch carries that answer's marker. Chat, Tools and Secrets switch at once, with no list: the user reads the global values again and loses nothing (their preview answers `404`).
 
 - No list and no confirm button: the person's Vinci or the template workspace did not answer. Check `docker compose ps daemon-<id> daemon-template`; a turned-off person has no running Vinci, so turn them on first.
 - The list reloads instead of switching (`409`): something changed in that section, for the person or in Global settings, after the list was shown, or the hub restarted. Read the new list and confirm again.
-- `422` from a script calling the API: a switch of an overridden section needs the `marker` of a fresh preview. A section that already follows global takes `{ "mode": "global" }` alone and copies again.
+- `422` from a script calling the API: a switch of an overridden Models or Sources section needs the `marker` of a fresh preview. A section that already follows global takes `{ "mode": "global" }` alone and copies again.
 
 ## Global settings show *failed* for someone
 
-The copy to that person did not work, usually because their Vinci was restarting. The reason is next to it in `/admin/api/global/status`. Once their container is healthy (`docker compose ps daemon-<id>`), run *Sync now*. A person who is turned off shows *pending* and catches up when turned on.
+Only Models and Sources are copied, so only they can fail. The copy to that person did not work, usually because their Vinci was restarting. The reason is next to it in `/admin/api/global/status`. Once their container is healthy (`docker compose ps daemon-<id>`), run *Sync now*. A person who is turned off shows *pending* and catches up when turned on.
 
 ## Every global change answers 503
 

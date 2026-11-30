@@ -54,6 +54,8 @@ export const adminUserPatch = z.object({
 
 export const adminSectionId = settingsSection.extract(['models', 'chat', 'tools', 'secrets', 'sources']);
 export const adminPersonSection = adminSectionId.extract(['models', 'chat', 'sources']);
+export const adminReadSection = adminSectionId.extract(['chat', 'tools', 'secrets']);
+export const adminCopiedSection = adminSectionId.exclude(adminReadSection.options);
 export const adminSectionMode = z.enum(['global', 'overridden']);
 export const adminSectionSync = z.enum(['in-sync', 'pending', 'failed']);
 export const adminTemplateState = z.enum(['ready', 'starting', 'missing']);
@@ -76,11 +78,6 @@ export const adminSectionModeInput = z.object({ mode: adminSectionMode, marker: 
 
 export const adminPreviewKind = z.enum([
   'provider',
-  'modelSetting',
-  'chatSetting',
-  'toolSetting',
-  'secret',
-  'secretSetting',
   'skill',
   'instruction',
   'plugin',
@@ -149,6 +146,7 @@ export type AdminUserCreate = z.infer<typeof adminUserCreate>;
 export type AdminUserState = z.infer<typeof adminUserState>;
 export type AdminUserPatch = z.infer<typeof adminUserPatch>;
 export type AdminSectionId = z.infer<typeof adminSectionId>;
+export type AdminCopiedSection = z.infer<typeof adminCopiedSection>;
 export type AdminSectionMode = z.infer<typeof adminSectionMode>;
 export type AdminSectionSync = z.infer<typeof adminSectionSync>;
 export type AdminSection = z.infer<typeof adminSection>;

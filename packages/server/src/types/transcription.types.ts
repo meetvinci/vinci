@@ -19,3 +19,7 @@ export interface TranscriptionDriverParams {
   file: File;
   extension: string;
 }
+
+export interface TranscriptionKey {
+  apiKey: string | null;
+}

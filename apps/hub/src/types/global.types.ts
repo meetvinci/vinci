@@ -87,7 +87,7 @@ export interface GlobalModeParams extends GlobalUserParams {
 }
 
 export interface GlobalPreviewParams extends GlobalUserParams {
-  section: UniversalTypes.AdminSectionId;
+  section: UniversalTypes.AdminCopiedSection;
 }
 
 export const globalMcpFile = z.string().transform((text, context) => {
@@ -100,7 +100,7 @@ export const globalMcpFile = z.string().transform((text, context) => {
   }
 }).pipe(z.looseObject({ mcpServers: z.record(z.string(), z.json()) }));
 
-export type GlobalPreviewGroup = 'keys' | 'oauth' | 'modelsJson' | 'settings' | 'secrets' | 'own' | 'files';
+export type GlobalPreviewGroup = 'keys' | 'oauth' | 'modelsJson' | 'settings' | 'files';
 
 export type GlobalPreviewGroups = Partial<Record<GlobalPreviewGroup, Record<string, string>>> & { isTooLarge?: true };
 
@@ -148,7 +148,7 @@ export interface GlobalChangedParams extends Pick<GlobalGuardParams, 'procedure'
 
 export interface GlobalCopyParams {
   user: UserTypes.UserDaemon;
-  section: UniversalTypes.AdminSectionId;
+  section: UniversalTypes.AdminCopiedSection;
 }
 
 export interface GlobalBotsParams extends GlobalUserParams {

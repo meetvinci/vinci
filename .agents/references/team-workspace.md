@@ -102,14 +102,15 @@ flowchart TB
 
 - `apply` always runs one extra daemon with the reserved id `template`, the `daemons` row with no user. Nobody logs in to it. The admin edits it through the relay as `users/template/rpc/*`.
 - There are five settings sections: `models`, `chat`, `tools`, `secrets`, `sources` (`apps/hub/src/services/global/global.constants.ts`).
-- Each person's section follows global or is overridden. The hub keeps modes and results in the API (`daemon_sections`) and copies a section from the template to each follower through the owner socket.
-- Following a section replaces the person's own values for it, wholesale. **Back to global** shows by name what the switch would remove, replace or add.
-- Global secrets are marked `isGlobal`. A sync replaces only those and never removes a person's own secrets. On a name clash the global value wins.
+- Each person's section follows global or is overridden. The hub keeps modes and copy results in the API (`daemon_sections`).
+- Chat, Tools, Secrets and the model for new bots are read, not copied: a follower's daemon reads the template's rows from the API (`GET /internal/daemon/global`) and uses them in place of its own. Nothing is pending or failed for them; a stopped or restored daemon reads them at start. Overriding copies them into the user's own rows in the API, in the same transaction as the mode. **Back to global** switches at once and removes nothing.
+- Models' provider keys and Sources are still copied from the template to each follower through the owner socket. Following them replaces the user's own values, wholesale; **Back to global** shows by name what the switch would remove, replace or add.
+- Global secrets are marked `isGlobal`. A follower uses the template's list and keeps its own secrets; on a name clash the global value wins. The API gives a global secret's value only to a daemon whose Secrets follow global.
 - OAuth sign-ins, `models.json`, files outside `~/.agents` and symlinks do not travel.
 - Bots on the template are suggested bots. They are copied (profile, instructions, model, mode, the bot's own files) when a person is added or later, and are independent afterwards.
 - A new person starts with every section on global. A person whose volume existed before global settings starts overridden.
   `apply` flags the people whose volume it created (`vinci:daemons-new`). The hub polls the flags every 2 s, adopts them as all-global, and clears them.
-- A hub start copies the global sections only when `HUB_VERSION` differs from the API's start-sync record or a section is left *failed*.
+- A hub start copies Models and Sources only when `HUB_VERSION` differs from the API's start-sync record or a section is left *failed*.
   A restart on the same version, the nightly backup and `purge` copy nothing. A template file edited by hand needs **Sync now**.
 - The start sync waits for the template and each daemon to answer `/health`, retries a failed copy up to 5 times and skips a stopped person (*pending*).
 - A person can switch Models, Chat or Sources to overridden themselves (`POST /hub/sections/:section/override`, advanced people only, audited). Tools and Secrets are admin-only.
@@ -230,9 +231,10 @@ Only decisions in force. Each has one reason.
 | New ids come from the name and are unique against every `daemons` row, removed ones included, until `purge` | A removed person's volume is kept; reusing an id would hand the new person old data |
 | Each person uses their own model API keys. No shared subscription logins, no model gateway | Provider terms forbid routing other people through one subscription |
 | Global settings live in a hidden template workspace, per section, follow or override | The admin learns one set of forms; the template is an ordinary daemon |
+| Followers read the template's rows where they are rows; only provider keys and `~/.agents` are copied | A second copy goes stale and fails; files and Pi's auth store are not rows |
 | Laravel stores and the daemon decides; daemons reach the API only over HTTP through the hub | One source of truth the install owns; a daemon reaches only its own rows, never PostgreSQL |
 | Suggested bots are copied, not shared. Conversations, routines and todos never travel | The person owns their copy |
-| A hub start syncs global sections once per version | An upgrade is the sync step; a purge restarts the hub without copying |
+| A hub start copies Models and Sources once per version | An upgrade is the sync step; a purge restarts the hub without copying |
 | The team app hides settings instead of blocking them; only the security-relevant ones are also refused by the daemon | Most people were overwhelmed; the daemon decides, so the hub parses no bodies |
 | Bot tools run in one sandbox container per person, always on in Docker; bots of one person share it | The owner socket, the daemon token, Pi's auth store and model keys leave a bot's reach. Per-bot containers would need the Docker socket next to the daemon |
 | The daemon owns the shared folder and listens; the sandbox dials in | A bot can neither replace `exec.sock` nor make the daemon connect to a path it chose |
@@ -283,11 +285,12 @@ Most important first. Each is current behavior.
    Any paired device can revoke every other device of that person.
 10. **Backups and restores.**
     - A whole restore puts every volume and the database back before `apply` starts anyone. A restored pin refuses a fresh daemon; a person without one pins the fresh ID.
-    - A one-person restore puts back the person's rows and pin from its rows file, and restarts the hub when the pin changed. Their modes, `daemons` row and account stay today's. Global sections hold backup-time values until **Sync now**. A device paired after the backup gets 401 and re-pairs.
+    - A one-person restore puts back the person's rows and pin from its rows file, and restarts the hub when the pin changed. Their modes, `daemons` row and account stay today's. Models and Sources hold backup-time values until **Sync now**; the read sections use today's global values. A device paired after the backup gets 401 and re-pairs.
     - `backup` and `restore` start containers with `--no-recreate`, so a backup during an upgrade does not move a person onto new deployment files.
 11. **`.env` values cannot carry `$`.** Bun and Compose both expand it. Compose warns on every call. The same file holds every secret: never give a container the whole `.env`.
 12. **Global settings overwrite.**
-    - Switching a section to global replaces the person's values, and for `sources` their whole `~/.agents` folder. The preview names what would change but never returns a value.
+    - Switching Models or Sources to global replaces the person's values, and for `sources` their whole `~/.agents` folder. The preview names what would change but never returns a value.
+    - The read sections never overwrite on following; overriding overwrites the user's own values with the global ones of that moment.
     - `models.json` does not travel. A new person's first turn goes to the real provider unless their `/data/pi/models.json` says otherwise (a test server's mock model needs it written there).
     - A person with no mode record whose volume already existed is overridden on every section until an admin switches one.
     - Modes the hub cannot read from the API refuse section writes instead of guessing.

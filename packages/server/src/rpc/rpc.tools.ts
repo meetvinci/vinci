@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { rpcTeamRefuse } from './rpc-team.utils';
-import { authedRouter, localRouter, ownerRouter } from './rpc.procedures';
+import { authedRouter, ownerRouter } from './rpc.procedures';
 
 export const tools = {
   settings: ownerRouter.tools.settings.handler(async ({ context }) => context.tools.queries.settings()),
@@ -18,7 +18,6 @@ export const tools = {
     });
     return context.tools.actions.configure(input);
   }),
-  export: localRouter.tools.export.handler(async ({ context }) => context.tools.queries.export()),
   pending: ownerRouter.tools.pending.handler(async ({ context, input }) => context.conversation.queries.approvals(input)),
   servers: ownerRouter.tools.servers.handler(async ({ context }) => context.tools.queries.servers()),
   control: ownerRouter.tools.control.handler(async ({ context, input }) => context.tools.actions.control(input)),

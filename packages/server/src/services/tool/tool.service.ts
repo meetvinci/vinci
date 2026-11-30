@@ -4,7 +4,6 @@ import { toolActionConfigure } from './tool-action.configure';
 import { toolActionControl } from './tool-action.control';
 import { toolActionTrust } from './tool-action.trust';
 import { toolQueryAction } from './tool-query.action';
-import { toolQueryExport } from './tool-query.export';
 import { toolQueryServers } from './tool-query.servers';
 import { toolQuerySettings } from './tool-query.settings';
 import { TOOL } from './tool.constants';
@@ -25,7 +24,6 @@ export function makeToolService(deps: ToolServiceDeps) {
     },
     queries: {
       settings: () => toolQuerySettings(deps),
-      export: () => toolQueryExport(deps),
       servers: () => toolQueryServers(deps),
       action: (params: ToolTargetParams) => toolQueryAction(deps, params),
     },

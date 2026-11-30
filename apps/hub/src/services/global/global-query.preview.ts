@@ -31,10 +31,9 @@ export async function globalQueryPreview(
 
   const globalRead = async (client: Client, isPerson: boolean): Promise<GlobalTypes.GlobalPreviewGroups> => match(section)
     .with('models', async () => {
-      const [{ keys }, { providers }, settings] = await Promise.all([
+      const [{ keys }, { providers }] = await Promise.all([
         client.providers.export(),
         client.providers.list(),
-        client.models.settings(),
       ]);
 
       const exported = new Set(keys.map(({ providerId }) => providerId));
@@ -48,56 +47,6 @@ export async function globalQueryPreview(
         ]),
         oauth: globalSorted(globalStored('oauth').map(({ id: providerId }) => [providerId, 'oauth'])),
         modelsJson: globalSorted(providers.filter(({ source }) => source === 'models_json_key' || source === 'models_json_command').map(({ id: providerId }) => [providerId, 'models.json'])),
-        settings: globalValues(settings),
-      };
-    })
-    .with('chat', async () => ({ settings: globalValues(await client.conversation.settings()) }))
-    .with('tools', async () => {
-      const [
-        { approvalRules, approvalTimeoutMinutes, policy, policyDefaults },
-        { jevApiKey },
-        { apiKey: transcriptionApiKey },
-        call,
-        speech,
-      ] = await Promise.all([
-        client.tools.settings(),
-        client.tools.export(),
-        client.transcription.export(),
-        client.calls.settings(),
-        client.speech.settings(),
-      ]);
-
-      return {
-        settings: globalValues({
-          approvalRules,
-          approvalTimeoutMinutes,
-          approvalDefaults: isPerson ? policyDefaults : { ...policy, trusted: [] },
-          jevApiKey,
-          transcriptionApiKey,
-          callIsAllowed: call.isAllowed,
-          callMaxMinutes: call.maxMinutes,
-          callDailyMinutes: call.dailyMinutes,
-          callVoice: call.voice,
-          speechVoice: speech.voice,
-        }),
-      };
-    })
-    .with('secrets', async () => {
-      const [settings, secrets, rules] = await Promise.all([
-        client.secrets.settings(),
-        client.secrets.export(),
-        client.secrets.list(),
-      ]);
-
-      const exported = new Set(secrets.map(({ name }) => name));
-
-      return {
-        settings: globalValues(settings),
-        secrets: globalSorted([
-          ...secrets.map(({ name, ...secret }): [string, string] => [name, JSON.stringify(secret)]),
-          ...rules.filter(({ name, isGlobal }) => isGlobal === true && !exported.has(name)).map(({ name }): [string, string] => [name, 'empty']),
-        ]),
-        own: globalSorted(rules.filter(({ isGlobal }) => isGlobal !== true).map(({ name }) => [name, 'own'])),
       };
     })
     .with('sources', async () => {
@@ -222,35 +171,11 @@ export async function globalQueryPreview(
       const replaced = Object.entries(mine.oauth ?? {}).filter(([providerId]) => Object.hasOwn(keys, providerId));
       const modelsJson = mine.modelsJson ?? {};
 
-      return [
-        ...globalDiff({
-          kind: 'provider',
-          person: { ...Object.fromEntries(replaced), ...mine.keys },
-          template: keys,
-        }).map((item) => (item.change === 'added' && Object.hasOwn(modelsJson, item.name) ? { ...item, change: 'replaced' as const } : item)),
-        ...globalDiff(globalPair('modelSetting', 'settings')),
-      ];
-    })
-    .with('chat', () => globalDiff(globalPair('chatSetting', 'settings')))
-    .with('tools', () => globalDiff(globalPair('toolSetting', 'settings')))
-    .with('secrets', () => {
-      const own = mine.own ?? {};
-      const global = wanted.secrets ?? {};
-      const shared = Object.fromEntries(Object.entries(mine.secrets ?? {}).filter(([name]) => !Object.hasOwn(own, name)));
-
-      return [
-        ...globalDiff(globalPair('secretSetting', 'settings')),
-        ...globalDiff({
-          kind: 'secret',
-          person: shared,
-          template: global,
-        }).filter(({ name }) => !Object.hasOwn(own, name)),
-        ...Object.keys(own).filter((name) => Object.hasOwn(global, name)).map((name) => ({
-          kind: 'secret' as const,
-          name,
-          change: 'replaced' as const,
-        })),
-      ];
+      return globalDiff({
+        kind: 'provider',
+        person: { ...Object.fromEntries(replaced), ...mine.keys },
+        template: keys,
+      }).map((item) => (item.change === 'added' && Object.hasOwn(modelsJson, item.name) ? { ...item, change: 'replaced' as const } : item));
     })
     .with('sources', () => [
       ...globalDiff(globalPair('sourceSetting', 'settings')),

@@ -84,7 +84,7 @@ export async function globalActionStart(deps: GlobalTypes.GlobalServiceDeps, { b
 
     if (isStopped) {
       await globalActionSave(deps, {
-        change: (file) => sections.reduce((next, section) => (globalSectionState(next, id, section).mode === 'global'
+        change: (file) => sections.filter((section) => !GLOBAL.readSections.has(section)).reduce((next, section) => (globalSectionState(next, id, section).mode === 'global'
           ? globalWithSection(next, id, section, { mode: 'global', sync: 'pending' })
           : next), file),
       });

@@ -10,7 +10,6 @@ export async function globalActionCopy(deps: GlobalTypes.GlobalServiceDeps, { us
     .with('models', async () => {
       await person.providers.import(await template.providers.export());
     })
-    .with('chat', 'tools', 'secrets', () => undefined)
     .with('sources', async () => {
       const [skills, instructions, plugins, mcp, { files, skipped }] = await Promise.all([
         template.skills.settings(),

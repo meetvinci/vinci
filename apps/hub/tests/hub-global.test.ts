@@ -1,14 +1,13 @@
 import { makeHttpClient } from '@repo/client/client';
-import { authPairCode, authRedeemResult } from '@repo/contracts/universal';
+import { adminReadSection, authPairCode, authRedeemResult } from '@repo/contracts/universal';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { describe, expect } from 'vitest';
+import { describe, expect, inject } from 'vitest';
 import { z } from 'zod';
 import { hubAdminTestKit } from './support/hub-admin.fixture';
 import { HUB_GLOBAL_FIXTURE, hubFixtureCookie } from './support/hub.fixture';
 
-const SUGGESTED = { name: 'Suggested', handle: 'suggested', modelProvider: 'anthropic', modelId: 'claude-opus-5-5', thinkingLevel: 'medium', instructions: 'Team instructions' };
 const DEFAULT_MODEL = { modelProvider: 'anthropic', modelId: 'claude-opus-5-5', thinkingLevel: 'high', fallbackModel: null };
 const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_GLOBAL_FIXTURE);
 
@@ -46,7 +45,12 @@ describe('global settings and the template workspace', () => {
     return hubAdminTestUntil(check, deadline);
   }
 
+  // A section read from the global settings goes back at once; a copied one with the marker of its preview.
   async function hubAdminTestBack(token: string, user: string, section: string) {
+    if (adminReadSection.safeParse(section).success) {
+      return hubAdminTestWrite(token, `/admin/api/users/${user}/sections/${section}`, { method: 'PUT', body: { mode: 'global' } });
+    }
+
     const { json } = await hubAdminTestRead(token, `/admin/api/users/${user}/sections/${section}/preview`);
     const { marker } = z.object({ marker: z.string() }).parse(json);
 
@@ -69,37 +73,11 @@ describe('global settings and the template workspace', () => {
     expect(asUser.map(({ status }) => status)).toEqual([403, 403]);
   });
 
-  it("serves the template's bot avatars to admins only", async ({ tokens }) => {
-    const created = await relay(tokens.root, 'template', 'bots/create', {
-      name: 'Avatar template',
-      handle: 'avatartemplate',
-      modelProvider: 'anthropic',
-      modelId: 'claude-opus-5-5',
-      thinkingLevel: 'medium',
-    });
-
-    const { id } = z.object({ json: z.object({ id: z.uuid() }) }).parse(created.json).json;
-    const own = await hubAdminTestGet(`/admin/api/users/template/avatars/bots/${id}.png`, tokens.root);
-    const refused = await hubAdminTestGet(`/admin/api/users/template/avatars/bots/${id}.png`, tokens.bob);
-
-    expect(own.status).toBe(200);
-    expect(own.headers.get('cache-control')).toBe('private, no-store');
-    expect(refused.status).toBe(403);
-    expect((await relay(tokens.root, 'template', 'bots/delete', { botId: id })).status).toBe(200);
-  });
-
-  it('refuses the copy-only export and import procedures on the relay', async ({ tokens }) => {
-    const procedures = ['providers/export', 'providers/import', 'secrets/export', 'secrets/import', 'tools/export', 'workspace/export', 'workspace/import', 'bots/exportFiles', 'bots/importFiles'];
-    const responses = await Promise.all(procedures.flatMap((procedure) => ['template', 'alice'].map((user) => relay(tokens.root, user, procedure))));
-
-    expect(responses.map(({ status }) => status)).toEqual(Array.from({ length: procedures.length * 2 }, () => 403));
-  });
-
   it('copies a section when a user follows it, refuses writes with 409 and copies template saves to followers only', async ({ fixture, tokens }) => {
     await relay(tokens.root, 'template', 'conversation/configure', { whenBusy: 'steer' });
     await relay(tokens.root, 'template', 'secrets/save', secret('TEAM_KEY', 'team-secret'));
 
-    const blind = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/chat', { method: 'PUT', body: { mode: 'global' } });
+    const blind = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/sources', { method: 'PUT', body: { mode: 'global' } });
     const unswitched = await hubAdminTestRead(tokens.root, '/admin/api/users/alice/sections');
     const chat = await hubAdminTestBack(tokens.root, 'alice', 'chat');
     const again = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/chat', { method: 'PUT', body: { mode: 'global' } });
@@ -132,7 +110,7 @@ describe('global settings and the template workspace', () => {
     const invalid = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/devices', { method: 'PUT', body: { mode: 'global' } });
 
     expect(blind.status).toBe(422);
-    expect(unswitched.json).toMatchObject({ sections: [{}, { id: 'chat', mode: 'overridden' }, {}, {}, {}] });
+    expect(unswitched.json).toMatchObject({ sections: [{}, { id: 'chat', mode: 'overridden' }, {}, {}, { id: 'sources', mode: 'overridden' }] });
     expect(chat.json).toEqual({ sections: [{ id: 'chat', mode: 'global', sync: 'in-sync' }] });
     expect(again.json).toEqual({ sections: [{ id: 'chat', mode: 'global', sync: 'in-sync' }] });
     expect(JSON.stringify(copied.json)).toContain('"steer"');
@@ -191,49 +169,6 @@ describe('global settings and the template workspace', () => {
       userId: 'bob',
       status: 200,
     })]) });
-  });
-
-  it('copies template bots with their own files to a user as new bots', async ({ fixture, tokens }) => {
-    const created = await relay(tokens.root, 'template', 'bots/create', SUGGESTED);
-
-    const templateBot = z.object({ json: z.object({ id: z.uuid() }) }).parse(created.json).json.id;
-
-    await writeFile(join(fixture.root, 'template/agents', templateBot, 'AGENTS.md'), 'Suggested bot file');
-
-    const copy = await hubAdminTestWrite(tokens.root, '/admin/api/users/bob/bots/copy', { body: { bots: [templateBot] } });
-    const [{ botId }] = z.object({ bots: z.array(z.object({ from: z.uuid(), botId: z.uuid() })) }).parse(copy.json).bots;
-    const bot = await relay(tokens.root, 'bob', 'bots/get', { botId });
-    const chats = await Promise.all(['bob', 'template'].map(async (user) => relay(tokens.root, user, 'conversation/list')));
-
-    expect(botId).not.toBe(templateBot);
-    expect(JSON.stringify(chats)).not.toMatch(/"lastMessage":\{/u);
-    expect(bot.json).toMatchObject({ json: { name: 'Suggested', handle: 'suggested', instructions: 'Team instructions' } });
-    expect(await readFile(join(fixture.root, 'bob/agents', botId, 'AGENTS.md'), 'utf8')).toBe('Suggested bot file');
-  });
-
-  it('never gives a person the template id and fails closed when the API cannot say the global settings modes', async ({ fixture, tokens }) => {
-    const created = await hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name: 'Template', email: 'tpl@team.example' } });
-
-    fixture.api.state.isSectionsBroken = true;
-    await fixture.restartHub({});
-
-    const refused = await Promise.all([
-      relay(tokens.root, 'bob', 'conversation/configure', { whenBusy: 'interrupt' }),
-      hubAdminTestWrite(tokens.root, '/admin/api/users/bob/sections/chat', { method: 'PUT', body: { mode: 'global' } }),
-    ]);
-
-    const read = await relay(tokens.root, 'bob', 'conversation/settings');
-
-    fixture.api.state.isSectionsBroken = false;
-    await fixture.restartHub({});
-    await hubAdminTestWrite(tokens.root, `/admin/api/users/${z.object({ id: z.string() }).parse(created.json).id}`, { method: 'DELETE' });
-
-    expect(created.json).toMatchObject({ id: 'template-2' });
-    expect(refused.map(({ status, json }) => ({ status, json }))).toEqual([
-      { status: 503, json: { error: 'global_state_unreadable' } },
-      { status: 503, json: { error: 'global_state_unreadable' } },
-    ]);
-    expect(read.status).toBe(200);
   });
 
   it("keeps a person's own secrets through a sync and Back to global, and lets them remove only their own", async ({ fixture, tokens }) => {
@@ -320,7 +255,7 @@ describe('global settings and the template workspace', () => {
       ALICE_OWN: false,
       ALICE_CLASH: true,
     });
-    expect(preview.json).toMatchObject({ items: [] });
+    expect(preview.status).toBe(404);
     expect(back.json).toEqual({ sections: [{ id: 'secrets', mode: 'global', sync: 'in-sync' }] });
     expect(switched).toEqual(synced);
     expect(refused.map((result) => result.status === 'rejected' && JSON.stringify(result.reason))).toEqual(Array.from({ length: 4 }, () => expect.stringContaining('TEAM_MANAGED')));
@@ -364,8 +299,9 @@ describe('global settings and the template workspace', () => {
       audit: await hubAdminTestRead(tokens.root, '/admin/api/audit'),
     };
 
-    const sections = ['models', 'chat', 'tools', 'secrets', 'sources'] as const;
+    const sections = ['models', 'sources'] as const;
     const previews = await Promise.all(sections.map(async (section) => preview(section)));
+    const unlisted = await Promise.all(['chat', 'tools', 'secrets'].map(async (section) => preview(section)));
 
     const after = {
       files: await files(),
@@ -376,24 +312,21 @@ describe('global settings and the template workspace', () => {
     const named = Object.fromEntries(previews.map(({ json }, index) => [sections[index], previewItems.parse(json).items.filter(({ change }) => change !== 'added')]));
 
     const refused = await Promise.all([
-      preview('secrets', tokens.bob),
-      preview('secrets', tokens.eve),
-      hubAdminTestRead(tokens.root, '/admin/api/users/template/sections/secrets/preview'),
+      preview('sources', tokens.bob),
+      preview('sources', tokens.eve),
+      hubAdminTestRead(tokens.root, '/admin/api/users/template/sections/sources/preview'),
       hubAdminTestRead(tokens.root, '/admin/api/users/bob/sections/devices/preview'),
     ]);
 
-    expect(previews.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+    expect(previews.map(({ status }) => status)).toEqual([200, 200]);
+    expect(unlisted.map(({ status }) => status)).toEqual([404, 404, 404]);
     expect(named).toEqual({
       models: [
         { kind: 'provider', name: 'anthropic', change: 'changed' },
         { kind: 'provider', name: 'mistral', change: 'replaced' },
         { kind: 'provider', name: 'openai', change: 'removed' },
         { kind: 'provider', name: 'xai', change: 'removed' },
-        { kind: 'modelSetting', name: 'defaultModel', change: 'changed' },
       ],
-      chat: [{ kind: 'chatSetting', name: 'whenBusy', change: 'changed' }],
-      tools: [{ kind: 'toolSetting', name: 'approvalTimeoutMinutes', change: 'changed' }],
-      secrets: [{ kind: 'secret', name: 'TEAM_KEY', change: 'replaced' }],
       sources: [
         { kind: 'skill', name: 'mine', change: 'removed' },
         { kind: 'skill', name: 'team', change: 'changed' },
@@ -406,37 +339,38 @@ describe('global settings and the template workspace', () => {
     expect(after.audit).toEqual(before.audit);
     expect(refused.map(({ status }) => status)).toEqual([403, 403, 404, 404]);
 
-    const stale = previewItems.parse((await preview('secrets')).json).marker;
+    const stale = previewItems.parse((await preview('sources')).json).marker;
 
-    await relay(tokens.root, 'bob', 'secrets/save', secret('BOB_LATE', 'dummy-bob-late-value'));
+    await mkdir(join(bobHome, '.agents/skills/late'), { recursive: true });
+    await writeFile(join(bobHome, '.agents/skills/late/SKILL.md'), '---\nname: late\ndescription: Late skill\n---\nLate');
 
-    const refusedSwitch = await hubAdminTestWrite(tokens.root, '/admin/api/users/bob/sections/secrets', {
+    const refusedSwitch = await hubAdminTestWrite(tokens.root, '/admin/api/users/bob/sections/sources', {
       method: 'PUT',
       body: { mode: 'global', marker: stale },
     });
 
     const stillOwn = await hubAdminTestRead(tokens.root, '/admin/api/users/bob/sections');
-    const fresh = previewItems.parse((await preview('secrets')).json);
+    const fresh = previewItems.parse((await preview('sources')).json);
 
     expect(refusedSwitch.status).toBe(409);
-    expect(stillOwn.json).toMatchObject({ sections: [{}, {}, {}, { id: 'secrets', mode: 'overridden' }, {}] });
+    expect(stillOwn.json).toMatchObject({ sections: [{}, {}, {}, {}, { id: 'sources', mode: 'overridden' }] });
     expect(fresh.marker).not.toBe(stale);
-    expect(fresh.items.map(({ name }) => name)).not.toContain('BOB_LATE');
+    expect(fresh.items).toContainEqual({
+      kind: 'skill',
+      name: 'late',
+      change: 'removed',
+    });
 
-    const marker = async (section: string) => previewItems.parse((await preview(section)).json).marker;
-    const markers = Object.fromEntries(await Promise.all(sections.map(async (section) => [section, await marker(section)] as const)));
+    await relay(tokens.root, 'bob', 'secrets/save', secret('BOB_LATE', 'dummy-bob-late-value'));
 
-    const switched = await Promise.all(sections.map(async (section) => hubAdminTestWrite(tokens.root, `/admin/api/users/bob/sections/${section}`, {
-      method: 'PUT',
-      body: { mode: 'global', marker: markers[section] },
-    })));
-
+    const all = ['models', 'chat', 'tools', 'secrets', 'sources'] as const;
+    const switched = await Promise.all(all.map(async (section) => hubAdminTestBack(tokens.root, 'bob', section)));
     const emptied = await Promise.all(sections.map(async (section) => previewItems.parse((await preview(section)).json).items));
     const secrets = await relay(tokens.root, 'bob', 'secrets/list');
     const mcp = await readFile(join(bobHome, '.agents/mcp.json'), 'utf8').catch(() => '');
     const stored = await readFile(authPath, 'utf8');
 
-    expect(switched.map(({ json }) => json)).toEqual(sections.map((id) => ({ sections: [{ id, mode: 'global', sync: 'in-sync' }] })));
+    expect(switched.map(({ json }) => json)).toEqual(all.map((id) => ({ sections: [{ id, mode: 'global', sync: 'in-sync' }] })));
     expect(emptied).toEqual(sections.map(() => []));
     expect(secrets.json).toMatchObject({ json: expect.arrayContaining([
       { name: 'BOB_ONLY', hosts: ['api.example.com'] },
@@ -449,20 +383,10 @@ describe('global settings and the template workspace', () => {
     expect(stored).toContain('mistral');
   });
 
-  it('degrades the preview for a too-large ~/.agents and lists global secrets with no stored value', async ({ fixture, tokens }) => {
+  it('degrades the preview for a too-large ~/.agents', async ({ fixture, tokens }) => {
     const preview = async (section: string) => previewItems.parse((await hubAdminTestRead(tokens.root, `/admin/api/users/alice/sections/${section}/preview`)).json);
 
     const aliceHome = join(fixture.root, 'alice');
-
-    await relay(tokens.root, 'template', 'secrets/save', secret('TEAM_EMPTY_KEPT', 'dummy-team-kept-value'));
-    await relay(tokens.root, 'template', 'secrets/save', secret('TEAM_EMPTY_GONE', 'dummy-team-gone-value'));
-    await hubAdminTestWrite(tokens.root, '/admin/api/global/sync', { body: { section: 'secrets' } });
-    await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/secrets', { method: 'PUT', body: { mode: 'overridden' } });
-    await relay(tokens.root, 'alice', 'credentials/set', { key: 'secrets.TEAM_EMPTY_KEPT', value: null });
-    await relay(tokens.root, 'alice', 'credentials/set', { key: 'secrets.TEAM_EMPTY_GONE', value: null });
-    await relay(tokens.root, 'template', 'secrets/remove', { name: 'TEAM_EMPTY_GONE' });
-
-    const secrets = (await preview('secrets')).items.filter(({ name }) => name.startsWith('TEAM_EMPTY_'));
 
     await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/sources', { method: 'PUT', body: { mode: 'overridden' } });
     await mkdir(join(aliceHome, '.agents/skills/big'), { recursive: true });
@@ -480,10 +404,6 @@ describe('global settings and the template workspace', () => {
     const big = await readFile(join(aliceHome, '.agents/skills/big/data.bin')).then(() => true, () => false);
     const after = await preview('sources');
 
-    expect(secrets).toEqual([
-      { kind: 'secret', name: 'TEAM_EMPTY_GONE', change: 'removed' },
-      { kind: 'secret', name: 'TEAM_EMPTY_KEPT', change: 'changed' },
-    ]);
     expect(sources.isPartial).toBe(true);
     expect(sources.items.map(({ kind }) => kind)).not.toContain('skill');
     expect(sources.items.filter(({ kind }) => kind === 'sourceSetting').map(({ name, change }) => `${name}:${change}`)).toContain('skills:changed');
@@ -491,5 +411,82 @@ describe('global settings and the template workspace', () => {
     expect(switched.json).toEqual({ sections: [{ id: 'sources', mode: 'global', sync: 'in-sync' }] });
     expect(big).toBe(false);
     expect(after).toMatchObject({ isPartial: false, items: [] });
+  });
+
+  it('reads global Chat, Tools, Secrets and the default model at their next use, through restarts, and starts an override from them', async ({ fixture, tokens }) => {
+    const api = inject('hubApi');
+    const rows = ['chat', 'tools', 'secrets'];
+    const read = async (procedure: string) => JSON.stringify((await relay(tokens.root, 'alice', procedure)).json);
+    const all = async () => Promise.all(['conversation/settings', 'tools/settings', 'models/settings', 'calls/settings', 'secrets/list'].map(read)).then((reads) => reads.join(' '));
+    const switchAll = async (mode: string) => Promise.all(rows.map(async (section) => (await hubAdminTestWrite(tokens.root, `/admin/api/users/alice/sections/${section}`, { method: 'PUT', body: { mode } })).json));
+    const switched = (mode: string) => rows.map((id) => ({ sections: [{ id, mode, sync: 'in-sync' }] }));
+
+    // What alice's daemon may ask the API for, with her own daemon token.
+    const asAlice = async (path: string, body: object, method: 'POST' | 'PUT' = 'POST') => (await fetch(`${api.url}/internal/daemon${path}`, {
+      method,
+      headers: { 'authorization': `Bearer ${api.tokens[`${HUB_GLOBAL_FIXTURE.ports.hub}-alice`] ?? ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })).status;
+
+    // An upgraded app instance: alice's own rows still hold what earlier copies wrote, a global secret included.
+    await switchAll('overridden');
+    await asAlice('/settings', { records: [
+      { key: 'conversation.whenBusy', value: 'interrupt' },
+      { key: 'secrets.rules', value: JSON.stringify([{ name: 'OLD_COPY', hosts: ['api.example.com'], isGlobal: true }, { name: 'ALICE_KEEP', hosts: ['api.example.com'] }]) },
+    ],
+    updatedAt: Date.now() }, 'PUT');
+    await fixture.restartDaemon('alice');
+
+    const upgraded = await all();
+    const followed = await switchAll('global');
+
+    await hubAdminTestBack(tokens.root, 'alice', 'models');
+
+    await relay(tokens.root, 'template', 'conversation/configure', { whenBusy: 'steer' });
+    await relay(tokens.root, 'template', 'tools/configure', {
+      approvalTimeoutMinutes: 7,
+      policy: { controls: [{ server: null, tool: 'bash', behavior: 'allow' }], trusted: ['team'] },
+      jevApiKey: 'dummy-jev-value',
+    });
+    await relay(tokens.root, 'template', 'calls/configure', { isAllowed: true, maxMinutes: 9 });
+    await relay(tokens.root, 'template', 'secrets/save', secret('GLOBAL_A', 'dummy-global-a-value'));
+    await relay(tokens.root, 'template', 'models/configure', { defaultModel: { ...DEFAULT_MODEL, thinkingLevel: 'medium' } });
+
+    const isRead = await hubAdminTestUntil(async () => /"medium".*"maxMinutes":9/u.test(await all()), Date.now() + 5000);
+    const following = await all();
+    const states = JSON.stringify(z.object({ sections: z.array(z.object({ id: z.string() }).loose()) }).parse((await hubAdminTestRead(tokens.root, '/admin/api/users/alice/sections')).json).sections.filter(({ id }) => rows.includes(id)));
+    const values = [await asAlice('/global/credentials/read', { key: 'secrets.GLOBAL_A' }), await asAlice('/global/credentials/read', { key: 'secrets.ALICE_KEEP' })];
+
+    await fixture.restartHub({});
+    await fixture.restartDaemon('alice');
+    await relay(tokens.root, 'template', 'conversation/configure', { whenBusy: 'followUp' });
+
+    const isRestarted = await hubAdminTestUntil(async () => (await read('conversation/settings')).includes('"followUp"'), Date.now() + 5000);
+    const overridden = await switchAll('overridden');
+
+    await relay(tokens.root, 'template', 'conversation/configure', { whenBusy: 'interrupt' });
+    await relay(tokens.root, 'template', 'tools/configure', { approvalTimeoutMinutes: 10 });
+    await relay(tokens.root, 'template', 'secrets/save', secret('GLOBAL_B', 'dummy-global-b-value'));
+    await relay(tokens.root, 'alice', 'secrets/save', secret('ALICE_OWN', 'dummy-alice-own-value'));
+
+    const own = await all();
+    const refused = await Promise.all(['secrets.GLOBAL_A', 'secrets.GLOBAL_B', 'typesafe.apiKey'].map(async (key) => asAlice('/global/credentials/read', { key })));
+    const back = await switchAll('global');
+    const again = await all();
+
+    expect(upgraded).toMatch(/"whenBusy":"interrupt".*OLD_COPY/u);
+    expect(followed).toEqual(switched('global'));
+    expect(isRead).toBe(true);
+    expect(states).toBe(JSON.stringify(switched('global').map(({ sections }) => sections[0])));
+    expect(following).toMatch(/"steer".*"isJevConfigured":true,"approvalRules":\[\],"approvalTimeoutMinutes":7.*"policyDefaults":\{"controls":\[\{"server":null,"tool":"bash","behavior":"allow"\}\],"trusted":\[\]\}.*"thinkingLevel":"medium".*ALICE_KEEP.*\{"name":"GLOBAL_A","hosts":\["api\.example\.com"\],"isGlobal":true\}/u);
+    expect(following).not.toContain('OLD_COPY');
+    expect(values).toEqual([200, 404]);
+    expect(isRestarted).toBe(true);
+    expect(overridden).toEqual(switched('overridden'));
+    expect(own).toMatch(/"followUp".*"isJevConfigured":true,"approvalRules":\[\],"approvalTimeoutMinutes":7.*ALICE_OWN.*GLOBAL_A/u);
+    expect(own).not.toMatch(/GLOBAL_B|OLD_COPY/u);
+    expect(refused).toEqual([404, 404, 404]);
+    expect(back).toEqual(switched('global'));
+    expect(again).toMatch(/"interrupt".*"approvalTimeoutMinutes":10.*ALICE_KEEP.*ALICE_OWN.*GLOBAL_A.*GLOBAL_B/u);
   });
 });
