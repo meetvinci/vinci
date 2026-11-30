@@ -196,6 +196,7 @@ function hubFixtureHub(config: HubFixtureConfig, { label, port, extra }: HubFixt
     env: hubFixtureEnv({
       HUB_HOST: '127.0.0.1',
       HUB_PORT: String(port),
+      HUB_DAEMON_PORT: '0',
       HUB_WEB_URL: config.web,
       HUB_ACCOUNTS_URL: config.accounts,
       HUB_ACCOUNTS_TOKEN: config.accountsToken,

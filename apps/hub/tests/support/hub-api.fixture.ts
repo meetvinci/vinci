@@ -195,7 +195,11 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
         kind: 'daemons',
         suffix: 'undo',
       }, () => {
-        people.daemons = people.daemons.filter((row) => row.slug !== key);
+        people.daemons.filter((row) => row.slug === key).forEach((row) => Object.assign(row, {
+          email: null,
+          enabled: false,
+          removed: true,
+        }));
         reply(200, { undone: true });
       })
       .with({
