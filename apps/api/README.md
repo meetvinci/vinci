@@ -6,9 +6,25 @@ keeps its data in the `postgres-data` volume.
 `GET /` returns HTTP 200 with the body `ok`. The image uses this route for its health check.
 The image runs the migrations at every start, before Apache.
 
-This app is the install's login: the
+This app is the install's login and the store of everything Vinci keeps: the
 `/auth/*` pages, Sanctum tokens as logins in the `vinci_session` cookie, the hub's `/internal/session`
-(check a login, change one's own password) and `/internal/users/*` routes, `php artisan vinci:user`, and `php artisan vinci:logins`, which `bun deploy.ts apply` runs to turn disabled people's logins off (`users.disabled_at`) and on again.
+(check a login, its admin flag and its daemon; change one's own password), and the rows Vinci keeps.
+Laravel stores and guards ownership, uniqueness and integrity; the daemon decides product policy.
+
+- `daemons`: one row per daemon, a person's or the `template` (no user). `slug` names its containers, volumes and
+  owner socket. `users.is_admin` marks admins; an admin may have no daemon.
+- The hub's routes behind `API_INTERNAL_TOKEN` (`InternalToken`): `/internal/daemons` (the people),
+  `/internal/admins`, `/internal/users/{email}/password`, `/internal/pins`, `/internal/sections`, `/internal/adopted`,
+  `/internal/start-sync` and `/internal/audit`.
+- Each daemon's own rows (`daemon_*` tables: settings, credentials, devices, pairing grants, bots, bot starts and
+  preferences, sidebar sections, telemetry) under `/internal/daemon/*`, reached only with that daemon's token
+  (`DaemonToken`, `Daemon::daemonToken()`). In an install the daemon calls them through the hub's port 47191.
+  Credentials are encrypted with the app key, and only `POST /internal/daemon/credentials/read` returns a value.
+- Commands: `vinci:user <email>` (an account, its password printed once), `vinci:daemon <slug> <email> [--admin]
+  [--advanced] [--name=…]` (give an account a daemon), `vinci:admin <email> [--remove]`, `vinci:daemons` (every daemon
+  with its token, as JSON, for `bun deploy.ts apply`), `vinci:daemons-new`, `vinci:purge-daemon <slug>` and
+  `vinci:purge-files <slug>`.
+
 See "Login with Vinci accounts" in `docs/install/install.md` and `.agents/references/team-workspace.md`.
 
 Build the image from the repository root with `bun run build:images api`.
