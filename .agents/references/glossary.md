@@ -13,8 +13,8 @@ Some terms are not built yet: the "Built today" column says what exists now.
 | Personal space | The space of one user: their private bots, conversations, theme and files. Even in a group chat, each user sees it from their own space. | Yes; the interface and the docs still call it "workspace" |
 | Team space | The space of a team, with the same things a personal space has: bots, a daemon, resources. Users added to the team can switch to it, see it and operate on it through the interface. | No |
 | User | An account that uses the application. Has a personal space and may belong to teams. | Yes, without teams |
-| Admin | An account with access to the admin panel. May also be a user, or only administer. | Yes |
-| Admin-only account | An admin that is not a user: no personal space, so the application itself stays closed to it. An admin may add themselves as a user for a while, to test, and remove that user afterwards so it uses no resources. | Yes; the interface says "This account only administers" and that it "has no workspace" |
+| Admin | An account that holds the admin role, which alone opens the admin panel. May also be a user, or only administer. Two separate questions: an account belongs to the team when it has an active personal space, and may administer when it holds the admin role. | Yes |
+| Admin-only account | An admin that is not a user: it holds the admin role but has no personal space, so the application itself stays closed to it. An admin may add themselves as a user for a while, to test, and remove that user afterwards so it uses no resources. | Yes; the interface says "This account only administers" and that it "has no workspace" |
 | Bot | An agent that belongs to a space. | Yes, in personal spaces |
 | Bot files | The folder of files that belongs to one bot. | Yes; the code and the MCP tool text still call it "workspace" |
 | Data model | Tables stored once for the whole app instance. Permissions and groups decide who sees and changes each table, so a table is not necessarily visible in every space or to every user. | Tables yes; permissions and groups no: today every user sees and changes every table |
