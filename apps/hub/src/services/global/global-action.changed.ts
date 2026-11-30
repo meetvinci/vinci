@@ -13,7 +13,12 @@ export function globalActionChanged(deps: GlobalTypes.GlobalServiceDeps, { proce
   }
 
   if (GLOBAL.readSections.has(section)) {
-    void globalActionRefresh(deps, {});
+    void globalActionRefresh(deps, {}).catch((error: unknown) => log.warn({
+      tag: 'hub',
+      message: 'People\'s daemons did not read the global settings again; they do on their own within a minute',
+      section,
+      error,
+    }));
 
     return;
   }
