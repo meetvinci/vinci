@@ -2,6 +2,7 @@ import { teamPasswordRefusal } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
+import { parse } from 'cookie-es';
 import { match } from 'ts-pattern';
 import { TEAM } from './team.constants';
 import { teamParse } from './team.utils';
@@ -53,8 +54,11 @@ export async function teamOverride({ section }: TeamOverrideParams): Promise<voi
 }
 
 export async function teamSignOut(): Promise<void> {
+  const xsrf = parse(document.cookie)[TEAM.xsrfCookie];
+
   await fetch(TEAM.signOutPath, {
     method: 'POST',
+    headers: xsrf ? { [TEAM.xsrfHeader]: xsrf } : {},
     cache: 'no-store',
     redirect: 'manual',
   }).catch(() => undefined);

@@ -1,11 +1,9 @@
 <?php
 
-use App\Http\Middleware\FormToken;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -36,7 +34,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // Reached only through the edge (Caddy), which sets X-Forwarded-For, and from the hub: the login rate limit
         // counts the visitor's address, not Caddy's.
         $middleware->trustProxies(at: '*');
-        $middleware->web(replace: [PreventRequestForgery::class => FormToken::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));

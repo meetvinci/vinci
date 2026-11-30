@@ -6,7 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
-// Passport and Sanctum have different token relationships on the same account.
+// Passport's tokens belong to this model on the users table, apart from the web guard's User.
 class OAuthUser extends Authenticatable implements OAuthenticatable
 {
     use HasApiTokens;
