@@ -243,9 +243,9 @@ A user whose sign-in is off shows *This workspace is stopped because sign-in is 
 Each login is a Laravel session the API keeps in PostgreSQL, one per browser; the hub checks it with the API on every request. What ends a login, within 5 seconds and open chats included:
 
 - **Sign out** in the person's own menu: that browser's login, also any copy of its cookie.
-- **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end; the browser they changed it in stays signed in. Admins change their own password the same way.
-- **Reset password** on a person's page: all of their logins, and the new password shows once.
-- **Remove user**: their login account and all of its logins. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
+- **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end, and so do the tokens of every MCP client and `vinci:mcp-token` job of theirs; the browser they changed it in stays signed in. Admins change their own password the same way.
+- **Reset password** on a person's page: all of their logins and their OAuth tokens for the data MCP, and the new password shows once.
+- **Remove user**: their login account, all of its logins and its OAuth tokens. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
 - A login ends by itself in the browser 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server the login ends 7 days after the person's last request to the Laravel API itself (a login page, a consent page, a file download, the data model); the hub's checks only read it and do not extend it, so a copied cookie stops working then at the latest.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
@@ -847,6 +847,10 @@ Each note applies once: to the first upgrade that reaches that version. An insta
 #### Global settings read from the template
 
 Followers of Chat, Tools and Secrets, and of the model for new bots, now read the template's values instead of a copy. Nothing moves in the upgrade and nothing is to do by hand. The values earlier copies wrote into each user's own settings stay there, unused while they follow global; overriding a section later replaces them with the global values of that moment. Global secrets an older hub copied to a follower are no longer used: the template's own list is. The first hub start of this version marks these sections *in sync* for everyone who follows them, so an old *pending* or *failed* on them goes away. A rollback to an older version copies the sections again at its first start, as before.
+
+#### MCP tokens with scopes
+
+The data MCP server (`/mcp`) now requires the `mcp:use` scope, and access tokens last a day (refresh tokens 90 days) instead of a year. The upgrade's migration gives every registered MCP client and the `vinci:mcp-token` client that scope, and revokes the tokens issued without it. **Each MCP client that connected without asking for the scope reconnects once:** its next call gets a 401, and it opens the login and consent page again under the client it already registered. A client that asked for the scope, and every `vinci:mcp-token` token, keep working. Nothing to do by hand.
 
 #### Logins as Laravel sessions
 

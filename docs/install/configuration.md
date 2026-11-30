@@ -171,7 +171,7 @@ bun scripts/deploy.ts cloudflare destroy --zone <domain> --hostname <team>.<doma
 
 ### Connecting an MCP client
 
-Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Approving gives it access to all tables, fields, entries and relations. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
+Use the install's HTTPS origin with the path `/mcp` as a remote MCP server. The client registers automatically and opens Vinci login and consent. Approving gives it access to all tables, fields, entries and relations, with the `mcp:use` scope, which `/mcp` requires. Its access token lasts a day and the client renews it by itself with a refresh token, which lasts 90 days and is replaced on each renewal: a client unused for 90 days asks you to log in again. A user's password change, an admin's password reset, removing the user and turning off their sign-in end every token they gave an app, on its next call. Open `/oauth/apps` on the same install to disconnect an app. The API keeps its OAuth signing keys on the `oauth-keys` volume. Include that volume when moving an install to preserve outstanding access tokens.
 
 Applying the updated deployment provisions the data server for every person's daemon. Existing and new bots discover its tools as `vinci-data`.
 
@@ -191,7 +191,7 @@ curl --fail-with-body "$VINCI_URL/mcp" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-The token grants the same full data access as an approved OAuth app and expires after one year. To stop a job, revoke its label. This invalidates all tokens issued to that account with that label. Other labels and OAuth apps keep their access.
+The token grants the same full data access as an approved OAuth app and expires after one year. It ends earlier with the account's logins: a password change or reset, removing the user or turning off their sign-in revokes it, and the job needs a new one. To stop a job, revoke its label. This invalidates all tokens issued to that account with that label. Other labels and OAuth apps keep their access.
 
 ```sh
 docker compose exec -T api php artisan vinci:mcp-token "$VINCI_EMAIL" overnight --revoke
