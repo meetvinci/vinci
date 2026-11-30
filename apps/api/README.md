@@ -12,7 +12,8 @@ This app is the install's login and the store of everything Vinci keeps: the
 Laravel stores and guards ownership, uniqueness and integrity; the daemon decides product policy.
 
 - `daemons`: one row per daemon, a person's or the `template` (no user). `slug` names its containers, volumes and
-  owner socket. `users.is_admin` marks admins; an admin may have no daemon.
+  owner socket. Admins hold the `admin` role (Ladder, `user_role`), defined in `LadderServiceProvider`; only the
+  `admin` Gate (`$user->can('admin')`) answers who may administer. An admin may have no daemon.
 - The hub's routes behind `API_INTERNAL_TOKEN` (`InternalToken`): `/internal/daemons` (the people),
   `/internal/admins`, `/internal/users/{email}/password`, `/internal/pins`, `/internal/sections`, `/internal/adopted`,
   `/internal/start-sync` and `/internal/audit`.

@@ -24,7 +24,7 @@ class VinciDaemons extends Command
                 'email' => $daemon->user?->email,
                 'enabled' => $daemon->is_enabled,
                 'advanced' => $daemon->is_advanced,
-                'admin' => (bool) $daemon->user?->is_admin,
+                'admin' => (bool) $daemon->user?->can('admin'),
                 'daemon_token' => $daemon->is_enabled ? $daemon->daemonToken() : null,
             ]);
 

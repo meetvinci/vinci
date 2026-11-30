@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 // page refuses them, removing them deletes their account. An admin keeps their account and login either way.
 class Daemons
 {
-    public function __construct(private readonly Accounts $accounts) {}
+    public function __construct(private readonly Accounts $accounts, private readonly Tokens $tokens) {}
 
     /** @return list<array{slug: string, name: ?string, email: ?string, enabled: bool, advanced: bool, removed: bool, new: bool}> */
     public function list(): array
@@ -67,14 +67,22 @@ class Daemons
 
     // A create whose apply failed, taken back: the person is removed, and the account goes when the create made it and
     // it is not an admin. The apply may have made their volume, so the row stays, removed, and keeps the slug until
-    // `bun deploy.ts purge`, as a removal does: a later person never inherits that volume or a pin to its daemon.
+    // `bun deploy.ts purge`, as a removal does: a later person never inherits that volume or a pin to its daemon. An
+    // admin's account stays to administer: their login session too, for the panel, but their OAuth tokens (MCP
+    // clients, the CLI) end with their daemon.
     public function undo(Daemon $daemon, bool $withAccount): void
     {
         DB::transaction(function () use ($daemon, $withAccount) {
             $user = $daemon->user;
             $daemon->update(['user_id' => null, 'is_enabled' => false, 'removed_at' => now(), 'token_version' => $daemon->token_version + 1]);
 
-            if ($withAccount && $user !== null && ! $user->is_admin) {
+            if ($user === null) {
+                return;
+            }
+
+            if ($user->can('admin')) {
+                $this->tokens->revoke($user);
+            } elseif ($withAccount) {
                 $this->accounts->delete($user->email);
             }
         });
@@ -113,7 +121,7 @@ class Daemons
     // Whether this account may log in, as its daemon and admin role say: an admin always may.
     public function login(User $user, bool $isEnabled): void
     {
-        if ($isEnabled || $user->is_admin) {
+        if ($isEnabled || $user->can('admin')) {
             $this->accounts->enable($user);
         } else {
             $this->accounts->disable($user);

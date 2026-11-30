@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9bee838ce4d24669f43c91b83621d25d",
+    "content-hash": "c6d3557eebd2e3a026e6f5d6b1767146",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -738,6 +738,65 @@
             ],
             "time": "2025-03-06T22:45:56+00:00",
             "published-time": "2025-03-20T21:39:03+00:00"
+        },
+        {
+            "name": "eneadm/ladder",
+            "version": "v1.4.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/eneadm/ladder.git",
+                "reference": "7d826b5b24de944540652688cc30154b62eb8f29"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/eneadm/ladder/zipball/7d826b5b24de944540652688cc30154b62eb8f29",
+                "reference": "7d826b5b24de944540652688cc30154b62eb8f29",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "laravel/framework": "^12.0|^13.0",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "mockery/mockery": "^1.4",
+                "orchestra/testbench": "^10.0|^11.0",
+                "phpunit/phpunit": "^11.0|^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Ladder\\LadderServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Ladder\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Enea Dhiamandi",
+                    "email": "enea@dhiamandi.com"
+                }
+            ],
+            "description": "Feather light permissions for Laravel.",
+            "keywords": [
+                "permissions",
+                "roles"
+            ],
+            "support": {
+                "issues": "https://github.com/eneadm/ladder/issues",
+                "source": "https://github.com/eneadm/ladder"
+            },
+            "time": "2026-07-15T09:47:31+00:00",
+            "published-time": "2026-07-15T09:53:08+00:00"
         },
         {
             "name": "firebase/php-jwt",

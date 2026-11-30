@@ -17,7 +17,7 @@ Wire details of the hub, the owner socket and the daemon: [`api.md`](api.md).
 - The Laravel API (`apps/api`) is the only login. The hub checks the `vinci_session` cookie with it on every request.
 - The daemon never learns about users. Its owner is whoever the hub routes to it.
 - Laravel stores, the daemon decides. The API's PostgreSQL holds the people and admins, the hub's state and each daemon's rows (bots, settings, devices, pairing grants, credentials, telemetry). Product policy stays in the daemon.
-- The per-person unit is a **daemon**: one `daemons` row per person's daemon, plus `template` with no user. Its `slug` is the person's id and names `daemon-<slug>`, `data-<slug>` and `/ipc/<slug>/rpc.sock`. `users.is_admin` marks admins; an admin may have no daemon. Never name a new table, route or class "workspace".
+- The per-person unit is a **daemon**: one `daemons` row per person's daemon, plus `template` with no user. Its `slug` is the person's id and names `daemon-<slug>`, `data-<slug>` and `/ipc/<slug>/rpc.sock`. An admin is an account that holds Ladder's `admin` role (a `user_role` row), asked only through the API's `admin` Gate; an admin may have no daemon. Never name a new table, route or class "workspace".
 - A person's volume keeps only what is Pi's or the bots': Pi's stores (`data/bots/<botId>/runtime.sql`), `/data/pi` (`auth.json`, `models.json`), each bot's `data/bots/<botId>/mcp.json`, `data/avatars/`, the bot folders (`agents/`, on the sandbox disk) and `~/.agents`.
 - A Cloudflare Tunnel is optional: only a transport to Caddy for servers with no public address or open ports.
 
@@ -84,7 +84,7 @@ flowchart TB
 
 ### Admin panel and owner socket
 
-- `/admin*` is for accounts the API marks admin (`users.is_admin`). An admin is an account, not necessarily a person. The first admin comes from cloud-init or `vinci:daemon … --admin`; `vinci:admin <email>` makes another by hand.
+- `/admin*` is for accounts the API's `admin` Gate allows: those holding the `admin` role. An admin is an account, not necessarily a person. The first admin comes from cloud-init or `vinci:daemon … --admin`; `vinci:admin <email>` makes another by hand. When an admin's daemon is removed, the account stays to administer: its login session stays and its OAuth tokens are revoked.
   An admin with no daemon reaches only `/admin*`. `GET /admin/api/me` answers `hasWorkspace` from the same session answer, so the panel hides **Back to app** and offers to add the admin as a user with their email.
 - Pages are the `/admin` area of `apps/web`. `/admin/api/*` is the hub's JSON API: admins, people (written to the API, then applied by the provisioner), audit, global settings.
 - `/admin/api/users/<id>/rpc/*` relays to that person's owner socket. Same-origin POST only, pinned by server ID.
