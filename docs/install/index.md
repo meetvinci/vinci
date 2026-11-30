@@ -139,7 +139,7 @@ That is: pull the new images, back everyone up, switch to the new tag, then writ
 
 ## What you need
 
-- A Linux server: Ubuntu 24.04, x86, with Docker. 4 GB of memory fits up to 5 people; 8 GB fits about 13 (the global settings take one more person's share).
+- A Linux server: Ubuntu 24.04, x86, with Docker. 8 GB of memory fits up to 5 people; 16 GB fits about 20 (the global settings take one more person's share, and reading saved files up to 4 GB).
 - A hostname whose DNS you can point at the server (a Cloudflare account only for the optional tunnel).
 - An API key from a model provider (for example Anthropic or OpenAI) for each person, or one each person brings.
 
