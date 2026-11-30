@@ -80,12 +80,20 @@ class FileIndex
             ->where('f.owner', $owner)->whereIn('f.status', ['ready', 'partial'])
             ->when($tag !== null, fn ($q) => $q->whereJsonContains('f.tags', $tag))
             ->select('c.id', 'f.id as file_id', 'f.name', 'c.text', 'c.page');
+        $files = LibraryFile::where('owner', $owner)
+            ->when($tag !== null, fn ($q) => $q->whereJsonContains('tags', $tag));
         if ($mode === 'text') {
-            return $chunks->whereRaw('strpos(lower(c.text), lower(?)) > 0', [$query])
-                ->orderBy('f.created_at', 'desc')->orderBy('c.ordinal')->limit(20)->get()->all();
+            $passages = $chunks->whereRaw('strpos(lower(c.text), lower(?)) > 0', [$query])
+                ->orderBy('f.created_at', 'desc')->orderBy('c.ordinal')->limit(20)->get();
+            $metadata = $files->where(function ($q) use ($query) {
+                $q->whereRaw('strpos(lower(name), lower(?)) > 0', [$query])
+                    ->orWhereJsonContains('tags', mb_strtolower(trim($query)));
+            })->whereNotIn('id', $passages->pluck('file_id'))
+                ->orderByDesc('created_at')->orderBy('id')->limit(20)
+                ->get(['id as file_id', 'name', 'name as text', DB::raw('NULL as page')]);
+            return $metadata->toBase()->concat($passages)->take(20)->all();
         }
-        $eligible = LibraryFile::where('owner', $owner)->whereIn('status', ['ready', 'partial'])
-            ->when($tag !== null, fn ($q) => $q->whereJsonContains('tags', $tag))->pluck('id')->all();
+        $eligible = $files->whereIn('status', ['ready', 'partial'])->pluck('id')->all();
         if (!$eligible) {
             return [];
         }
