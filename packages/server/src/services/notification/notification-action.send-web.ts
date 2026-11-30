@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { generateRequestDetails } from 'web-push';
 import { notificationQueryWebPushKey } from './notification-query.web-push-key';
 import { NOTIFICATION } from './notification.constants';
-import { notificationBody } from './notification.utils';
+import { notificationBody, notificationTtlSeconds } from './notification.utils';
 import type { NotificationSendWebParams, NotificationServiceDeps } from '../../types/notification.types';
 import type { NotificationWebPushPayload } from '@repo/contracts/universal';
 
@@ -35,7 +35,7 @@ export async function notificationActionSendWeb(deps: NotificationServiceDeps, {
       try {
         const request = generateRequestDetails(subscription, JSON.stringify(payload), {
           vapidDetails: { subject, ...vapid },
-          TTL: NOTIFICATION.webPushTtlSeconds,
+          TTL: notificationTtlSeconds(item, Date.now()),
           urgency: 'high',
         });
 

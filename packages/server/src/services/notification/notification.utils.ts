@@ -13,6 +13,10 @@ export function notificationBody(item: NotificationItem) {
     .exhaustive();
 }
 
+export function notificationTtlSeconds({ expiresAt }: NotificationItem, now: number) {
+  return expiresAt === undefined ? NOTIFICATION.ttlSeconds : Math.max(0, Math.ceil((expiresAt - now) / 1000));
+}
+
 export function notificationItems(state: NotificationState) {
   return [...state.recent, ...state.pending];
 }
@@ -21,7 +25,6 @@ export function notificationActiveAt(presence: NotificationPresence) {
   return presence.seenAt - presence.idleMs;
 }
 
-// A computer left alone for a few minutes is not where the user is; a phone page only counts while it is visible.
 export function notificationIdleMs({ platform }: NotificationPresence) {
   return match(platform)
     .with('computer', () => NOTIFICATION.idleComputerMs)

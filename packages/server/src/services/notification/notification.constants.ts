@@ -8,7 +8,7 @@ export const NOTIFICATION = {
   holdMs: 15_000,
   webPushRetryMs: [2_000, 8_000],
   webPushKeyCredential: 'notification.web_push_vapid',
-  webPushTtlSeconds: 24 * 60 * 60,
+  ttlSeconds: 24 * 60 * 60,
   webPushTimeoutMs: 15_000,
   webPushSubject: 'mailto:push@vinci.invalid',
   webPushGoneStatuses: [404, 410],

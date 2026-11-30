@@ -1,7 +1,7 @@
 import { AVATAR } from '@repo/contracts/universal';
 import { log } from '@repo/logger/server';
 import { NOTIFICATION } from './notification.constants';
-import { notificationBody } from './notification.utils';
+import { notificationBody, notificationTtlSeconds } from './notification.utils';
 import type { NotificationSendParams, NotificationServiceDeps } from '../../types/notification.types';
 
 export async function notificationActionSend({ bots }: NotificationServiceDeps, { token, url, items }: NotificationSendParams): Promise<void> {
@@ -12,6 +12,7 @@ export async function notificationActionSend({ bots }: NotificationServiceDeps, 
     title: byId.get(item.botId)?.name,
     body: notificationBody(item),
     sound: 'default',
+    ttl: notificationTtlSeconds(item, Date.now()),
     mutableContent: true,
     data: {
       botId: item.botId,
