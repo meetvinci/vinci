@@ -19,6 +19,7 @@ import type { PluginService } from '../services/plugin/plugin.service';
 import type { RoutineService } from '../services/routine/routine.service';
 import type { SecretService } from '../services/secret/secret.service';
 import type { ServerService } from '../services/server/server.service';
+import type { SettingsService } from '../services/settings/settings.service';
 import type { SidebarSectionService } from '../services/sidebar-section/sidebar-section.service';
 import type { SkillService } from '../services/skill/skill.service';
 import type { SpeechService } from '../services/speech/speech.service';
@@ -44,6 +45,7 @@ export interface RpcContext extends RequestHeadersPluginContext, ResponseHeaders
   attachments: AttachmentService;
   avatars: AvatarService;
   auth: AuthService;
+  settings: SettingsService;
   credentials: CredentialsService;
   secrets: SecretService;
   isLocal: boolean;

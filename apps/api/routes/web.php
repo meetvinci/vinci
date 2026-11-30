@@ -15,6 +15,7 @@ use App\DaemonStore\Bots;
 use App\DaemonStore\Credentials;
 use App\DaemonStore\Daemons;
 use App\DaemonStore\Devices;
+use App\DaemonStore\GlobalSettings;
 use App\DaemonStore\PairingGrants;
 use App\DaemonStore\Settings;
 use App\DaemonStore\SidebarSections;
@@ -80,6 +81,8 @@ Route::prefix('internal/daemon')->middleware(DaemonToken::class)->group(function
     Route::get('credentials', [Credentials::class, 'index']);
     Route::put('credentials', [Credentials::class, 'update']);
     Route::post('credentials/read', [Credentials::class, 'read']);
+    Route::get('global', [GlobalSettings::class, 'index']);
+    Route::post('global/credentials/read', [GlobalSettings::class, 'read']);
     Route::get('devices', [Devices::class, 'index']);
     Route::delete('devices/{device}', [Devices::class, 'destroy'])->whereUuid('device');
     Route::put('devices/{device}/push', [Devices::class, 'push'])->whereUuid('device');

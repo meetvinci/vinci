@@ -1,4 +1,5 @@
 import * as StoreTypes from '../../types/store.types';
+import { storeGlobalRows } from './store-global.utils';
 import { storeDriverRequest } from './store.driver';
 import type { StoreServiceDeps } from '../../types/store.types';
 import type { z } from 'zod';
@@ -10,9 +11,10 @@ export async function storeActionLoad(deps: StoreServiceDeps): Promise<void> {
     path,
   }, schema);
 
-  const [settings, credentials, devices, bots, starts, preferences, sections] = await Promise.all([
+  const [settings, credentials, global, devices, bots, starts, preferences, sections] = await Promise.all([
     storeLoadRead('/settings', StoreTypes.storeSettings),
     storeLoadRead('/credentials', StoreTypes.storeCredentials),
+    storeLoadRead('/global', StoreTypes.storeGlobal),
     storeLoadRead('/devices', StoreTypes.storeDevices),
     storeLoadRead('/bots', StoreTypes.storeBots),
     storeLoadRead('/bot-starts', StoreTypes.storeBotStarts),
@@ -24,6 +26,7 @@ export async function storeActionLoad(deps: StoreServiceDeps): Promise<void> {
     settings: new Map(settings.map(({ key, value }) => [key, value])),
     credentials: new Map(credentials.map((row) => [row.key, row])),
     values: new Map(),
+    global: storeGlobalRows(global),
     devices: new Map(devices.map((row) => [row.id, row])),
     bots: new Map(bots.map((row) => [row.id, row])),
     starts: new Set(starts),

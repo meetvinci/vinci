@@ -56,6 +56,10 @@ export interface GlobalByParams extends GlobalUserParams {
   by: string;
 }
 
+export interface GlobalRefreshParams {
+  ids?: string[];
+}
+
 export interface GlobalApplyParams extends GlobalByParams {
   sections: UniversalTypes.AdminSectionId[];
   marker?: string;

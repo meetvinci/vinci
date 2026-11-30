@@ -23,6 +23,7 @@ const RPC_LOCAL_ALLOWLIST = {
   speech: { settings: true, configure: true },
   workspace: { export: true, import: true },
   secrets: { list: true, save: true, remove: true, settings: true, configure: true, export: true, import: true },
+  settings: { reload: true },
   credentials: { list: true, set: true },
   bots: { list: true, get: true, catalog: true, create: true, update: true, delete: true, swapModels: true, exportFiles: true, importFiles: true },
   avatars: { upload: true },

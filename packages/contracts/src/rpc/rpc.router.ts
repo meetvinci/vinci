@@ -111,6 +111,7 @@ import {
 import { routine, routineCreate, routineList, routineRemoveResult, routineTarget, routineUpdate } from '../types/routine.types';
 import { secretConfigure, secretExport, secretRemove, secretRules, secretSave, secretSettings, secretVoid } from '../types/secret.types';
 import { serverConfigure, serverInfo } from '../types/server.types';
+import { settingsReloaded } from '../types/settings.types';
 import {
   sidebarSection,
   sidebarSectionArrange,
@@ -186,6 +187,9 @@ export const contract = {
       .output(mcpAuthCancelResult),
     logout: ocFind.input(mcpAuthTarget).output(mcpAuthLogoutResult),
     status: ocFind.input(mcpAuthTarget).output(mcpAuthStatusResult),
+  },
+  settings: {
+    reload: ocAdmin.output(settingsReloaded),
   },
   credentials: {
     list: ocAuth.output(credentialsList),

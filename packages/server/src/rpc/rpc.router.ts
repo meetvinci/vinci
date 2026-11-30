@@ -22,6 +22,7 @@ import { providers } from './rpc.providers';
 import { routines } from './rpc.routines';
 import { secrets } from './rpc.secrets';
 import { rpcServer } from './rpc.server';
+import { settings } from './rpc.settings';
 import { sidebarSections } from './rpc.sidebar-sections';
 import { skills } from './rpc.skills';
 import { speech } from './rpc.speech';
@@ -48,6 +49,7 @@ export const router = rpcRouter.router({
   notifications,
   conversation,
   sidebarSections,
+  settings,
   credentials,
   secrets,
   pairing,

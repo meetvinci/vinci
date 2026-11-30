@@ -2,6 +2,7 @@ import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
 import { globalActionCopy } from './global-action.copy';
+import { globalActionRefresh } from './global-action.refresh';
 import { globalActionSave } from './global-action.save';
 import { globalQueryPreview } from './global-query.preview';
 import { GLOBAL } from './global.constants';
@@ -23,7 +24,13 @@ export async function globalActionApply(deps: GlobalTypes.GlobalServiceDeps, { i
         await globalActionSave(deps, { change: (file) => globalWithSection(file, id, section, { mode: 'global', sync: 'pending' }) });
       }
 
-      await globalActionSave(deps, { change: (file) => (globalSectionState(file, id, section).mode === 'global' ? globalWithSection(file, id, section, { mode: 'global', sync: 'pending' }) : file) });
+      const isRead = GLOBAL.readSections.has(section);
+
+      await globalActionSave(deps, { change: (file) => (globalSectionState(file, id, section).mode === 'global' ? globalWithSection(file, id, section, { mode: 'global', sync: isRead ? 'in-sync' : 'pending' }) : file) });
+
+      if (isRead) {
+        return;
+      }
 
       if (!user || globalSectionState(deps.state.file, id, section).mode !== 'global') {
         return;
@@ -54,5 +61,9 @@ export async function globalActionApply(deps: GlobalTypes.GlobalServiceDeps, { i
         error: failure,
       });
     });
+
+    if (user) {
+      await globalActionRefresh(deps, { ids: [id] });
+    }
   });
 }

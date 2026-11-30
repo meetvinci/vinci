@@ -21,6 +21,7 @@ export const GLOBAL = {
       ],
     },
   ] satisfies { id: AdminSectionId; procedures: string[] }[],
+  readSections: new Set<AdminSectionId>(['chat']),
   reads: ['list', 'settings', 'session'],
   ownWrites: ['secrets/remove'],
   errorMaxLength: 300,

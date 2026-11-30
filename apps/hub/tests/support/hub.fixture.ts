@@ -37,6 +37,9 @@ function hubFixtureConfig(base: number) {
     web: `http://127.0.0.1:${ports.web}`,
     daemons: { alice: `http://127.0.0.1:${ports.alice}`, bob: `http://127.0.0.1:${ports.bob}` },
     template: `http://127.0.0.1:${ports.template}`,
+    // The real API that also gets the global settings modes this suite's hub saves, so its daemons read the template's rows by them.
+    // SAFETY: null widened to the one object HUB_GLOBAL_FIXTURE sets.
+    sectionsApi: null as { url: string; internalToken: string } | null,
     emails: { alice: 'alice@team.example', bob: 'bob@team.example' },
     admin: 'root@team.example',
     byHand: `http://127.0.0.1:${ports.byHand}`,
@@ -52,7 +55,7 @@ export const HUB_FIXTURE = hubFixtureConfig(HUB_PORT_BASE);
 
 export const HUB_ADMIN_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 10);
 
-export const HUB_GLOBAL_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 20);
+export const HUB_GLOBAL_FIXTURE = { ...hubFixtureConfig(HUB_PORT_BASE + 20), sectionsApi: { url: HUB_API.url, internalToken: HUB_API.internalToken } };
 
 export const HUB_RELAY_FIXTURE = hubFixtureConfig(HUB_PORT_BASE + 30);
 

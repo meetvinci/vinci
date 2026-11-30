@@ -16,9 +16,7 @@ export async function globalActionCopy(deps: GlobalTypes.GlobalServiceDeps, { us
       await person.providers.import(keys);
       await person.models.configure(settings);
     })
-    .with('chat', async () => {
-      await person.conversation.configure(await template.conversation.settings());
-    })
+    .with('chat', () => undefined)
     .with('tools', async () => {
       const [
         { approvalRules, approvalTimeoutMinutes, policy },

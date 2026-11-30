@@ -1,9 +1,7 @@
-import { secretRules } from '@repo/contracts/universal';
 import { SECRET } from './secret.constants';
+import { secretRulesParse } from './secret.utils';
 import type { SecretServiceDeps } from '../../types/secret.types';
 
 export async function secretQueryRules({ settings }: SecretServiceDeps) {
-  const stored = await settings.queries.get({ keys: [SECRET.rulesSetting] });
-
-  return secretRules.parse(JSON.parse(stored.find(({ key }) => key === SECRET.rulesSetting)?.value ?? '[]'));
+  return secretRulesParse(await settings.queries.get({ keys: [SECRET.rulesSetting] }));
 }

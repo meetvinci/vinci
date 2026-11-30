@@ -303,7 +303,14 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
       .with({ method: 'GET', kind: 'sections' }, () => (state.isSectionsBroken ? reply(500, {}) : reply(200, z.object({}).loose().parse(state.sections))))
       .with({ method: 'PUT', kind: 'sections' }, () => {
         state.sections = json();
-        reply(200, { saved: true });
+
+        match(config.sectionsApi)
+          .with(null, () => reply(200, { saved: true }))
+          .otherwise(({ url: apiUrl, internalToken }) => void fetch(`${apiUrl}/internal/sections`, {
+            method: 'PUT',
+            headers: { authorization: `Bearer ${internalToken}`, 'content-type': 'application/json', accept: 'application/json' },
+            body,
+          }).then(async (saved) => reply(saved.status, await saved.json())));
       })
       .with({ method: 'POST', kind: 'adopted' }, () => {
         z.object({ slugs: z.array(z.string()) }).parse(json()).slugs.forEach((slug) => fresh.delete(slug));
