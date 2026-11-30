@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\OAuthUser;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Laravel\Passport\ClientRepository;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -15,7 +15,7 @@ class VinciMcpToken extends Command
 
     public function handle(ClientRepository $clients): int
     {
-        $user = OAuthUser::where('email', strtolower(trim($this->argument('email'))))->first();
+        $user = User::where('email', strtolower(trim($this->argument('email'))))->first();
         $name = trim($this->argument('name'));
         if (!$user || $name === '' || mb_strlen($name) > 255) {
             $this->output->getErrorStyle()->writeln('Supply an existing account and a token label of 1 to 255 characters.');
@@ -23,7 +23,7 @@ class VinciMcpToken extends Command
         }
 
         if ($this->option('revoke')) {
-            $user->tokens()->where('client_id', $clients->personalAccessClient('oauth')->getKey())
+            $user->tokens()->where('client_id', $clients->personalAccessClient('users')->getKey())
                 ->where('name', $name)->where('revoked', false)->update(['revoked' => true]);
             return self::SUCCESS;
         }
