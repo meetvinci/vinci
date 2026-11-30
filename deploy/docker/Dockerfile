@@ -221,6 +221,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /usr/local/bin/uv
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr tesseract-ocr-eng tesseract-ocr-por tesseract-ocr-deu \
     libreoffice-writer libreoffice-calc libreoffice-impress libglib2.0-0 libgl1 \
+    fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/indexer/pyproject.toml apps/indexer/uv.lock ./

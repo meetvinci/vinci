@@ -7,9 +7,11 @@ dependencies = [
   "torch==2.15.0",
   "torchvision==0.29.2",
   "docling==2.145.0",
-  "pypdf[crypto]==6.21.4",
+  "pypdfium2==5.14.0",
   "pillow==13.0.0",
   "openpyxl==3.1.5",
+  "faster-whisper==1.2.1",
+  "av==19.0.2",
 ]
 
 [tool.uv.sources]
