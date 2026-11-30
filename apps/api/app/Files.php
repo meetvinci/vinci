@@ -3,7 +3,6 @@
 namespace App;
 
 use App\Jobs\IndexFile;
-use App\Models\Daemon;
 use App\Models\LibraryFile;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -26,11 +25,12 @@ class Files extends Controller
     private const TAGS = ['tags' => ['array', 'list', 'max:20'], 'tags.*' => ['required', 'string', 'max:50']];
     public const MAX_BYTES = 50 * 1024 * 1024;
 
-    // Files belong to the account's daemon, by its slug: only a person whose daemon is enabled has a library.
-    private function owner(string $email): string
+    // Files belong to the account's daemon, by its slug: only a user (the `user` Gate) has a library.
+    private function owner(User $user): string
     {
-        return Daemon::query()->where('is_enabled', true)->whereNull('removed_at')
-            ->whereHas('user', fn ($query) => $query->where('email', $email))->value('slug') ?? abort(403);
+        abort_unless($user->can('user'), 403);
+
+        return $user->daemon->slug;
     }
 
     public function upload(Request $request): array
@@ -42,7 +42,7 @@ class Files extends Controller
         ]);
         $ticket = [
             'purpose' => 'files.upload', 'id' => (string) Str::uuid(), 'account' => $request->user()->getAuthIdentifier(),
-            'owner' => $this->owner($request->user()->email), 'name' => $input['filename'], 'size' => (int) $input['size'],
+            'owner' => $this->owner($request->user()), 'name' => $input['filename'], 'size' => (int) $input['size'],
             'tags' => $this->tags($input['tags'] ?? []), 'expires' => now()->addMinutes(10)->timestamp,
         ];
         return ['upload_url' => rtrim(config('app.url'), '/').'/api/files/upload-content',
@@ -59,7 +59,7 @@ class Files extends Controller
         abort_unless(is_array($ticket) && ($ticket['purpose'] ?? null) === 'files.upload' && isset($ticket['expires'], $ticket['owner'], $ticket['account'], $ticket['size'], $ticket['id'])
             && $ticket['expires'] >= time() && $ticket['size'] <= self::MAX_BYTES, 403);
         $account = User::findOrFail($ticket['account']);
-        abort_unless($this->owner($account->email) === $ticket['owner'], 403);
+        abort_unless($this->owner($account) === $ticket['owner'], 403);
         $length = $request->header('Content-Length');
         abort_if($length !== null && (int) $length !== $ticket['size'], 422, 'File size differs from the requested upload.');
         $stream = $request->getContent(true);
@@ -79,7 +79,7 @@ class Files extends Controller
             return DB::transaction(function () use ($file, $account, $stream) {
                 DB::statement('SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 1))', [$file->owner]);
                 $active = User::whereKey($account->getKey())->whereNull('disabled_at')->sharedLock()->first();
-                abort_unless($active && $this->owner($active->email) === $file->owner, 403);
+                abort_unless($active && $this->owner($active) === $file->owner, 403);
                 DB::statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 2))', [$file->id]);
                 if ($saved = LibraryFile::find($file->id)) {
                     return $this->present($saved);
@@ -98,7 +98,7 @@ class Files extends Controller
     public function index(Request $request): array
     {
         $input = $request->validate(['tag' => ['string', 'max:50'], 'page' => ['integer', 'min:1']]);
-        $page = LibraryFile::where('owner', $this->owner($request->user()->email))
+        $page = LibraryFile::where('owner', $this->owner($request->user()))
             ->when(isset($input['tag']), fn ($q) => $q->whereJsonContains('tags', mb_strtolower(trim($input['tag']))))
             ->orderByDesc('created_at')->orderBy('id')->simplePaginate(50, ['*'], 'page', $input['page'] ?? 1);
         return ['data' => array_map($this->present(...), $page->items()), 'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null];
@@ -122,7 +122,7 @@ class Files extends Controller
     public function tag(Request $request): array
     {
         $input = $request->validate(['file_id' => ['required', 'uuid'], ...self::TAGS, 'tags' => ['present', 'array', 'list', 'max:20']]);
-        $file = LibraryFile::where('owner', $this->owner($request->user()->email))->findOrFail($input['file_id']);
+        $file = LibraryFile::where('owner', $this->owner($request->user()))->findOrFail($input['file_id']);
         $file->update(['tags' => $this->tags($input['tags'])]);
         return $this->present($file);
     }
@@ -131,7 +131,7 @@ class Files extends Controller
     {
         $id = $request->validate(['file_id' => ['required', 'uuid']])['file_id'];
         return DB::transaction(function () use ($request, $id) {
-            $file = LibraryFile::where('owner', $this->owner($request->user()->email))->lockForUpdate()->findOrFail($id);
+            $file = LibraryFile::where('owner', $this->owner($request->user()))->lockForUpdate()->findOrFail($id);
             if ($file->status === 'failed') {
                 $file->update(['status' => 'pending']);
                 IndexFile::dispatch($id)->onConnection('database')->onQueue('files');
@@ -143,7 +143,7 @@ class Files extends Controller
     public function search(Request $request): array
     {
         $input = $request->validate(['query' => ['required', 'string', 'max:1000'], 'mode' => ['in:text,semantic'], 'tag' => ['string', 'max:50']]);
-        $hits = app(FileIndex::class)->search($this->owner($request->user()->email), $input['query'], $input['mode'] ?? 'semantic',
+        $hits = app(FileIndex::class)->search($this->owner($request->user()), $input['query'], $input['mode'] ?? 'semantic',
             isset($input['tag']) ? mb_strtolower(trim($input['tag'])) : null);
         return array_map(fn ($hit) => ['file_id' => $hit->file_id, 'name' => $hit->name, 'text' => $hit->text,
             'page' => $hit->page, 'download_url' => $this->downloadUrl($hit->file_id)], $hits);
@@ -151,7 +151,7 @@ class Files extends Controller
 
     public function content(Request $request, string $id)
     {
-        $file = LibraryFile::where('owner', $this->owner($request->user()->email))->findOrFail($id);
+        $file = LibraryFile::where('owner', $this->owner($request->user()))->findOrFail($id);
         return LibraryFile::disk()->download($file->objectKey(), $file->name, [
             'Content-Type' => $file->mime_type, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
