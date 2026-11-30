@@ -134,7 +134,7 @@ describe('global settings and the template workspace', () => {
     const { emails } = HUB_GLOBAL_FIXTURE;
     const override = (section = 'chat') => hubAdminTestWrite(tokens.bob, `/hub/sections/${section}/override`, { body: {} });
 
-    await relay(tokens.root, 'bob', 'conversation/configure', { whenBusy: 'reject' });
+    await relay(tokens.root, 'bob', 'conversation/configure', { whenBusy: 'steer' });
     await hubAdminTestBack(tokens.root, 'bob', 'chat');
 
     const normal = await override();
