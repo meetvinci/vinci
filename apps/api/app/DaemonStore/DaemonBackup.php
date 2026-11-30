@@ -43,11 +43,12 @@ class DaemonBackup
     private const SERVER_ID = 'server.id';
 
     // Fails when the schema has a table with a daemon_id this class does not handle, or lost one it names, so a new
-    // daemon_* table is never silently left out of backups.
+    // daemon_* table is never silently left out of backups. Only the app's own schema: people name the columns of
+    // their tables in `data`, and one called daemon_id there is not a daemon's row.
     private static function assertCovered(): void
     {
-        $found = collect(DB::select("SELECT table_schema, table_name FROM information_schema.columns WHERE column_name = 'daemon_id' AND table_schema NOT IN ('pg_catalog', 'information_schema')"))
-            ->map(fn (object $column) => $column->table_schema === 'public' ? $column->table_name : "{$column->table_schema}.{$column->table_name}");
+        $found = collect(DB::select("SELECT table_name FROM information_schema.columns WHERE column_name = 'daemon_id' AND table_schema = 'public'"))
+            ->pluck('table_name');
         $known = collect([...self::RESTORED, ...self::KEPT]);
         $unhandled = $found->diff($known);
         $gone = $known->diff($found);

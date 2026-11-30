@@ -22,7 +22,7 @@ class SidebarSections extends DaemonStore
     public function store(Request $request)
     {
         $input = $request->validate([
-            'id' => ['required', DaemonStore::UUID],
+            'id' => ['required', 'uuid'],
             'name' => ['required', ...self::NAME],
             'rank' => ['required', 'integer'],
             'updated_at' => DaemonStore::MS,
@@ -58,7 +58,7 @@ class SidebarSections extends DaemonStore
     {
         $input = $request->validate([
             'section_ids' => ['present', 'array', 'max:1000'],
-            'section_ids.*' => ['required', DaemonStore::UUID, 'distinct'],
+            'section_ids.*' => ['required', 'uuid', 'distinct'],
             'updated_at' => DaemonStore::MS,
         ]);
 

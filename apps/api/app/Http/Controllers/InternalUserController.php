@@ -13,21 +13,14 @@ class InternalUserController
 
     public function password(string $email): JsonResponse
     {
-        return $this->guard(function () use ($email) {
-            $user = $this->accounts->find($email);
-
-            return $user === null
-                ? response()->json(['message' => 'No such account.'], 404)
-                : response()->json(['password' => $this->accounts->resetPassword($user)]);
-        });
-    }
-
-    private function guard(callable $action): JsonResponse
-    {
         try {
-            return $action();
+            $user = $this->accounts->find($email);
         } catch (InvalidArgumentException $error) {
             return response()->json(['message' => $error->getMessage()], 422);
         }
+
+        return $user === null
+            ? response()->json(['message' => 'No such account.'], 404)
+            : response()->json(['password' => $this->accounts->resetPassword($user)]);
     }
 }

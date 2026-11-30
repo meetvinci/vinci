@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 // rows(), which is scoped to the daemon the token named: no route takes a daemon from its input.
 abstract class DaemonStore extends Controller
 {
-    public const UUID = 'uuid';
-
     public const MS = ['integer', 'min:0'];
 
     public function callAction($method, $parameters)

@@ -32,7 +32,7 @@ class Bots extends DaemonStore
     public function store(Request $request)
     {
         $input = $request->validate([
-            'id' => ['required', DaemonStore::UUID],
+            'id' => ['required', 'uuid'],
             ...$this->fields('required'),
             'created_at' => DaemonStore::MS,
         ]);
@@ -48,7 +48,7 @@ class Bots extends DaemonStore
     {
         $input = $request->validate([
             'bots' => ['required', 'array', 'min:1', 'max:1000'],
-            'bots.*.id' => ['required', DaemonStore::UUID, 'distinct'],
+            'bots.*.id' => ['required', 'uuid', 'distinct'],
             ...collect($this->fields('sometimes'))->mapWithKeys(fn ($rule, $field) => ["bots.*.{$field}" => $rule])->all(),
         ]);
 

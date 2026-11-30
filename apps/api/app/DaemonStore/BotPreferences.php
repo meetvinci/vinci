@@ -16,7 +16,7 @@ class BotPreferences extends DaemonStore
         'is_pinned' => ['sometimes', 'boolean'],
         'is_hidden' => ['sometimes', 'boolean'],
         'rank' => ['sometimes', 'nullable', 'integer'],
-        'section_id' => ['sometimes', 'nullable', DaemonStore::UUID],
+        'section_id' => ['sometimes', 'nullable', 'uuid'],
         'is_muted' => ['sometimes', 'boolean'],
         'muted_until' => ['sometimes', 'nullable', 'integer', 'min:0'],
         'read_through_entry_id' => ['sometimes', 'integer', 'min:0'],
@@ -45,9 +45,9 @@ class BotPreferences extends DaemonStore
     {
         $input = $request->validate([
             'bot_ids' => ['present', 'array', 'max:1000'],
-            'bot_ids.*' => ['required', DaemonStore::UUID, 'distinct'],
+            'bot_ids.*' => ['required', 'uuid', 'distinct'],
             'is_pinned' => ['required', 'boolean'],
-            'section_id' => ['sometimes', 'nullable', DaemonStore::UUID],
+            'section_id' => ['sometimes', 'nullable', 'uuid'],
             'updated_at' => DaemonStore::MS,
         ]);
         $this->found($input['bot_ids'], $input['section_id'] ?? null);

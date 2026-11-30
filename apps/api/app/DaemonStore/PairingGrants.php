@@ -19,7 +19,7 @@ class PairingGrants extends DaemonStore
     {
         $input = $request->validate([
             'pin_hash' => self::HASH,
-            'issued_by' => ['present', 'nullable', DaemonStore::UUID],
+            'issued_by' => ['present', 'nullable', 'uuid'],
             'expires_at' => DaemonStore::MS,
             'now' => DaemonStore::MS,
         ]);
@@ -49,7 +49,7 @@ class PairingGrants extends DaemonStore
             'now' => DaemonStore::MS,
             'max_failed_attempts' => ['required', 'integer', 'min:1', 'max:100'],
             'device' => ['required', 'array:id,name,token_hash,created_at'],
-            'device.id' => ['required', DaemonStore::UUID],
+            'device.id' => ['required', 'uuid'],
             'device.name' => ['required', 'string', 'max:255'],
             'device.token_hash' => self::HASH,
             'device.created_at' => DaemonStore::MS,

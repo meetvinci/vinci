@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Accounts\Accounts;
+use App\Accounts\Daemons;
 use App\Models\Daemon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 // Gives an existing account its daemon, by hand: the first admin at install, and the development stack. The admin
 // panel does the same through the hub.
@@ -15,10 +17,15 @@ class VinciDaemon extends Command
 
     protected $description = 'Create or update the daemon of an account';
 
-    public function handle(Accounts $accounts): int
+    public function handle(Accounts $accounts, Daemons $daemons): int
     {
         $slug = $this->argument('slug');
-        $user = $accounts->find($this->argument('email'));
+
+        try {
+            $user = $accounts->find($this->argument('email'));
+        } catch (InvalidArgumentException) {
+            $user = null;
+        }
 
         if (! preg_match(Daemon::SLUG, $slug) || $slug === Daemon::TEMPLATE || $user === null) {
             $this->error('Supply a daemon slug (not template) and the email of an existing account.');
@@ -40,14 +47,15 @@ class VinciDaemon extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($slug, $user) {
-            Daemon::query()->updateOrCreate(['user_id' => $user->getKey()], [
-                'slug' => $slug,
-                'name' => $this->option('name') ?? $user->name,
+        DB::transaction(function () use ($slug, $user, $own, $daemons) {
+            // Run again, it keeps the name and the advanced flag the admin panel may have changed since.
+            $daemon = $own ?? new Daemon(['slug' => $slug, 'user_id' => $user->getKey(), 'name' => $user->name]);
+            $daemon->fill([
                 'is_enabled' => true,
-                'is_advanced' => (bool) $this->option('advanced'),
-                'removed_at' => null,
-            ]);
+                ...($this->option('name') === null ? [] : ['name' => $this->option('name')]),
+                ...($this->option('advanced') ? ['is_advanced' => true] : []),
+            ])->save();
+            $daemons->login($user, true);
 
             if ($this->option('admin')) {
                 $user->forceFill(['is_admin' => true])->save();

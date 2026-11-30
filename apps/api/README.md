@@ -24,8 +24,9 @@ Laravel stores and guards ownership, uniqueness and integrity; the daemon decide
   `GET /internal/daemon` hands the daemon; the daemon store refuses it.
 - Commands: `vinci:user <email>` (an account, its password printed once), `vinci:daemon <slug> <email> [--admin]
   [--advanced] [--name=…]` (give an account a daemon), `vinci:admin <email> [--remove]`, `vinci:daemons` (every daemon
-  with its token, as JSON, for `bun deploy.ts apply`), `vinci:daemons-new`, `vinci:purge-daemon <slug>` and
-  `vinci:purge-files <slug>`.
+  with its token, as JSON, for `bun deploy.ts apply`), `vinci:daemons-new`, `vinci:daemon-export <slug>` and
+  `vinci:daemon-import <slug>` (one daemon's rows as JSON lines on stdout and from stdin, for `bun deploy.ts backup`
+  and `restore`, with that daemon stopped), `vinci:purge-daemon <slug>` and `vinci:purge-files <slug>`.
 
 See "Login with Vinci accounts" in `docs/install/install.md` and `.agents/references/team-workspace.md`.
 

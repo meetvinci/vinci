@@ -54,14 +54,14 @@ class Telemetry extends DaemonStore
             'id' => (string) Str::uuid7(),
             'bot_id' => $bot,
             'span_id' => $span['id'],
-            ...collect($span)->except('id')->all(),
+            ...array_map(self::exact(...), collect($span)->except('id')->all()),
         ]), $input['spans']));
 
         DB::table(self::METRICS)->insertOrIgnore(array_map(fn (array $metric) => $this->owned([
             'id' => (string) Str::uuid7(),
             'bot_id' => $bot,
             'scope' => $input['scope'],
-            ...$metric,
+            ...array_map(self::exact(...), $metric),
         ]), $input['metrics']));
 
         return response()->noContent();
@@ -95,11 +95,11 @@ class Telemetry extends DaemonStore
         }
         if (isset($query['start_min'])) {
             $conditions[] = 'started_ms >= ?';
-            $params[] = $query['start_min'];
+            $params[] = self::exact($query['start_min']);
         }
         if (isset($query['start_max'])) {
             $conditions[] = 'started_ms <= ?';
-            $params[] = $query['start_max'];
+            $params[] = self::exact($query['start_max']);
         }
         if ($query['errors'] ?? false) {
             $conditions[] = "EXISTS (SELECT 1 FROM spans failed WHERE failed.trace_id = heads.trace_id AND failed.status->>'status' = 'error')";
@@ -113,7 +113,7 @@ class Telemetry extends DaemonStore
             [$startedMs, $traceId] = array_pad((array) json_decode($query['cursor'], true), 2, null);
             abort_unless(is_numeric($startedMs) && is_string($traceId), 422);
             $conditions[] = '(started_ms < ? OR (started_ms = ? AND trace_id COLLATE "C" > ?))';
-            array_push($params, $startedMs, $startedMs, $traceId);
+            array_push($params, self::exact($startedMs), self::exact($startedMs), $traceId);
         }
 
         $where = $conditions === [] ? 'TRUE' : implode(' AND ', $conditions);
@@ -171,6 +171,12 @@ class Telemetry extends DaemonStore
 
         return DB::select('SELECT '.self::SPAN_COLUMNS." FROM ({$scope}) spans WHERE trace_id IN ({$placeholders}) ORDER BY started_ms, span_id COLLATE \"C\"",
             [...$params, ...$traceIds]);
+    }
+
+    // A float bound as is goes through PHP's 14-digit string cast; json_encode keeps every digit.
+    private static function exact(mixed $value): mixed
+    {
+        return is_float($value) ? json_encode($value) : $value;
     }
 
     /** @return array{string, array<int, string>} */

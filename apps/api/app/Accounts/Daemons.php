@@ -107,14 +107,7 @@ class Daemons
     // and must not go to someone new. Its daemon token ends.
     public function remove(Daemon $daemon): void
     {
-        DB::transaction(function () use ($daemon) {
-            $user = $daemon->user;
-            $daemon->update(['user_id' => null, 'is_enabled' => false, 'removed_at' => now(), 'token_version' => $daemon->token_version + 1]);
-
-            if ($user !== null && ! $user->is_admin) {
-                $this->accounts->delete($user->email);
-            }
-        });
+        $this->undo($daemon, true);
     }
 
     // Whether this account may log in, as its daemon and admin role say: an admin always may.
