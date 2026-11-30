@@ -25,7 +25,7 @@ class InternalSessionController
 
         return response()->json([
             'email' => $user->email,
-            'admin' => $user->is_admin,
+            'admin' => $user->can('admin'),
             'daemon' => $daemon === null ? null : ['slug' => $daemon->slug, 'name' => $daemon->name, 'enabled' => $daemon->is_enabled, 'advanced' => $daemon->is_advanced],
         ]);
     }

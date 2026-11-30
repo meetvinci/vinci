@@ -3,9 +3,12 @@
 namespace App\Accounts;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-// Who may use the admin panel: accounts with is_admin, with or without a daemon of their own. There is always one.
+// Who may use the admin panel: accounts that hold the `admin` role, with or without a daemon of their own, as the
+// `admin` Gate answers. There is always one.
 class Admins
 {
     public function __construct(private readonly Accounts $accounts, private readonly Daemons $daemons) {}
@@ -13,7 +16,7 @@ class Admins
     /** @return list<string> */
     public function list(): array
     {
-        return User::query()->where('is_admin', true)->orderBy('email')->pluck('email')->all();
+        return self::admins(User::query())->pluck('email')->all();
     }
 
     /**
@@ -26,7 +29,7 @@ class Admins
         return DB::transaction(function () use ($email) {
             $account = $this->accounts->ensure($email, null);
             $user = $this->accounts->find($email);
-            $user->forceFill(['is_admin' => true])->save();
+            $user->roles()->updateOrCreate(['role' => 'admin']);
             $this->accounts->enable($user);
 
             return $account;
@@ -37,7 +40,8 @@ class Admins
     public function remove(string $email): ?string
     {
         return DB::transaction(function () use ($email) {
-            $admins = User::query()->where('is_admin', true)->lockForUpdate()->pluck('email');
+            // Every account is locked, so two removals at once cannot leave no admin.
+            $admins = self::admins(User::query()->lockForUpdate())->pluck('email');
             $email = Accounts::normalize($email);
 
             if (! $admins->contains($email)) {
@@ -49,7 +53,7 @@ class Admins
             }
 
             $user = $this->accounts->find($email);
-            $user->forceFill(['is_admin' => false])->save();
+            $user->roles()->where('role', 'admin')->delete();
             $daemon = $user->daemon;
 
             if ($daemon === null) {
@@ -60,5 +64,11 @@ class Admins
 
             return null;
         });
+    }
+
+    /** @return Collection<int, User> */
+    private static function admins(Builder $query): Collection
+    {
+        return $query->with('roles')->orderBy('email')->get()->filter(fn (User $user) => $user->can('admin'))->values();
     }
 }

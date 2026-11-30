@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Accounts\Accounts;
+use App\Accounts\Admins;
 use App\Accounts\Daemons;
 use App\Models\Daemon;
 use Illuminate\Console\Command;
@@ -17,7 +18,7 @@ class VinciDaemon extends Command
 
     protected $description = 'Create or update the daemon of an account';
 
-    public function handle(Accounts $accounts, Daemons $daemons): int
+    public function handle(Accounts $accounts, Admins $admins, Daemons $daemons): int
     {
         $slug = $this->argument('slug');
 
@@ -47,7 +48,7 @@ class VinciDaemon extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($slug, $user, $own, $daemons) {
+        DB::transaction(function () use ($slug, $user, $own, $admins, $daemons) {
             // Run again, it keeps the name and the advanced flag the admin panel may have changed since.
             $daemon = $own ?? new Daemon(['slug' => $slug, 'user_id' => $user->getKey(), 'name' => $user->name]);
             $daemon->fill([
@@ -58,7 +59,7 @@ class VinciDaemon extends Command
             $daemons->login($user, true);
 
             if ($this->option('admin')) {
-                $user->forceFill(['is_admin' => true])->save();
+                $admins->add($user->email);
             }
         });
 
