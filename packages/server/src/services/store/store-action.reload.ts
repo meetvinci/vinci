@@ -16,7 +16,7 @@ export function storeActionReload(deps: StoreServiceDeps): Promise<void> {
       path: '/global',
     }, storeGlobal), deps.rows.global);
 
-    if (next.modes === deps.rows.global.modes) {
+    if (next.modes.join(' ') === deps.rows.global.modes.join(' ')) {
       deps.rows.global = next;
     } else {
       await storeActionLoad(deps);

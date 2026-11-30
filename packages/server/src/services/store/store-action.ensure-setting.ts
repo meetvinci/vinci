@@ -15,7 +15,7 @@ export function storeActionEnsureSetting(deps: StoreServiceDeps, record: StoreSe
       ...deps,
       method: 'POST',
       path: '/settings/ensure',
-      body: { ...record, updatedAt: Date.now() },
+      body: { ...record, updatedAt: Date.now(), modes: deps.rows.global.modes },
     }, storeSetting);
 
     deps.rows.settings.set(saved.key, saved.value);

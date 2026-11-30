@@ -34,6 +34,8 @@ class Credentials extends DaemonStore
     // A null value removes the credential.
     public function update(Request $request)
     {
+        $this->requireSameModes($request);
+
         $input = $request->validate(['key' => self::KEY, 'value' => ['present', 'nullable', 'string'], 'updated_at' => DaemonStore::MS]);
 
         if ($input['value'] === null) {

@@ -9,8 +9,8 @@ export async function secretQueryRules({ settings }: SecretServiceDeps) {
     settings.queries.own({ keys: [SECRET.rulesSetting] }),
   ]);
 
-  const global = secretRulesParse(shared).filter(({ isGlobal }) => isGlobal === true);
+  const global = secretRulesParse(shared.at(0)?.value).filter(({ isGlobal }) => isGlobal === true);
   const names = new Set(global.map(({ name }) => name));
 
-  return [...secretRulesParse(own).filter(({ name, isGlobal }) => isGlobal !== true && !names.has(name)), ...global];
+  return [...secretRulesParse(own.at(0)?.value).filter(({ name, isGlobal }) => isGlobal !== true && !names.has(name)), ...global];
 }

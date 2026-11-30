@@ -21,6 +21,7 @@ import { storeActionSetSettings } from './store-action.set-settings';
 import { storeActionSetWebPush } from './store-action.set-web-push';
 import { storeActionUpdateBots } from './store-action.update-bots';
 import { storeActionUpdateSection } from './store-action.update-section';
+import { storeActionUpdateSetting } from './store-action.update-setting';
 import { storeQueryDaemon } from './store-query.daemon';
 import { storeQueryOwnSettings } from './store-query.own-settings';
 import { storeQuerySettings } from './store-query.settings';
@@ -45,7 +46,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
       starts: new Set(),
       preferences: new Map(),
       sections: new Map(),
-      global: { modes: '', settings: new Map(), credentials: new Map(), values: new Map() },
+      global: { modes: [], settings: new Map(), credentials: new Map(), values: new Map() },
     },
     queue: { current: Promise.resolve() },
     stale: { isStale: false },
@@ -77,6 +78,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
       get: (keys) => storeQuerySettings(deps, { keys }),
       own: (keys) => storeQueryOwnSettings(deps, { keys }),
       set: (records) => storeActionSetSettings(deps, { records }),
+      update: (change) => storeActionUpdateSetting(deps, change),
       ensure: (record) => storeActionEnsureSetting(deps, record),
     },
     credentials: {

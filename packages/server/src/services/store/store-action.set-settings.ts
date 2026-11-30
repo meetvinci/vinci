@@ -9,7 +9,7 @@ export function storeActionSetSettings(deps: StoreServiceDeps, { records }: Stor
       ...deps,
       method: 'PUT',
       path: '/settings',
-      body: { records, updatedAt: Date.now() },
+      body: { records, updatedAt: Date.now(), modes: deps.rows.global.modes },
     }, storeEmpty);
 
     for (const { key, value } of records) {

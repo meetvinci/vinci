@@ -19,6 +19,8 @@ class Settings extends DaemonStore
     // Saves every record, replacing a stored value.
     public function update(Request $request)
     {
+        $this->requireSameModes($request);
+
         $input = $request->validate([
             'records' => ['present', 'array', 'max:500'],
             'records.*.key' => ['required', 'string', 'max:255'],
@@ -41,6 +43,8 @@ class Settings extends DaemonStore
     // Saves the record only when the key has no value yet, and answers with the stored one.
     public function ensure(Request $request)
     {
+        $this->requireSameModes($request);
+
         $input = $request->validate(['key' => ['required', 'string', 'max:255'], 'value' => ['present', 'string'], 'updated_at' => DaemonStore::MS]);
 
         DB::table(self::TABLE)->insertOrIgnore([$this->owned(['id' => (string) Str::uuid7(), ...$input])]);

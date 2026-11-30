@@ -12,7 +12,7 @@ export function storeActionSetCredential(deps: StoreServiceDeps, { key, value }:
       ...deps,
       method: 'PUT',
       path: '/credentials',
-      body: { key, value, updatedAt: now },
+      body: { key, value, updatedAt: now, modes: deps.rows.global.modes },
     }, storeEmpty);
 
     match(value)

@@ -114,7 +114,7 @@ export interface StoreDriverParams extends StoreServiceParams {
 }
 
 export interface StoreGlobalRows {
-  modes: string;
+  modes: string[];
   settings: Map<string, string | null>;
   credentials: Map<string, StoreCredential | null>;
   values: Map<string, string>;
@@ -184,6 +184,11 @@ export interface StoreSettingsSetParams {
   records: StoreSetting[];
 }
 
+export interface StoreSettingUpdateParams {
+  key: string;
+  change: (stored: string | undefined) => string;
+}
+
 export interface StoreCredentialSetParams {
   key: string;
   value: string | null;
@@ -231,6 +236,7 @@ export interface StoreService {
     get: (keys: string[]) => StoreSetting[];
     own: (keys: string[]) => StoreSetting[];
     set: (records: StoreSetting[]) => Promise<void>;
+    update: (params: StoreSettingUpdateParams) => Promise<void>;
     ensure: (record: StoreSetting) => Promise<StoreSetting>;
   };
   credentials: {
