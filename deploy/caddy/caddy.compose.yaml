@@ -144,7 +144,6 @@ services:
     environment:
       # The hub checks each login and a person's own password change through the API's /internal/session routes, and the
       # admin panel adds, resets and removes accounts through /internal/users.
-      HUB_DATA_MCP: 'true'
       HUB_ACCOUNTS_URL: http://api:8080
       HUB_ACCOUNTS_TOKEN: ${API_INTERNAL_TOKEN:?set API_INTERNAL_TOKEN in .env}
     networks:
