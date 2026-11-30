@@ -27,7 +27,7 @@ import { storeQuerySettings } from './store-query.settings';
 import { STORE } from './store.constants';
 import type { StoreService, StoreServiceDeps, StoreServiceParams } from '../../types/store.types';
 
-// SAFETY: cache rules. The daemon is the only writer of its rows in the API (the admin panel writes through its owner socket), so every table is read once at startup and then served from memory.
+// SAFETY: cache rules. The daemon writes its rows in the API itself (the admin panel writes through its owner socket), except the API's copy of the global values when a section is switched to overridden, so every table is read once at startup and then served from memory, and again when the section modes change.
 // SAFETY: every write waits in one queue and changes memory only from what the API answered or was sent (store.utils.ts); after a failed write that may have reached the API, every table is read again, and while that fails the store is stale: the next write or credential read reads first.
 // SAFETY: credential values are read on first use and kept; pairing grants are never kept, since only the API counts wrong PINs and expiry.
 // SAFETY: the global rows are the one thing another writer changes (an admin saving the template), so they are read again on the hub's call (reload) and every STORE.globalReloadMs; a key they name hides this daemon's own row.
