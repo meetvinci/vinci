@@ -71,6 +71,8 @@ flowchart TB
 - The hub pins each daemon's server ID on first contact and checks `/health` against it before forwarding. A mismatch is a 502.
 - The people list for the panel is read from `GET /internal/daemons`, cached 1 s. Container states come from the provisioner's `GET /states`.
 - `/rpc*`, `/health`, `/files/*`, `/avatars/*`, `/embed/*` and `/mcp/callback` go to the person's daemon. Everything else goes to the web app (`HUB_WEB_URL`).
+- `/hub/data/{tables,entries,relations,batch}*` is the browser's way to the data model (`core-data.native.ts`). The hub forwards it to the API's `/api/*` with only the person's `vinci_session` cookie, for people with an enabled daemon. A change needs a same-origin `Origin` and JSON. Path segments are limited to `[a-z0-9_]`, so nothing else on the API is reachable.
+  As over MCP, every person reads and changes the install's one shared data model.
 - Env: `HUB_HOST`, `HUB_PORT` (47192), `HUB_WEB_URL`, `HUB_PUBLIC_URL`, `HUB_VERSION`, `PROVISIONER_URL`, `PROVISIONER_TOKEN`, `HUB_DAEMON_PORT` (47191; `0`, any free port, in development); `HUB_DAEMONS` (slug to `{daemonUrl, socketPath}`) only in development and tests.
   `HUB_ACCOUNTS_URL` and `HUB_ACCOUNTS_TOKEN` are required: `caddy.compose.yaml` sets them to `http://api:8080` and `API_INTERNAL_TOKEN`.
 - Web: `WEB_HUB_URL` turns on hub mode. Its SSR sends every daemon call to the hub with the cookie, and the web server answers 404 on daemon paths.

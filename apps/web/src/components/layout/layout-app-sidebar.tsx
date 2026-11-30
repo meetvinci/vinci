@@ -2,7 +2,9 @@ import { LayoutBrand } from '@repo/ui/layout/layout-brand';
 import * as Sidebar from '@repo/ui/sidebar';
 import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { DataModelSidebar } from '@/components/data-model/data-model-sidebar';
 import { RoomsSidebar, RoomsSidebarActions } from '@/components/rooms/rooms-sidebar';
+import { useTeam } from '@/hooks/use-team';
 import BrandsLogo from '~icons/brands/logo';
 import { LayoutNavDevice } from './layout-nav-device';
 import type { ConnectionInfo } from '@repo/client/client';
@@ -15,6 +17,7 @@ interface LayoutAppSidebarProps extends ComponentProps<typeof Sidebar.Sidebar> {
 export function LayoutAppSidebar({ connection, ...props }: LayoutAppSidebarProps) {
   const { isMobile, setOpenMobile } = Sidebar.useSidebar();
   const router = useRouter();
+  const team = useTeam();
   const isHome = useMatch({ from: '/_chat/rooms/', shouldThrow: false }) !== undefined;
 
   useEffect(() => {
@@ -35,6 +38,7 @@ export function LayoutAppSidebar({ connection, ...props }: LayoutAppSidebarProps
         </Sidebar.SidebarHeader>
       </div>
       <Sidebar.SidebarContent>
+        {team.isTeam ? <DataModelSidebar /> : null}
         <RoomsSidebar />
       </Sidebar.SidebarContent>
       <Sidebar.SidebarFooter className="desktop:group-data-[collapsible=icon]:mb-3"><LayoutNavDevice connection={connection} /></Sidebar.SidebarFooter>

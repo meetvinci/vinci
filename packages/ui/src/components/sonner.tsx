@@ -1,6 +1,7 @@
 import { m } from '@repo/i18n/client';
 import { Toaster as Sonner, toast as sonnerToast } from 'sonner';
 import { cn } from '../lib/cn';
+import { Button } from './button';
 import type { ComponentProps, ReactNode } from 'react';
 import type { ToastT } from 'sonner';
 
@@ -37,8 +38,14 @@ function Toaster({ theme = 'light', ...props }: ToasterProps) {
   );
 }
 
-interface SonnerToastyProps extends Omit<ToastT, 'id' | 'type' | 'title' | 'jsx' | 'delete' | 'promise'> {
+interface SonnerToastyAction {
+  label: string
+  onClick: () => void
+}
+
+interface SonnerToastyProps extends Omit<ToastT, 'id' | 'type' | 'title' | 'jsx' | 'delete' | 'promise' | 'action'> {
   id?: number | string
+  action?: SonnerToastyAction
 }
 
 interface ToastContentProps {
@@ -46,6 +53,7 @@ interface ToastContentProps {
   emoji?: string | null
   className?: string
   type?: 'success' | 'error' | 'default'
+  action?: SonnerToastyAction
 }
 
 interface SuccessOutcome {
@@ -65,7 +73,7 @@ interface ErrorOutcome {
 
 type ToastMessage = ReactNode | SuccessOutcome | ErrorOutcome
 
-function ToastContent({ message, emoji, className, type = 'default' }: ToastContentProps) {
+function ToastContent({ message, emoji, className, type = 'default', action }: ToastContentProps) {
   const fallbackMessages = {
     success: m.layout_toast_success(),
     error: m.layout_toast_error(),
@@ -90,6 +98,16 @@ function ToastContent({ message, emoji, className, type = 'default' }: ToastCont
         {emoji ? <span className="flex-center size-8 flex-none text-xl">{emoji}</span> : null}
         <span className="text-xs! whitespace-pre-wrap text-secondary-foreground/70">{message ?? fallbackMessage}</span>
       </div>
+      {action ? (
+        <Button
+          className="relative ml-auto shrink-0"
+          size="xs"
+          variant="outline"
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -144,10 +162,25 @@ function toasty(messageOrOutcome: ToastMessage, emoji?: string | null, rest?: So
     displayEmoji = emoji;
   }
 
-  const toastId = rest?.id ?? toastIdFromMessage(displayMessage);
+  const { action, ...options } = rest ?? {};
+  const toastId = options.id ?? toastIdFromMessage(displayMessage);
 
-  return sonnerToast.custom(() => <ToastContent className={rest?.className} emoji={displayEmoji} message={displayMessage} type={toastType} />, {
-    ...rest,
+  return sonnerToast.custom((id) => (
+    <ToastContent
+      action={action && {
+        label: action.label,
+        onClick: () => {
+          action.onClick();
+          sonnerToast.dismiss(id);
+        },
+      }}
+      className={options.className}
+      emoji={displayEmoji}
+      message={displayMessage}
+      type={toastType}
+    />
+  ), {
+    ...options,
     id: toastId,
   });
 }

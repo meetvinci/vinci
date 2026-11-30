@@ -1,6 +1,7 @@
 import { cva } from 'cva';
 import { cn } from '../lib/cn';
 import { Button } from './button';
+import { Input } from './input';
 import type { VariantProps } from 'cva';
 import type { ComponentProps } from 'react';
 
@@ -14,7 +15,7 @@ const inputGroupVariants = cva({
   ],
   variants: {
     variant: {
-      default: 'h-9 rounded-md shadow-xs dark:bg-input/30',
+      default: 'h-9 rounded-md shadow-xs has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50 dark:bg-input/30',
       prompt: 'h-auto rounded-3xl bg-background shadow-sm dark:bg-card',
     },
   },
@@ -67,4 +68,14 @@ function InputGroupButton({ className, type = 'button', variant = 'ghost', size 
   return <Button className={cn(inputGroupButtonVariants({ size }), className)} data-size={size} type={type} variant={variant} {...props} />;
 }
 
-export { InputGroup, InputGroupAddon, InputGroupButton };
+function InputGroupInput({ className, ...props }: ComponentProps<typeof Input>) {
+  return (
+    <Input
+      className={cn('h-full flex-1 rounded-none border-0 bg-transparent px-2 shadow-none focus-visible:ring-0 dark:bg-transparent', className)}
+      {...props}
+      data-slot="input-group-control"
+    />
+  );
+}
+
+export { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput };

@@ -1,13 +1,13 @@
+import { cva } from 'cva';
 import { useId } from 'react';
 import { cn } from '../lib/cn';
+import type { VariantProps } from 'cva';
 import type * as React from 'react';
 
-function Input({ className, type, id, ...props }: React.ComponentProps<'input'>) {
-  const autoId = useId();
-
-  return (
-    <input
-      className={cn(
+const inputVariants = cva({
+  variants: {
+    variant: {
+      default: [
         'flex h-9 w-full min-w-0 px-3 py-1.5 [[type=color]]:p-1',
         'rounded-md border border-input',
         'bg-transparent dark:bg-input/30',
@@ -41,9 +41,21 @@ function Input({ className, type, id, ...props }: React.ComponentProps<'input'>)
         'file:border-0 file:bg-transparent',
         'file:text-sm file:font-medium',
         'file:text-foreground',
+      ],
+      cell: 'size-full min-h-6 min-w-0 bg-transparent text-sm text-foreground outline-none',
+      'cell-end': 'size-full min-h-6 min-w-0 bg-transparent text-right text-sm text-foreground outline-none',
+      title: 'h-10 w-full min-w-0 rounded-md bg-transparent px-2 text-xl font-semibold text-foreground outline-none placeholder:text-muted-foreground hover:bg-muted read-only:hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+});
 
-        className,
-      )}
+function Input({ className, variant, type, id, ...props }: React.ComponentProps<'input'> & VariantProps<typeof inputVariants>) {
+  const autoId = useId();
+
+  return (
+    <input
+      className={cn(inputVariants({ variant }), className)}
       data-slot="input"
       id={id ?? autoId}
       type={type}

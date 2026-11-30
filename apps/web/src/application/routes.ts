@@ -38,6 +38,25 @@ export const routes = rootRoute('root.tsx', [
         route('/$tab', 'bots/bots.$botId.$tab.tsx'),
       ]),
     ]),
+    route('/data-model', 'data-model/data-model.tsx', [
+      index('data-model/data-model.index.tsx'),
+      route('/create', 'data-model/data-model.create.tsx'),
+      route('/$tableKey', 'data-model/data-model.$tableKey.tsx', [
+        route('/settings', 'data-model/data-model.$tableKey.settings.tsx'),
+        route('/delete', 'data-model/data-model.$tableKey.delete.tsx'),
+        route('/fields/create', 'data-model/data-model.$tableKey.fields.create.tsx'),
+        route('/fields/$fieldKey/edit', 'data-model/data-model.$tableKey.fields.$fieldKey.edit.tsx'),
+        route('/fields/$fieldKey/delete', 'data-model/data-model.$tableKey.fields.$fieldKey.delete.tsx'),
+        route('/entries/$entryId', 'data-model/data-model.$tableKey.entries.$entryId.tsx', [
+          route('/fields/create', 'data-model/data-model.$tableKey.entries.$entryId.fields.create.tsx'),
+          route('/fields/$fieldKey/edit', 'data-model/data-model.$tableKey.entries.$entryId.fields.$fieldKey.edit.tsx'),
+        ]),
+        route('/entries/$entryId/full', 'data-model/data-model.$tableKey.entries.$entryId.full.tsx', [
+          route('/fields/create', 'data-model/data-model.$tableKey.entries.$entryId.full.fields.create.tsx'),
+          route('/fields/$fieldKey/edit', 'data-model/data-model.$tableKey.entries.$entryId.full.fields.$fieldKey.edit.tsx'),
+        ]),
+      ]),
+    ]),
     route('/artifacts', 'artifacts/artifacts.tsx', [
       index('artifacts/artifacts.index.tsx'),
       route('/$botId/$conversationId/$artifactId', 'artifacts/artifacts.$botId.$conversationId.$artifactId.tsx'),
