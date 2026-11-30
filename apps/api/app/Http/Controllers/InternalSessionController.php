@@ -4,12 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Accounts\Accounts;
 use App\Accounts\LoginLimits;
-use App\Accounts\Sessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
-// The hub, on behalf of a browser: it passes the browser's vinci_session cookie, and Sanctum resolves the login.
+// The hub, on behalf of a browser: it passes the browser's vinci_session cookie, and the web guard resolves the login.
 class InternalSessionController
 {
     // Shortest new password: the generated ones have 20 characters.
@@ -17,19 +16,15 @@ class InternalSessionController
 
     public function __construct(private readonly Accounts $accounts, private readonly LoginLimits $limits) {}
 
-    // Who this login belongs to, when it ends at the latest, and what the hub routes and allows by: whether the account
-    // is an admin and its daemon, if it has one.
+    // Who this login belongs to, and what the hub routes and allows by: whether the account is an admin and its daemon,
+    // if it has one.
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
         $daemon = $user->daemon;
-        $token = $user->currentAccessToken();
-        $ends = $token->created_at->addSeconds(Sessions::LIFETIME_SECONDS);
-        $ends = $token->expires_at?->lt($ends) ? $token->expires_at : $ends;
 
         return response()->json([
             'email' => $user->email,
-            'expires_at' => $ends->getTimestamp(),
             'admin' => $user->is_admin,
             'daemon' => $daemon === null ? null : ['slug' => $daemon->slug, 'name' => $daemon->name, 'enabled' => $daemon->is_enabled, 'advanced' => $daemon->is_advanced],
         ]);
@@ -56,7 +51,7 @@ class InternalSessionController
         }
 
         $this->limits->clear($user->email, null);
-        $this->accounts->changePassword($user, $password, $user->currentAccessToken());
+        $this->accounts->changePassword($user, $password, $request->session()->getId());
 
         return response()->json(['changed' => true]);
     }

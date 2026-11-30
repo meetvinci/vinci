@@ -24,7 +24,7 @@ const SSH_WAIT_MS = 10 * 60 * 1000;
 const HTTPS_WAIT_MS = 3 * 60 * 1000;
 const LOGIN = '/auth/login';
 const LOGOUT = '/auth/logout';
-// A login: the API's Sanctum token, which the hub checks with the API on every request.
+// A login: the API's Laravel session cookie, which the hub checks with the API on every request.
 const SESSION_COOKIE = 'vinci_session';
 // How long the hub trusts a checked login (ACCOUNTS.sessionCacheMs in apps/hub), plus a second.
 const SESSION_TRUST_MS = 6000;
@@ -216,8 +216,8 @@ async function checkPublic(host: string) {
     fail(`${origin}/ answered ${home?.status} ${location.href}, not 302 to ${LOGIN}.`);
   }
 
-  // A made-up login token gets past Caddy (it only looks for the cookie) and the hub refuses it.
-  const forged = await fetch(`${origin}/hub/whoami`, { headers: { cookie: `${SESSION_COOKIE}=1|forged` }, redirect: 'manual' });
+  // A made-up login cookie gets past Caddy (it only looks for the cookie) and the hub refuses it.
+  const forged = await fetch(`${origin}/hub/whoami`, { headers: { cookie: `${SESSION_COOKIE}=forged` }, redirect: 'manual' });
 
   if (forged.status !== 401) {
     fail(`/hub/whoami with a made-up ${SESSION_COOKIE} answered ${forged.status}, not 401.`);

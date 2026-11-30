@@ -31,6 +31,7 @@ const DEV = {
   devLoginPath: '/auth/dev',
   // What an install's edge sends to the API, and what it never routes.
   apiPath: '/auth/',
+  requiredPath: '/auth/required',
   internalPath: /^\/internal(?:\/|$)/u,
   sessionCookie: 'vinci_session',
   stopSignals: ['SIGINT', 'SIGTERM'],
@@ -159,7 +160,8 @@ async function devLogin(api: string, email: string, password: string): Promise<R
     }),
   });
 
-  return login.headers.getSetCookie().some((line) => line.startsWith(`${DEV.sessionCookie}=`))
+  // A refused login answers the form again (401); a login redirects. Both set a vinci_session cookie.
+  return login.status === 302
     ? login
     : new Response(`The API refused the dev login of ${email} (${login.status}).\n`, { status: 500 });
 }
@@ -277,7 +279,8 @@ async function dev() {
 
     headers.delete('host');
 
-    // The hub checks the login with the API's /internal/session; without a cookie there is nothing to check.
+    // The hub checks the login with the API's /internal/session; without a cookie there is nothing to check. Having one
+    // proves nothing (the login page gives every visitor one): the hub decides.
     if (!request.headers.get('cookie')?.includes(`${DEV.sessionCookie}=`)) {
       return new Response('Not logged in: open the login link that `bun run dev:web` printed, once in this browser.\n', { status: 401 });
     }
@@ -301,13 +304,20 @@ async function dev() {
       return server.upgrade(request, { data: socket }) ? undefined : new Response(null, { status: 426 });
     }
 
-    return fetch(target, {
+    const response = await fetch(target, {
       method: request.method,
       headers,
       body: request.body,
       redirect: 'manual',
       decompress: false,
     });
+
+    // As the edge does: a page load whose cookie the hub refuses goes back to the login page.
+    if (response.status === 401 && request.headers.get('sec-fetch-mode') === 'navigate') {
+      return auth(new Request(new URL(DEV.requiredPath, request.url), { headers: { 'x-vinci-original-uri': `${url.pathname}${url.search}` } }));
+    }
+
+    return response;
   }
 
   async function login(url: URL): Promise<Response> {

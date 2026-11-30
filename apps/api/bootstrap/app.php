@@ -1,6 +1,5 @@
 <?php
 
-use App\Accounts\Sessions;
 use App\Http\Middleware\FormToken;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -29,15 +28,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $dataApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp', 'internal/daemon', 'internal/daemon/*');
         $middleware->trimStrings(except: [$dataApi]);
         $middleware->convertEmptyStringsToNull(except: [$dataApi]);
-        // Sanctum reads the login token as is, also on the routes without the cookie middleware.
-        $middleware->encryptCookies(except: [Sessions::COOKIE]);
-        // No login route to send guests to: an unknown or ended login is a 401 for the hub.
-        $middleware->redirectGuestsTo(fn () => null);
+        // A page that needs a login (the OAuth consent, connected apps) sends a guest to the login page and back. The hub's
+        // JSON check gets a 401 instead (see the exception rendering below).
+        $middleware->redirectGuestsTo(fn (Request $request) => '/auth/login?redirect_url='.rawurlencode($request->getRequestUri()));
+        // The hub's server-to-server calls: Caddy never routes /internal, and InternalToken guards it.
+        $middleware->preventRequestForgery(except: ['internal/*']);
         // Reached only through the edge (Caddy), which sets X-Forwarded-For, and from the hub: the login rate limit
         // counts the visitor's address, not Caddy's.
         $middleware->trustProxies(at: '*');
-        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\OAuthLogin::class);
-        $middleware->web(append: [\App\Http\Middleware\OAuthLogin::class], replace: [PreventRequestForgery::class => FormToken::class]);
+        $middleware->web(replace: [PreventRequestForgery::class => FormToken::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));
@@ -49,8 +48,8 @@ return Application::configure(basePath: dirname(__DIR__))
             $error instanceof HttpResponseException => null,
             $error->getPrevious() instanceof TokenMismatchException => response('', 302, ['Location' => '/auth/login?redirect_url='.rawurlencode((string) $request->input('redirect_url', '/'))]),
             $error instanceof HttpExceptionInterface => response('', $error->getStatusCode(), $error->getHeaders()),
-            // No login, or an ended one, at the hub's /internal/session routes.
-            $error instanceof AuthenticationException => response('', 401),
+            // No login, or an ended one: a 401 for the hub's JSON check, the login page for a page load.
+            $error instanceof AuthenticationException => $request->expectsJson() ? response('', 401) : response('', 302, ['Location' => $error->redirectTo($request)]),
             $error instanceof ValidationException => response('', $error->status),
             default => response('', 500),
         });

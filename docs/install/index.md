@@ -77,7 +77,7 @@ sequenceDiagram
 Who checks what:
 
 - **Caddy** serves HTTPS, sends `/auth/*` to the API and everything else to the hub. It only looks at whether the `vinci_session` cookie is there: without it, the visitor goes to the login page. It vouches for nobody.
-- **The Laravel API** shows the login page, checks passwords and keeps one login per browser: a [Sanctum](https://laravel.com/docs/sanctum) token in the `vinci_session` cookie, stored only as a hash.
+- **The Laravel API** shows the login page, checks passwords and keeps one login per browser: a standard Laravel session, a row in PostgreSQL named by the encrypted `vinci_session` cookie.
 - **The hub** asks the API whose login a cookie is, on every request and again every 5 seconds for open connections, and trusts no header for identity. The API's answer also names the person's own Vinci and says whether they are an admin, and the hub sends them there, or to the admin panel for an admin.
 
 What ends a login, everywhere within 5 seconds, open chats included:
@@ -86,7 +86,7 @@ What ends a login, everywhere within 5 seconds, open chats included:
 - **Change password**: the person's other logins; this browser stays signed in.
 - **Reset password** in the admin panel, or `vinci:user` on the server: all of that person's logins.
 - **Remove** in the admin panel: the account and all of its logins (an admin keeps theirs, to open the panel). **Turn off sign-in** (disable): all of that person's logins, and the login page refuses them like a wrong password until sign-in is on again (an admin keeps theirs, to open the panel).
-- 7 days after it was made.
+- 7 days after the browser last got a page from the Laravel API itself (the login, an app's consent page, a file download); using Vinci does not extend it.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour (wrong current passwords at **Change password** count toward the hourly limit). The login page says how long. An email with no account is locked the same way, so the page never tells which accounts exist. To lift every lock at once, on the server: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 

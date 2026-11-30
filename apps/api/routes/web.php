@@ -34,8 +34,9 @@ Route::prefix('auth')->group(function () {
 });
 
 // The hub only: the edge never routes /internal, and only the hub shares a network with this app besides Caddy.
-// A browser's login, from the vinci_session cookie the hub passes on.
-Route::prefix('internal/session')->middleware([InternalToken::class, 'auth:sanctum'])->group(function () {
+// A browser's login, from the vinci_session cookie the hub passes on. The hub's token is checked before the session
+// starts, so a call without it writes no session.
+Route::prefix('internal/session')->middleware([InternalToken::class, 'web', 'auth'])->group(function () {
     Route::get('/', [InternalSessionController::class, 'show']);
     Route::post('password', [InternalSessionController::class, 'password'])->middleware('throttle:30,1');
 });

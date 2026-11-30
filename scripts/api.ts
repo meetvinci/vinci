@@ -216,9 +216,10 @@ export async function apiStart({ port, data, build = false }: { port: number; da
       '--volume', `${folders.storage}:/storage`, '--workdir', '/src/apps/api',
       '--env', 'APP_KEY', '--env', 'API_INTERNAL_TOKEN', '--env', 'DB_PASSWORD', '--env', 'APP_ENV=local', '--env', 'LOG_CHANNEL=stderr',
       '--env', 'DB_CONNECTION=pgsql', '--env', `DB_HOST=${names.postgres}`, '--env', `DB_DATABASE=${API.database}`, '--env', 'DB_USERNAME=postgres',
-      '--env', 'CACHE_STORE=database', '--env', 'SESSION_DRIVER=cookie', '--env', 'SESSION_COOKIE=vinci_login', '--env', 'SESSION_PATH=/auth',
-      // Plain HTTP in development: the login form's session cookie is not Secure.
-      '--env', 'SESSION_SECURE_COOKIE=false', '--env', 'LARAVEL_STORAGE_PATH=/storage', '--env', 'VIEW_COMPILED_PATH=/tmp/vinci-views',
+      // The login's session as in the image, every variable named, since an older dev image carries other values; over
+      // plain HTTP the dev door drops the cookie's Secure flag.
+      '--env', 'CACHE_STORE=database', '--env', 'SESSION_DRIVER=database', '--env', 'SESSION_COOKIE=vinci_session', '--env', 'SESSION_LIFETIME=10080',
+      '--env', 'SESSION_PATH=/', '--env', 'SESSION_SECURE_COOKIE=true', '--env', 'LARAVEL_STORAGE_PATH=/storage', '--env', 'VIEW_COMPILED_PATH=/tmp/vinci-views',
       '--env', 'PHP_CLI_SERVER_WORKERS=8', ...caches, '--entrypoint', 'sh', API.image, '-c', start], env);
     await apiWait('The API', names.api, async () => (await fetch(url).then((response) => response.text()).catch(() => '')) === 'ok');
   } catch (error) {

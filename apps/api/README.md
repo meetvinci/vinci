@@ -7,7 +7,7 @@ keeps its data in the `postgres-data` volume.
 The image runs the migrations at every start, before Apache.
 
 This app is the install's login and the store of everything Vinci keeps: the
-`/auth/*` pages, Sanctum tokens as logins in the `vinci_session` cookie, the hub's `/internal/session`
+`/auth/*` pages, Laravel's session login (the `sessions` table, the encrypted `vinci_session` cookie), the hub's `/internal/session`
 (check a login, its admin flag and its daemon; change one's own password), and the rows Vinci keeps.
 Laravel stores and guards ownership, uniqueness and integrity; the daemon decides product policy.
 
@@ -39,7 +39,7 @@ docker compose exec -T api php -r 'echo file_get_contents("http://127.0.0.1:8080
 
 ## HTTP API
 
-Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie. Table keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
+Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. Table keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
 
 ### Define the data model
 

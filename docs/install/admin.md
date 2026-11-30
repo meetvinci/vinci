@@ -240,13 +240,13 @@ A user whose sign-in is off shows *This workspace is stopped because sign-in is 
 
 ### Passwords and logins
 
-Each login is a token the Laravel API keeps, one per browser; the hub checks it with the API on every request. What ends a login, within 5 seconds and open chats included:
+Each login is a Laravel session the API keeps in PostgreSQL, one per browser; the hub checks it with the API on every request. What ends a login, within 5 seconds and open chats included:
 
 - **Sign out** in the person's own menu: that browser's login, also any copy of its cookie.
 - **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end; the browser they changed it in stays signed in. Admins change their own password the same way.
 - **Reset password** on a person's page: all of their logins, and the new password shows once.
 - **Remove user**: their login account and all of its logins. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
-- After 7 days a login ends by itself.
+- A login ends by itself 7 days after the browser last got a page from the Laravel API itself (the login, an app's consent page, a file download); using Vinci does not extend it.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
@@ -577,7 +577,7 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 | --- | --- |
 | `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for every person (disabled people too) and `template.tar.gz` for the template workspace. Someone removed is no longer backed up: back them up by hand before you remove them if you may need their data. |
 | `<id>.rows.jsonl.gz` | The same person's rows in the database: bots, settings, saved secrets (encrypted with `API_APP_KEY`), paired devices, sidebar sections and bot activity records. With `<id>.tar.gz` it restores that one person. |
-| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (Sanctum tokens stored as hashes), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
+| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (the `sessions` table: session ids in clear, useless without `API_APP_KEY`, which encrypts the cookie), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
 | `files.tar.gz` | The file library: original files and their search vectors. |
 | `deployment.tar.gz` | `.env`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
 | `manifest.json` | The image tag, each person (enabled, advanced, how long they were stopped), and each file's size and SHA-256. Written last: a folder without it is a run that did not finish. |
@@ -841,6 +841,10 @@ If the new version changed someone's chats or files, restore their backup from b
 ### Notes for older versions
 
 Each note applies once: to the first upgrade that reaches that version. An install already past it ignores it.
+
+#### Logins as Laravel sessions
+
+A login is now a Laravel session (a row in the API's new `sessions` table) instead of a Sanctum token. The upgrade logs everyone out once: each person logs in again with the same email and password. Nothing to do by hand: the image sets the new session settings itself, and `.env` needs no new line. Rolling back logs everyone out once more.
 
 #### People in the API
 

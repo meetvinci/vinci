@@ -25,7 +25,7 @@ Wire details of the hub, the owner socket and the daemon: [`api.md`](api.md).
 flowchart TB
   Browser["browser or PWA"] -->|"https://host, or the optional Cloudflare Tunnel"| Caddy
   subgraph Host["Ubuntu x86 server, Docker"]
-    Caddy["Caddy<br/>80 and 443, or plain HTTP behind cloudflared"] -->|"/auth/*, MCP and OAuth routes"| Api["apps/api<br/>login, Sanctum sessions"]
+    Caddy["Caddy<br/>80 and 443, or plain HTTP behind cloudflared"] -->|"/auth/*, MCP and OAuth routes"| Api["apps/api<br/>login, Laravel sessions"]
     Caddy --> Hub["apps/hub<br/>session check, login to daemon"]
     Hub -->|"/internal/*: session, people, hub state"| Api
     DaemonA -->|"47191: /internal/daemon/*, own token"| Hub
@@ -42,16 +42,18 @@ flowchart TB
 ### Login
 
 - `deploy/caddy/caddy.compose.yaml` is always in `COMPOSE_FILE`. `apply` refuses a list without it and a leftover `VINCI_AUTH=access`.
-- Caddy only checks that a `vinci_session` cookie exists. A visit without it goes to the API's `/auth/required`, which redirects to `/auth/login`. Caddy vouches for nobody.
+- Caddy only checks that a `vinci_session` cookie exists. A visit without it goes to the API's `/auth/required`, which redirects to `/auth/login`. Caddy vouches for nobody: the login page gives every visitor a guest session cookie, so having the cookie proves nothing.
 - A page load whose cookie the hub refuses with 401 goes to the login page too. RPC and file requests keep the 401.
-- A login is a Sanctum personal access token, valid 7 days (`App\Accounts\Sessions`). The cookie is HttpOnly, Secure and SameSite=Lax. `POST /auth/logout` deletes the token (a `GET` there is a 405).
+- A login is stock Laravel session authentication: `Auth::attempt` on the `web` guard, `SESSION_DRIVER=database` (the `sessions` table, a row per browser, `user_id` set once logged in), the encrypted `vinci_session` cookie, HttpOnly, Secure and SameSite=Lax, `SESSION_LIFETIME=10080` (7 days), set in the image. The hub does not pass the API's `Set-Cookie` back, so the browser's cookie keeps the expiry of the last response it got from the API directly (the login, an OAuth page, a file download): 7 days, not sliding. `POST /auth/logout` (Laravel's CSRF check, which accepts `Sec-Fetch-Site: same-origin` or the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN`) deletes the row; a `GET` there is a 405.
+- Ending logins deletes `sessions` rows (`App\Accounts\Sessions::endAll`): a reset, a removal or a disable deletes all of the person's rows, a person's own password change all but the current one. The hub's next check of such a cookie is a 401.
+- Only routes that need a login or a form start a session: `/auth/login`, `/auth/logout`, `/internal/session*` (after `InternalToken`), `/oauth/authorize`, `/oauth/apps*` and `/api/*` but the upload ticket. Not `GET /` (the health check), `/auth/required`, `/internal/daemon*`, the other `/internal/*` routes, `/mcp`, `/internal/mcp`, `/oauth/token`, `/oauth/register`, `/.well-known/*` or `/api/files/upload-content`. Laravel prunes rows idle past the lifetime on 2 of 100 session requests.
 - Wrong passwords: 5 per email and address a minute, 20 per email an hour (`LoginLimits`); `php artisan cache:clear` lifts the locks.
 - Open sockets are checked again every 5 s and closed with 1008 when the API refuses the login.
 - The admin panel changes people through the API's `/internal/daemons` and `/internal/admins` routes, and resets passwords with `/internal/users/{email}/password`. A reset or removal ends every login of that person.
 - The hub resolves each request with `GET /internal/session` (the API's internal token, `Authorization: Bearer`). Answers are cached 5 s per cookie value (at most 1000). The hub never decodes the cookie: it sends it as it came, with the browser's `User-Agent` and `X-Forwarded-For`.
 - The hub trusts no identity header, so the web app's SSR calls and open sockets cannot bypass it. It hands the cookie to the web app and strips it before a daemon.
 - `POST /hub/password` changes a person's own password (current and new, 12 to 200 characters) and ends their other logins. Rate limits count with the login's.
-- Disabling a person in the API (`users.disabled_at`) ends every token, and `/auth/login` refuses them like a wrong password. Enabling turns the login back on. An admin keeps their login while their daemon is disabled.
+- Disabling a person in the API (`users.disabled_at`) ends every login, and `/auth/login` refuses them like a wrong password. Enabling turns the login back on. An admin keeps their login while their daemon is disabled.
 - Networks: `login` (Caddy and API), `accounts` (hub and API), `api` (API and PostgreSQL), all internal. Caddy alone joins `tunnel`, which has the internet.
 - `/internal*` is never public: Caddy answers 404.
 - No public response may name its software. Caddy, the API (Apache, PHP, Laravel), the hub and the web app all drop their version headers.
@@ -214,7 +216,7 @@ Only decisions in force. Each has one reason.
 | Decision | Why |
 | --- | --- |
 | One single-owner daemon per person, one container and volume each, no users table in the daemon | The container is the only isolation between people |
-| The Laravel API's Sanctum sessions are the only login. The Cloudflare Tunnel is an optional transport | One login the install owns, revocable, with self-service password change and no Cloudflare account needed |
+| The Laravel API's session login is the only login. The Cloudflare Tunnel is an optional transport | One login the install owns, revocable, with self-service password change and no Cloudflare account needed |
 | The hub checks the session itself. No identity header from Caddy | The web app's SSR calls and open sockets would bypass a Caddy header |
 | No admin device and no impersonation: admins act through the owner-socket allowlist | A device paired into a person's daemon would steal their pushes and blur accountability |
 | Admins are fully trusted. They configure bots, MCP included, and may read every chat read only | Configuring bots is what the panel is for; every read is audited without content |
