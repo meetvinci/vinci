@@ -204,8 +204,11 @@ export async function apiStart({ port, data, build = false }: { port: number; da
     // storage and its bootstrap caches stay out of the source folder: storage in the data folder, caches in /tmp.
     const caches = ['PACKAGES', 'SERVICES', 'CONFIG', 'ROUTES', 'EVENTS'].flatMap((name) => ['--env', `APP_${name}_CACHE=/tmp/vinci-cache/${name.toLowerCase()}.php`]);
 
+    // The image's php.ini fills neither $_ENV nor, under PHP's own server, $_SERVER from the environment, so its workers
+    // would miss LARAVEL_STORAGE_PATH and look for the Passport keys in the source folder: an ini of /tmp turns $_ENV on.
     const start = [
-      'mkdir -p /storage/oauth /storage/logs /storage/app /storage/framework/cache /storage/framework/sessions /storage/framework/views /tmp/vinci-cache /tmp/vinci-views',
+      'mkdir -p /storage/oauth /storage/logs /storage/app /storage/framework/cache /storage/framework/sessions /storage/framework/views /tmp/vinci-cache /tmp/vinci-views /tmp/vinci-php',
+      'echo variables_order=EGPCS > /tmp/vinci-php/env.ini',
       '(test -s /storage/oauth/oauth-private.key && test -s /storage/oauth/oauth-public.key || php artisan passport:keys --force)',
       'php artisan migrate --force --no-interaction',
       'exec php artisan serve --host=0.0.0.0 --port=8080 --no-reload',
@@ -220,7 +223,7 @@ export async function apiStart({ port, data, build = false }: { port: number; da
       // plain HTTP the dev door drops the cookie's Secure flag.
       '--env', 'CACHE_STORE=database', '--env', 'SESSION_DRIVER=database', '--env', 'SESSION_COOKIE=vinci_session', '--env', 'SESSION_LIFETIME=10080',
       '--env', 'SESSION_PATH=/', '--env', 'SESSION_SECURE_COOKIE=true', '--env', 'LARAVEL_STORAGE_PATH=/storage', '--env', 'VIEW_COMPILED_PATH=/tmp/vinci-views',
-      '--env', 'PHP_CLI_SERVER_WORKERS=8', ...caches, '--entrypoint', 'sh', API.image, '-c', start], env);
+      '--env', 'PHP_CLI_SERVER_WORKERS=8', '--env', 'PHP_INI_SCAN_DIR=:/tmp/vinci-php', ...caches, '--entrypoint', 'sh', API.image, '-c', start], env);
     await apiWait('The API', names.api, async () => (await fetch(url).then((response) => response.text()).catch(() => '')) === 'ok');
   } catch (error) {
     await apiStop(port);

@@ -7,7 +7,6 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Passport\Passport;
-use App\Models\OAuthUser;
 // The daemon store.
 use App\Models\Daemon;
 
@@ -16,8 +15,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         config([
-            'auth.providers.oauth' => ['driver' => 'eloquent', 'model' => OAuthUser::class],
-            'auth.guards.api' => ['driver' => 'passport', 'provider' => 'oauth'],
+            'auth.guards.api' => ['driver' => 'passport', 'provider' => 'users'],
             'mcp.custom_schemes' => ['claude', 'cursor', 'vscode'],
             'auth.guards.daemon' => ['driver' => 'vinci-daemon'],
             // A failed login takes at least this long (microseconds), longer than one bcrypt check (about 230 ms here),
