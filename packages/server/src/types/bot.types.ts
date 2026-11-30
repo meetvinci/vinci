@@ -41,6 +41,7 @@ export interface BotPreferences {
   rank: number | null;
   sectionId: string | null;
   isMuted: boolean;
+  isFullyMuted: boolean;
   mutedUntil: number | null;
   readThroughEntryId: number;
   whenBusy: UniversalTypes.ConversationWhenBusy | null;

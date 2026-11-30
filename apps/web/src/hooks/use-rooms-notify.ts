@@ -24,7 +24,9 @@ export function useRoomsNotify() {
 
     const isHiddenPhone = pushPlatform() === 'phone' && document.visibilityState !== 'visible';
 
-    if ((!desktop && !browser) || !chat || chat.isMuted || isHiddenPhone) {
+    const isSilenced = chat?.isMuted === true && (chat.isFullyMuted || item.kind === 'reply' || item.kind === 'failure');
+
+    if ((!desktop && !browser) || !chat || isSilenced || isHiddenPhone) {
       return;
     }
 

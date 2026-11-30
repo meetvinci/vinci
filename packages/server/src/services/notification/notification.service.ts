@@ -4,6 +4,7 @@ import { notificationActionPresence } from './notification-action.presence';
 import { notificationActionPush } from './notification-action.push';
 import { notificationActionWatch } from './notification-action.watch';
 import { notificationActionWebPush } from './notification-action.web-push';
+import { notificationQueryAudible } from './notification-query.audible';
 import { notificationQuerySettings } from './notification-query.settings';
 import { notificationQueryTarget } from './notification-query.target';
 import { notificationQueryWebPushKey } from './notification-query.web-push-key';
@@ -23,6 +24,7 @@ export function makeNotificationService(params: NotificationTypes.NotificationSe
       watch: () => notificationActionWatch(deps),
     },
     queries: {
+      audible: (input: NotificationTypes.NotificationAudibleParams) => notificationQueryAudible(deps, input),
       settings: () => notificationQuerySettings(deps),
       target: (input: NotificationTypes.NotificationTargetParams) => notificationQueryTarget(deps, input),
       webPushKey: async () => ({ publicKey: (await notificationQueryWebPushKey(deps)).publicKey }),

@@ -64,6 +64,7 @@ export const storeBotPreference = z.object({
   rank: z.number().int().nullable(),
   sectionId: z.uuid().nullable(),
   isMuted: z.boolean(),
+  isFullyMuted: z.boolean(),
   mutedUntil: storeMs.nullable(),
   readThroughEntryId: storeMs,
   whenBusy: conversationWhenBusy.nullable(),

@@ -2,6 +2,7 @@ import { m } from '@repo/i18n/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ROOMS_SEND_MODES } from '../services/rooms/rooms.constants';
 import { useRpc } from './use-rpc';
+import type { RoomsMuteParams } from '../types/rooms.types';
 import type { ConversationWhenBusy } from '@repo/contracts/universal';
 
 export function useChatSettings(botId: string) {
@@ -19,9 +20,10 @@ export function useChatSettings(botId: string) {
     pin: (isPinned: boolean) => pin.mutate({ botId, isPinned }),
     hide: (isHidden: boolean) => hide.mutate({ botId, isHidden }),
     unmute: () => mute.mutate({ botId, isMuted: false }),
-    mute: (duration: number | null) => mute.mutate({
+    mute: ({ duration, isFullyMuted }: RoomsMuteParams) => mute.mutate({
       botId,
       isMuted: true,
+      isFullyMuted,
       mutedUntil: duration === null ? null : Date.now() + duration,
     }),
     setSendMode: (whenBusy: ConversationWhenBusy | null) => sendMode.mutate({ botId, whenBusy }),

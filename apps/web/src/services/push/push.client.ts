@@ -28,6 +28,12 @@ export function pushState(): PushState {
   return { status: Notification.permission === 'denied' ? 'blocked' : 'off', background };
 }
 
+export function pushCanNotify() {
+  const { status } = pushState();
+
+  return status === 'on' || status === 'desktop';
+}
+
 export async function pushSync() {
   if (!pushHasWorker() || window.__electrobunSendToHost) {
     return;

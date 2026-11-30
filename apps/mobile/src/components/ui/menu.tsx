@@ -90,7 +90,7 @@ function MenuItems({ items }: MenuItemsProps) {
       {match(item.items)
         .with(P.nonNullable, (children) => (
           <SwiftMenu label={item.label} systemImage={item.systemImage}>
-            <MenuItems items={children} />
+            <MenuContent items={children} title={item.title} />
           </SwiftMenu>
         ))
         .otherwise(() => (

@@ -20,6 +20,7 @@ export function conversationPreferencesView(preference: BotPreferences, lastAssi
     isPinned: preference.isPinned,
     isHidden: preference.isHidden,
     isMuted: preference.isMuted,
+    isFullyMuted: preference.isFullyMuted,
     mutedUntil: preference.mutedUntil,
     rank: preference.rank,
     sectionId: preference.sectionId,

@@ -1,6 +1,7 @@
 import * as m from '@repo/i18n/messages';
-import { match } from 'ts-pattern';
+import { match, P } from 'ts-pattern';
 import { NOTIFICATION } from './notification.constants';
+import type { BotPreferences } from '../../types/bot.types';
 import type { NotificationPresence, NotificationReleaseParams, NotificationServiceDeps } from '../../types/notification.types';
 import type { NotificationItem, NotificationState } from '@repo/contracts/universal';
 
@@ -13,12 +14,31 @@ export function notificationBody(item: NotificationItem) {
     .exhaustive();
 }
 
+export function notificationTtlSeconds({ expiresAt }: NotificationItem, now: number) {
+  return expiresAt === undefined ? NOTIFICATION.ttlSeconds : Math.max(0, Math.ceil((expiresAt - now) / 1000));
+}
+
+export function notificationIsAudible(preference: BotPreferences | undefined, item: NotificationItem) {
+  return match({ preference, kind: item.kind })
+    .with({ preference: P.nullish }, () => false)
+    .with({ preference: { isMuted: false } }, () => true)
+    .with({ preference: { isFullyMuted: false }, kind: P.union('approval', 'question') }, () => true)
+    .otherwise(() => false);
+}
+
 export function notificationItems(state: NotificationState) {
   return [...state.recent, ...state.pending];
 }
 
 export function notificationActiveAt(presence: NotificationPresence) {
   return presence.seenAt - presence.idleMs;
+}
+
+export function notificationIdleMs({ platform }: NotificationPresence) {
+  return match(platform)
+    .with('computer', () => NOTIFICATION.idleComputerMs)
+    .with('phone', () => NOTIFICATION.idleMs)
+    .exhaustive();
 }
 
 export function notificationHeldTake(deps: NotificationServiceDeps, { deviceId, isDue }: NotificationReleaseParams) {

@@ -5,8 +5,9 @@ import { chatQueries } from '../services/chat/chat.client';
 import { ROOMS_PRESENCE_EVENTS } from '../services/rooms/rooms.constants';
 import { useIsTouch } from './use-is-touch.web';
 import { useRpc } from './use-rpc';
+import type { RoomsPresenceParams } from '../types/rooms.types';
 
-export function useRoomsPresence() {
+export function useRoomsPresence({ canNotify }: RoomsPresenceParams) {
   const activeAt = useRef(0);
   const isTouch = useIsTouch();
   const rpcs = useRpc();
@@ -47,7 +48,7 @@ export function useRoomsPresence() {
 
   useNotificationPresence({
     platform: isTouch ? 'phone' : 'computer',
-    isOpen: !isTouch || isVisible,
+    isOpen: isVisible || (!isTouch && canNotify),
     idleMs: () => Date.now() - activeAt.current,
     received,
   });

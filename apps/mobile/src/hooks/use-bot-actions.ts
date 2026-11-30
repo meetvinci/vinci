@@ -1,4 +1,4 @@
-import { ROOMS_MUTE_DURATIONS } from '@repo/client/client';
+import { ROOMS_MUTE_DURATIONS, ROOMS_MUTE_LEVELS } from '@repo/client/client';
 import { useChatSectionMove, useChatSettings, useRpc } from '@repo/client/react';
 import { m } from '@repo/i18n/client';
 import { useQuery } from '@tanstack/react-query';
@@ -21,16 +21,17 @@ export function useBotActions(chat: ConversationListItem): MenuItem[] {
     onSelect: () => settings.pin(!chat.isPinned),
   }];
 
-  const muteItem: MenuItem = chat.isMuted
-    ? { label: m.rooms_unmute(), systemImage: 'bell', onSelect: settings.unmute }
-    : {
-      label: m.rooms_mute(),
+  const muteItems: MenuItem[] = chat.isMuted
+    ? [{ label: m.rooms_unmute(), systemImage: 'bell', onSelect: settings.unmute }]
+    : ROOMS_MUTE_LEVELS.map((level) => ({
+      label: level.label(),
+      title: level.hint(),
       systemImage: 'bell.slash',
       items: ROOMS_MUTE_DURATIONS.map((item) => ({
         label: item.label(),
-        onSelect: () => settings.mute(item.duration),
+        onSelect: () => settings.mute({ duration: item.duration, isFullyMuted: level.isFullyMuted }),
       })),
-    };
+    }));
 
   const moveItem: MenuItem = {
     label: m.rooms_section_move(),
@@ -66,7 +67,7 @@ export function useBotActions(chat: ConversationListItem): MenuItem[] {
       systemImage: chat.isHidden ? 'eye' : 'eye.slash',
       onSelect: () => settings.hide(!chat.isHidden),
     },
-    muteItem,
+    ...muteItems,
     sendModeItem,
     {
       label: m.rooms_member_reset(),

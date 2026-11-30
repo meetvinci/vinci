@@ -10,7 +10,7 @@ class BotPreferences extends DaemonStore
 {
     private const TABLE = 'daemon_bot_preferences';
 
-    private const COLUMNS = ['bot_id', 'is_pinned', 'is_hidden', 'rank', 'section_id', 'is_muted', 'muted_until', 'read_through_entry_id', 'when_busy', 'updated_at'];
+    private const COLUMNS = ['bot_id', 'is_pinned', 'is_hidden', 'rank', 'section_id', 'is_muted', 'is_fully_muted', 'muted_until', 'read_through_entry_id', 'when_busy', 'updated_at'];
 
     private const FIELDS = [
         'is_pinned' => ['sometimes', 'boolean'],
@@ -18,6 +18,7 @@ class BotPreferences extends DaemonStore
         'rank' => ['sometimes', 'nullable', 'integer'],
         'section_id' => ['sometimes', 'nullable', 'uuid'],
         'is_muted' => ['sometimes', 'boolean'],
+        'is_fully_muted' => ['sometimes', 'boolean'],
         'muted_until' => ['sometimes', 'nullable', 'integer', 'min:0'],
         'read_through_entry_id' => ['sometimes', 'integer', 'min:0'],
         'when_busy' => ['sometimes', 'nullable', 'string', 'max:64'],

@@ -1,6 +1,6 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { userDaemons, userIsPerson } from './user.utils';
+import { userDaemons, userIsPerson, userRevokeDevices } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionRemove(deps: UserTypes.UserServiceDeps, { id, by }: UserTypes.UserRemoveParams): Promise<UserTypes.UserRemoved> {
@@ -16,6 +16,7 @@ export async function userActionRemove(deps: UserTypes.UserServiceDeps, { id, by
     });
   }
 
+  await userRevokeDevices(deps, id);
   await deps.accounts.actions.remove({
     email: current.email,
     userId: id,

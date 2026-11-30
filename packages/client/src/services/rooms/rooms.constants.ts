@@ -8,6 +8,11 @@ export const ROOMS_MUTE_DURATIONS = [
   { duration: null, label: m.rooms_mute_forever },
 ] as const;
 
+export const ROOMS_MUTE_LEVELS = [
+  { isFullyMuted: false, label: m.rooms_mute, hint: m.rooms_mute_hint },
+  { isFullyMuted: true, label: m.rooms_mute_fully, hint: m.rooms_mute_fully_hint },
+] as const;
+
 export const ROOMS_DRAG_PRESS = { delay: 250, tolerance: 5 };
 
 export const ROOMS = {

@@ -1,14 +1,17 @@
 import { notificationWebPushOpen } from '@repo/contracts/universal';
 import { useQuery } from '@tanstack/react-query';
 import { useMatch, useRouter } from '@tanstack/react-router';
-import { useEffect } from 'react';
-import { pushClear, pushSync } from '@/services/push/push.client';
+import { useEffect, useSyncExternalStore } from 'react';
+import { pushCanNotify, pushClear, pushSync } from '@/services/push/push.client';
 import { rpc } from '@/services/rpc/rpc.client';
+import type { PushListener } from '@/types/push.types';
 
 export function usePush() {
   const router = useRouter();
   const handle = useMatch({ from: '/_chat/rooms/direct/$handle', shouldThrow: false })?.params.handle;
   const bots = useQuery(rpc.bots.list.queryOptions());
+
+  const canNotify = useSyncExternalStore(pushPermissionWatch, pushCanNotify, () => true);
 
   useEffect(() => {
     void pushSync().catch(() => undefined);
@@ -50,4 +53,13 @@ export function usePush() {
 
     return () => document.removeEventListener('visibilitychange', clear);
   }, [bots.data, handle]);
+
+  return { canNotify };
+}
+
+function pushPermissionWatch(onStoreChange: PushListener) {
+  const status = Object.hasOwn(globalThis, 'Permissions') ? navigator.permissions.query({ name: 'notifications' }).catch(() => null) : Promise.resolve(null);
+  void status.then((value) => value?.addEventListener('change', onStoreChange));
+
+  return () => void status.then((value) => value?.removeEventListener('change', onStoreChange));
 }

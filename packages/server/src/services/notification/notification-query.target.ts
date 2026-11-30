@@ -2,7 +2,7 @@ import { notificationItemKey } from '@repo/runtime/server';
 import { notificationQueryDevices } from './notification-query.devices';
 import { notificationQuerySettings } from './notification-query.settings';
 import { NOTIFICATION } from './notification.constants';
-import { notificationActiveAt, notificationIsOpen } from './notification.utils';
+import { notificationActiveAt, notificationIdleMs, notificationIsOpen } from './notification.utils';
 import type { NotificationServiceDeps, NotificationTargetParams } from '../../types/notification.types';
 
 export function notificationQueryTarget(deps: NotificationServiceDeps, { item }: NotificationTargetParams) {
@@ -18,7 +18,7 @@ export function notificationQueryTarget(deps: NotificationServiceDeps, { item }:
     const open = [...deps.presences.values()].filter((presence) => notificationIsOpen(presence, now));
 
     const active = open
-      .filter((presence) => now - notificationActiveAt(presence) < NOTIFICATION.idleMs)
+      .filter((presence) => now - notificationActiveAt(presence) < notificationIdleMs(presence))
       .sort((left, right) => notificationActiveAt(right) - notificationActiveAt(left))
       .at(0);
 
