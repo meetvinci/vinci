@@ -1,6 +1,7 @@
 import { env } from '@repo/env/server';
 import { Errors, isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { match, P } from 'ts-pattern';
 import { makeAccountsService } from '../services/accounts/accounts.service';
 import { makeAdminService } from '../services/admin/admin.service';
@@ -18,6 +19,8 @@ const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 const START_BY = 'hub start';
 const ADOPT_BY = 'apply';
 const ADOPT_CHECK_MS = 2000;
+const START_API_WAIT_MS = 120_000;
+const START_API_RETRY_MS = 2000;
 
 export async function coreNativeRun(): Promise<void> {
   const publicUrl = match(env.HUB_PUBLIC_URL)
@@ -144,7 +147,18 @@ async function coreNativeGlobalAdopt(services: CoreTypes.CoreServices): Promise<
   }));
 }
 
+async function coreNativeApiWait(services: CoreTypes.CoreServices, deadline: number): Promise<void> {
+  if (!await services.global.queries.isBroken() || Date.now() >= deadline) {
+    return;
+  }
+
+  await sleep(START_API_RETRY_MS, null, { ref: false });
+  await coreNativeApiWait(services, deadline);
+}
+
 async function coreNativeGlobalStart(services: CoreTypes.CoreServices): Promise<void> {
+  await coreNativeApiWait(services, Date.now() + START_API_WAIT_MS);
+
   const version = env.HUB_VERSION;
   const row = await services.audit.queries.lastStart({ by: START_BY });
   const isStarted = version !== undefined && await services.global.queries.isStarted({ version, row });
