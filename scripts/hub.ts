@@ -234,14 +234,41 @@ async function dev() {
   const secret = crypto.randomUUID();
   const sandboxDir = values.sandbox ? path.join(data, 'sandbox') : undefined;
 
-  const stack = await apiStart({ port: ports.api, data: path.join(data, 'api') }).catch((error: unknown) => fail(`The API did not start: ${error instanceof Error ? error.message : String(error)}`));
+  // The door's port first: starting the API replaces this worktree's API on the same port, which a run that already
+  // listens here still uses.
+  await new Promise<void>((done) => {
+    const probe = createServer()
+      .once('error', () => fail(`Port ${ports.door} is taken: is bun run dev:web already running? Stop it, or pass --port.`))
+      .listen(ports.door, host, () => probe.close(() => done()));
+  });
+
+  const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const stack = await apiStart({ port: ports.api, data: path.join(data, 'api') }).catch((error: unknown) => fail(`The API did not start: ${reason(error)}`));
   const passwordsFile = path.join(data, 'api/dev-passwords.json');
-  const passwords = await devAccounts(stack, passwordsFile);
-  const { daemons } = JSON.parse(await stack.artisan(['vinci:daemons'])) as { daemons: { slug: string; daemon_token: string | null }[] };
-  const daemonToken = daemons.find((daemon) => daemon.slug === DEV.user)?.daemon_token ?? fail(`The API has no enabled daemon ${DEV.user}.`);
+
+  // The API's containers outlive this process: when the setup fails, they stop before it exits.
+  const setup = async () => {
+    const accounts = await devAccounts(stack, passwordsFile);
+    const { daemons } = JSON.parse(await stack.artisan(['vinci:daemons'])) as { daemons: { slug: string; daemon_token: string | null }[] };
+    const token = daemons.find((daemon) => daemon.slug === DEV.user)?.daemon_token;
+
+    if (!token) {
+      throw new Error(`The API has no enabled daemon ${DEV.user}.`);
+    }
+
+    // The admin panel's version line: what an image would show, marked as a dev run.
+    const { version: release } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string };
+
+    return { passwords: accounts, daemonToken: token, version: release };
+  };
+
+  const { passwords, daemonToken, version } = await setup().catch(async (error: unknown) => {
+    await apiStop(ports.api);
+
+    return fail(`The dev accounts could not be set up: ${reason(error)}`);
+  });
+
   const secure = new URL(publicUrl).protocol === 'https:';
-  // The admin panel's version line: what an image would show, marked as a dev run.
-  const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string };
 
   async function forward(request: Request, server: Server<DevSocket>): Promise<Response | undefined> {
     const url = new URL(request.url);

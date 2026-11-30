@@ -170,7 +170,7 @@ packages/contracts/src/
 
 ### apps/api
 
-The Laravel API on PostgreSQL: login and Sanctum sessions, the data MCP server, files, and every row Vinci stores. A `daemons` row is the unit: one per person's daemon, plus `template` with no user. Its `slug` names that daemon's containers, volumes and owner socket. Each daemon's own rows (`daemon_*` tables, UUID keys) cascade with it and are reached only with that daemon's token under `/internal/daemon/*`. The hub and the provisioner use `API_INTERNAL_TOKEN` on the other `/internal/*` routes. Never name a table, route or class for the per-person unit "workspace": it is a daemon.
+The Laravel API on PostgreSQL: login and Sanctum sessions, the data MCP server, files, and every row Vinci stores. A `daemons` row is the unit: one per person's daemon, plus `template` with no user. Its `slug` names that daemon's containers, volumes and owner socket. Each daemon's own rows (`daemon_*` tables, UUID keys) cascade with it and are reached only with that daemon's token under `/internal/daemon/*`. The hub uses `API_INTERNAL_TOKEN` on the other `/internal/*` routes. The provisioner (`deploy.ts`) calls no route: it runs `php artisan` in the API's container (`vinci:daemons`, `vinci:daemons-new`, `vinci:purge-daemon`, `vinci:daemon-export`, `vinci:daemon-import`). Never name a table, route or class for the per-person unit "workspace": it is a daemon.
 
 ### apps/indexer
 
@@ -193,7 +193,7 @@ apps/daemon/src/
 apps/hub/
 ├── src/entry.native.ts                 the hub entry
 ├── src/core/core.native.ts             startup composition, signals and shutdown
-├── src/core/core-<part>.native.ts      one transport concern: server and routing, WebSocket relay, pairing hand-off, admin API, admin audit, refusal page, password change
+├── src/core/core-<part>.native.ts      one transport concern: server and routing, the daemon listener, WebSocket relay, pairing hand-off, admin API, admin audit, refusal page, password change
 ├── src/services/<domain>/              hub services in the service pattern: accounts, user, daemon, pairing, admin, provisioner, global, audit
 ├── src/types/<domain>.types.ts         hub schemas, deps and service types
 ├── vitest.config.ts                    only the global setup below

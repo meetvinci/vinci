@@ -105,8 +105,8 @@ services:
       provisioner: {}
 
   # Keeps bots off the server's internal addresses: every daemon and sandbox reaches the internet and DNS, the hub
-  # reaches each daemon's port, and nothing else (the hub, web, provisioner, other daemons, cloudflared, the host and
-  # its sshd, cloud metadata, private ranges). Named iptables chains for the daemon and sandbox bridges (mv-d*), in
+  # reaches each daemon's port and each daemon the hub's daemon listener (both 47191), and nothing else (the hub's other
+  # ports, web, provisioner, the API, other daemons, cloudflared, the host and its sshd, cloud metadata, private ranges). Named iptables chains for the daemon and sandbox bridges (mv-d*), in
   # DOCKER-USER and INPUT;
   # no policy and no other rule changes. The rules outlive this container; until it first writes them (at boot, about
   # 0.2 s), daemons are unfiltered, and the hub cannot reach them because their networks drop traffic between

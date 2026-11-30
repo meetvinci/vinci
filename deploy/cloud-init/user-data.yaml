@@ -123,7 +123,7 @@ write_files:
       bun deploy.ts check
 
       step apply
-      # deploy.ts writes folders the hub (uid 1000) reads, with root's usual umask, as in the install guide.
+      # Root's usual umask from here on, as in the install guide: deploy.ts sets the mode of each secret file it writes.
       umask 022
       bun deploy.ts apply
 

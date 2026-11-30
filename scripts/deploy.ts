@@ -146,11 +146,9 @@ interface CloudflareDeletion {
   route: string;
 }
 
-// A daemon as `php artisan vinci:daemons` prints it: a person's, or the template's (no email). The token is the one the
+// A daemon as `php artisan vinci:daemons` prints it: a person's, or the template's. The token is the one the
 // daemon calls the API with; a disabled daemon has none.
 interface Person {
-  name: string;
-  email: string | null;
   enabled: boolean;
   advanced: boolean;
   token: string | null;
@@ -246,7 +244,7 @@ function imageVersion(): string {
 // this process. The API must be running (applyTeam starts it).
 async function people(): Promise<Map<string, Person>> {
   const output = await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:daemons']);
-  const { daemons } = JSON.parse(output) as { daemons: (Omit<Person, 'token' | 'name'> & { slug: string; name: string | null; daemon_token: string | null })[] };
+  const { daemons } = JSON.parse(output) as { daemons: (Omit<Person, 'token'> & { slug: string; daemon_token: string | null })[] };
 
   const isValid = Array.isArray(daemons) && daemons.some(({ slug }) => slug === templateId)
     && daemons.every(({ slug, enabled, advanced }) => userId.test(slug) && typeof enabled === 'boolean' && typeof advanced === 'boolean');
@@ -257,9 +255,7 @@ async function people(): Promise<Map<string, Person>> {
 
   const sorted = [...daemons].sort((a, b) => Number(b.slug === templateId) - Number(a.slug === templateId));
 
-  return new Map(sorted.map(({ slug, name, email, enabled, advanced, daemon_token: token }) => [slug, {
-    name: name ?? slug,
-    email,
+  return new Map(sorted.map(({ slug, enabled, advanced, daemon_token: token }) => [slug, {
     enabled,
     advanced,
     token,
@@ -513,7 +509,7 @@ function disksWarn(ids: string[]) {
 // folder over bot-home); Docker refuses a missing subpath or mount point. A new volume gets them from the daemon image,
 // which starts first; an older volume may lack them. Docker follows a link inside a subpath, so a link a bot planted
 // there before the sandbox (its bash ran in the daemon then, with the whole volume) or that came back with a restore
-// would give the sandbox what it points to, such as data/ with the credentials key: such a link is replaced by an empty
+// would give the sandbox what it points to, such as pi/ with the model logins: such a link is replaced by an empty
 // folder, and prints `replaced`. A hard link from those folders to one of the daemon's own files (data/, pi/, the rest
 // of home/) shares the file itself, so it is removed: a sandbox can no longer make one (it sees no daemon file), but one
 // made before or restored with an old backup would stay readable and live. GNU find deletes by inode inside the bot
@@ -777,7 +773,7 @@ async function stopDaemon(id: string, person: Person) {
   }
 }
 
-// Copies one person's whole volume (database, credentials key, Pi settings, home) and what is on their disk (bot
+// Copies one person's whole volume (each bot's Pi store, Pi settings and logins, home) and what is on their disk (bot
 // folders, the bots' home), in one archive laid out as the volume was before disks (agents/ and bot-home/ at the top),
 // so any backup restores either way. The bots' download caches (bot-home/.cache) are left out: the tools fill them
 // again. tar archives a bot's links, FIFOs and devices as entries without following or opening them. Sparse files
@@ -928,9 +924,16 @@ async function restore() {
 
   // Locked like the nightly run, which would otherwise stop and start the same daemon in between.
   const pin = await locked(async () => {
-    await stopDaemon(id, person);
-    await copyVolume(id, safety);
-    await exportRows(id, rowsFile(safety));
+    // Nothing has changed yet: a failed stop, copy or export starts the person again, as backupVolume does.
+    try {
+      await stopDaemon(id, person);
+      await copyVolume(id, safety);
+      await exportRows(id, rowsFile(safety));
+    } catch (error) {
+      await startDaemon(id, person).catch(() => undefined);
+      throw error;
+    }
+
     console.log(`Saved the current data of ${id} to ${safety} and ${rowsFile(safety)}.`);
 
     // First, while nothing has changed: a refused file leaves the person as they were.
@@ -2127,7 +2130,13 @@ async function stackStatus() {
 
   console.log(`Vinci ${await hubVersion(rows.get('hub'))}`);
 
-  const ids = enabledIds(await people());
+  // The ids of the last apply's users.compose.yaml, not the API's list: status must still answer when the API or
+  // PostgreSQL is what is down.
+  const ids = (await docker(['compose', 'config', '--services'])).split('\n')
+    .filter((service) => service.startsWith('daemon-'))
+    .map((service) => service.slice('daemon-'.length))
+    .sort((a, b) => Number(b === templateId) - Number(a === templateId) || a.localeCompare(b));
+
   const width = Math.max(...ids.map((id) => id.length));
 
   const shown = (service: string) => {
@@ -2289,19 +2298,16 @@ async function check() {
   }
 }
 
-// The settings in /opt/vinci/.env as Bun reads them: KEY=value lines, an optional `export ` and surrounding quotes.
+// The settings in /opt/vinci/.env exactly as a by-hand apply gets them: a child Bun started here with an empty
+// environment reads the file with Bun's own parser (comments, quotes, `export`, $VAR) and prints what it found.
 function envFileValues(): Map<string, string> {
-  const values = new Map<string, string>();
+  const child = Bun.spawnSync([process.execPath, '-e', 'console.log(JSON.stringify(process.env))'], { env: {}, stderr: 'inherit' });
 
-  for (const line of readFileSync('.env', 'utf8').split('\n')) {
-    const { key = '', value = '' } = /^\s*(?:export\s+)?(?<key>[A-Za-z_]\w*)\s*=\s*(?<value>.*?)\s*$/u.exec(line)?.groups ?? {};
-
-    if (key !== '') {
-      values.set(key, value.replace(/^(["'])(.*)\1$/u, '$2'));
-    }
+  if (!child.success) {
+    fail('Reading .env failed.');
   }
 
-  return values;
+  return new Map(Object.entries(JSON.parse(child.stdout.toString()) as Record<string, string>));
 }
 
 function provisionerConfig() {
@@ -2489,7 +2495,8 @@ function firewallRules(allow: [string, string][]): Record<keyof typeof firewallC
 
   return {
     forward: [
-      // On each person's bridge the hub reaches the daemon, and the daemon reaches the hub's MCP-only listener.
+      // On each person's bridge the hub reaches the daemon, and the daemon reaches the hub's daemon listener (its own
+      // rows in the API and the data MCP server).
       ['-p', 'tcp', '-m', 'physdev', '--physdev-is-bridged', '-m', 'tcp', '--dport', String(daemonPort), '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'ACCEPT'],
       ['-m', 'physdev', '--physdev-is-bridged', '-m', 'conntrack', '--ctstate', 'NEW', '-j', 'DROP'],
       // DNS needs no rule: Docker's resolver asks the host's resolvers from the host itself, not from the daemon bridge.
