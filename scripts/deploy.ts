@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { chmodSync, chownSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -14,7 +14,6 @@ const lockFile = 'apply.lock';
 // The first admin's password, written by cloud-init; the provisioner deletes it once that admin changed theirs.
 const firstPasswordFile = 'admin-password';
 const lockStaleMs = 10 * 60 * 1000;
-const hubData = 'hub';
 // Created once and never recreated by apply: recreating the hub drops every WebSocket, and the provisioner runs apply.
 const singletons = ['hub', 'provisioner'];
 const userId = /^[a-z\d][a-z\d-]{0,62}$/u;
@@ -23,7 +22,6 @@ const userId = /^[a-z\d][a-z\d-]{0,62}$/u;
 const templateId = 'template';
 // Where each daemon calls the API: the hub's internal listener, which forwards to the API.
 const daemonApiUrl = 'http://hub:47191';
-const daemonUid = 1000;
 const provisionerTokenLength = 32;
 const provisionerBodyLimit = 64 * 1024;
 // Overridable only so `cloudflare apply` can be proven against a local stub.
@@ -53,19 +51,17 @@ const internalRanges = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8
 // No leading zeros: iptables reads 010.0.0.1 as octal, 8.0.0.1.
 const internalAllowPattern = /^(?<address>(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)):(?<port>\d{1,5})$/u;
 const backupsFolder = 'backups';
-// One nightly run: backups/<UTC time>/ with each volume, the hub folder, the API's database, the deployment files and
-// manifest.json.
+// One nightly run: backups/<UTC time>/ with each volume, the API's database, the deployment files and manifest.json.
 const nightlyFolder = /^\d{4}-\d{2}-\d{2}T\d{6}Z$/u;
 const nightlyStatusFile = path.join(backupsFolder, 'nightly.json');
 const nightlyManifest = 'manifest.json';
-const nightlyHubFile = 'hub.tar.gz';
 const nightlyDatabaseFile = 'postgres.sql.gz';
 const nightlyLibraryFile = 'files.tar.gz';
 const nightlyDeploymentFile = 'deployment.tar.gz';
 // The edge: Caddy, in front of the Laravel API's login and the hub. It publishes 80 and 443 itself, or, with the
 // optional Cloudflare Tunnel (cloudflared.compose.yaml), serves plain HTTP to cloudflared only.
 const edgeFile = 'caddy.compose.yaml';
-// What a fresh server needs next to the volumes and the hub folder; COMPOSE_FILE in .env may name more.
+// What a fresh server needs next to the volumes and the database; COMPOSE_FILE in .env may name more.
 const deploymentFiles = ['.env', 'users.compose.yaml', 'compose.yaml', edgeFile, 'daemon.yaml', 'sandbox.yaml', 'deploy.ts'];
 const laravelSecretLength = 32;
 // `check`: what a production server needs, and the least a test server gets away with (a warning, not a failure).
@@ -410,47 +406,17 @@ function renderCompose(ids: string[], current: Map<string, Person>): string {
   ].join('\n');
 }
 
-// The people this apply gives a new, empty data volume: the hub makes each follow every global section, as if added in
-// the panel (admin.md, Global settings), and then deletes the file, so a list never outlives the hub acting on it.
-// Someone whose volume already exists (data from before global settings) is never listed. A list the hub has not
-// consumed yet (it was down, or the apply failed before it started) is kept, so running apply again after a failure
-// still counts the people it created as new. Only apply writes this file; only the hub deletes it.
-function newUnread(file: string): string[] {
-  try {
-    const { users } = JSON.parse(readFileSync(file, 'utf8'));
-
-    return Array.isArray(users) ? users : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeNew(ids: string[]) {
-  const file = path.join(hubData, 'new-users.json');
-  const unread = newUnread(file);
+// The people this apply gives a new, empty data volume: the API marks them, and the hub makes each follow every global
+// section, as if added in the panel (admin.md, Global settings), then clears the mark. Someone whose volume already
+// exists (data from before global settings) is never marked. A mark the hub has not cleared yet stays, so running apply
+// again after a failure still counts the people it created as new.
+async function markNew(ids: string[]) {
   const volumes = new Set((await docker(['volume', 'ls', '--quiet'])).split('\n'));
   const prefix = `${await project()}_data-`;
-  const users = ids.filter((id) => !volumes.has(`${prefix}${id}`) || unread.includes(id));
+  const created = ids.filter((id) => !volumes.has(`${prefix}${id}`));
 
-  if (users.length === 0) {
-    rmSync(file, { force: true });
-    return;
-  }
-
-  writeAtomic(file, `${JSON.stringify({ users })}\n`, 0o644);
-}
-
-// The hub (uid 1000) owns its folder. Group root lets the provisioner, root without capabilities, write new-users.json.
-function hubFolder() {
-  if (!existsSync(hubData)) {
-    mkdirSync(hubData, { mode: 0o770 });
-  }
-
-  const { uid, gid, mode } = statSync(hubData);
-
-  if (process.getuid?.() === 0 && (uid !== daemonUid || gid !== 0 || (mode & 0o777) !== 0o770)) {
-    chownSync(hubData, daemonUid, 0);
-    chmodSync(hubData, 0o770);
+  if (created.length > 0) {
+    await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:daemons-new', ...created]);
   }
 }
 
@@ -529,7 +495,7 @@ function disksGrowth(ids: string[]): number {
   }, 0);
 }
 
-// People's disks are sparse: together they may promise more than the server has. Warn, so the hub's audit trail and the
+// People's disks are sparse: together they may promise more than the server has. Warn, so the database and the
 // backups never run out of room because people filled their disks.
 function disksWarn(ids: string[]) {
   const { bavail, bsize } = statfsSync('.');
@@ -597,7 +563,7 @@ async function connectHub(ids: string[]) {
 // A daemon network made before the firewall has Docker's own bridge name, and Docker renames a bridge only by
 // recreating its network, once nothing is attached to it: with the hub still on it Compose stops every daemon and then
 // fails, and with only the hub gone it reconnects the daemon without its alias and the hub answers 502 (gotcha 142).
-// So a by-hand apply first removes the hub and those daemons, containers only (volumes and hub/ stay), and the rest of
+// So a by-hand apply first removes the hub and those daemons, containers only (volumes stay), and the rest of
 // apply creates them again on the new networks. The provisioner refuses instead: it would remove the hub that waits
 // for its answer. Either refuses, before anything stops, when another container is on such a network.
 async function moveOldNetworks(ids: string[], byHand: boolean) {
@@ -740,8 +706,7 @@ async function applyTeam(waitFor?: string[]) {
   writeAtomic('users.compose.yaml', renderCompose(daemons, current), 0o600);
   await firewallUp();
   await moveOldNetworks(daemons, waitFor === undefined);
-  hubFolder();
-  await writeNew(ids);
+  await markNew(ids);
   await tools('for id in "$@"; do mkdir -p "/ipc/$id" && chown 1000:1000 "/ipc/$id" && chmod 700 "/ipc/$id"; done', daemons);
   await sandboxFolders(daemons);
   await disks(daemons);
@@ -935,7 +900,6 @@ interface NightlyManifest {
   finishedAt: string;
   // `back` is false for someone who did not come back healthy after their (complete) copy.
   people: { id: string; enabled: boolean; advanced: boolean; downtimeMs: number; back: boolean }[];
-  hubDowntimeMs: number;
   files: Record<string, NightlyFile>;
 }
 
@@ -1051,8 +1015,8 @@ async function nightlyBackup(folder: string, startedAt: Date, signal: AbortSigna
   }
 }
 
-// Everyone one at a time (each person's daemon is down only for their own copy), then the API's database, then the hub
-// folder with the hub stopped so audit.sqlite is not torn, then the deployment files. manifest.json is written last and
+// Everyone one at a time (each person's daemon is down only for their own copy), then the API's database (the people,
+// logins, the hub's pins, global settings modes and audit trail), then the deployment files. manifest.json is written last and
 // whole: a folder without it is an unfinished run. A signal stops the run before the next stop.
 async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal): Promise<NightlyManifest> {
   const volumes = await [...await people()].reduce<Promise<NightlyManifest['people']>>(async (previous, [id, person]) => {
@@ -1089,18 +1053,6 @@ async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal)
   }
   console.log('Backed up the API database, original files and search vectors');
 
-  const hubStopped = Date.now();
-
-  try {
-    await docker(['compose', 'stop', 'hub']);
-    await tools('tar -C /hub -czf - .', [], { volumes: [`${path.resolve(hubData)}:/hub:ro`], output: path.join(folder, nightlyHubFile) });
-  } finally {
-    await docker(['compose', 'up', '--detach', '--wait', '--no-recreate', 'hub']);
-  }
-
-  const hubDowntimeMs = Date.now() - hubStopped;
-
-  console.log(`Backed up the hub folder; the hub was stopped for ${(hubDowntimeMs / 1000).toFixed(1)} s`);
   await tools('tar -C /vinci -czf - "$@"', nightlyDeploymentFiles(), { volumes: [`${process.cwd()}:/vinci:ro`], output: path.join(folder, nightlyDeploymentFile) });
 
   const names = readdirSync(folder).sort();
@@ -1112,7 +1064,6 @@ async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal)
     startedAt: startedAt.toISOString(),
     finishedAt: new Date().toISOString(),
     people: volumes,
-    hubDowntimeMs,
     files,
   };
 
@@ -1405,7 +1356,7 @@ async function nightlyStatus() {
     const bytes = Object.values(manifest.files).reduce((sum, file) => sum + file.bytes, 0);
     const longest = manifest.people.toSorted((a, b) => b.downtimeMs - a.downtimeMs)[0];
 
-    console.log(`Tag ${manifest.tag}, ${manifest.people.length} workspaces, ${(bytes / 1024 / 1024).toFixed(1)} MiB, took ${Math.round((Date.parse(manifest.finishedAt) - Date.parse(manifest.startedAt)) / 1000)} s; longest stop ${longest.id} ${(longest.downtimeMs / 1000).toFixed(1)} s, hub ${(manifest.hubDowntimeMs / 1000).toFixed(1)} s`);
+    console.log(`Tag ${manifest.tag}, ${manifest.people.length} workspaces, ${(bytes / 1024 / 1024).toFixed(1)} MiB, took ${Math.round((Date.parse(manifest.finishedAt) - Date.parse(manifest.startedAt)) / 1000)} s; longest stop ${longest.id} ${(longest.downtimeMs / 1000).toFixed(1)} s`);
   }
 
   console.log(`Finished backups on this server: ${kept.length}${kept.length > 0 ? ` (${kept[0]} to ${kept.at(-1)})` : ''}`);
@@ -1669,14 +1620,16 @@ async function nightly() {
   await actions[action as keyof typeof actions]();
 }
 
-// A whole install from one nightly folder, on a server whose /opt/vinci holds only that run's deployment files. The hub
-// folder (pins, global settings modes, audit trail), the database (people, admins, logins) and every volume go back
+// A whole install from one nightly folder, on a server whose /opt/vinci holds only that run's deployment files. The
+// database (people, admins, logins, the hub's pins, global settings modes and audit trail) and every volume go back
 // before anything starts, so the hub never meets a fresh daemon and every pinned server ID matches.
 async function restoreInstall(folder: string) {
   const manifest = nightlyManifestRead(folder);
 
-  if (existsSync(hubData) && readdirSync(hubData).length > 0) {
-    fail(`${hubData}/ is not empty: a whole restore is only for a fresh server. To restore one person, run restore <id> ${folder}.`);
+  const volumePrefix = `${await project()}_data-`;
+
+  if ((await docker(['volume', 'ls', '--quiet'])).split('\n').some((volume) => volume.startsWith(volumePrefix))) {
+    fail(`This server already has people's volumes: a whole restore is only for a fresh server. To restore one person, run restore <id> ${folder}.`);
   }
 
   // The ids name volumes and files.
@@ -1689,11 +1642,7 @@ async function restoreInstall(folder: string) {
     fail(`${folder} has no ${nightlyDatabaseFile}, which holds the people: restore a newer run.`);
   }
 
-  const files = await Promise.all([nightlyHubFile, ...manifest.people.map(({ id }) => `${id}.tar.gz`)].map((name) => nightlyVerified(folder, name)));
-
-  mkdirSync(hubData, { recursive: true, mode: 0o770 });
-  await tools('tar -C /hub -xzpf -', [], { volumes: [`${path.resolve(hubData)}:/hub`], input: files[0] });
-  console.log(`Restored the hub folder from ${folder}.`);
+  await Promise.all(manifest.people.map(({ id }) => nightlyVerified(folder, `${id}.tar.gz`)));
 
   // Compose creates every volume with its own labels, disabled people's too (apply then removes their containers), so
   // enabling someone later does not meet a volume Compose did not create. Without tokens: apply writes them below.
@@ -1726,17 +1675,8 @@ async function restoreInstall(folder: string) {
   console.log(`Restored the whole install from ${folder} (tag ${manifest.tag}).`);
 }
 
-// A file in the hub's folder, owned by the hub's uid as the hub writes it.
-function writeHubFile(file: string, content: object) {
-  writeAtomic(file, `${JSON.stringify(content, null, 2)}\n`, 0o600);
-
-  if (process.getuid?.() === 0) {
-    chownSync(file, daemonUid, daemonUid);
-  }
-}
-
-// Deletes a removed person's volume, owner-socket folder, row in the API and hub pin for good; their id is free again.
-// Restarts the hub (it keeps pins in memory).
+// Deletes a removed person's volume, owner-socket folder and row in the API for good, and with the row their pin and
+// global settings modes; their id is free again. Restarts the hub, which keeps pins and modes in memory.
 async function purge() {
   const id = process.argv[3];
 
@@ -1763,27 +1703,9 @@ async function purge() {
   await docker(['network', 'rm', '--force', `${await project()}_sandbox-${id}`]);
   await disksJob('set -e; mnt="$1/$2"; if mountpoint -q "$mnt"; then umount "$mnt"; fi; rm -f "$mnt.img"; if [ -d "$mnt" ]; then rmdir "$mnt"; fi', [path.resolve(disksFolder), id]);
   await tools('rm -rf "/ipc/$1"', [id]);
-  await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:purge-daemon', id]);
-
-  const pinsFile = path.join(hubData, 'pins.json');
-  const globalFile = path.join(hubData, 'global.json');
-
-  await docker(['compose', 'stop', 'hub']);
-
   // The pin, and whether each settings section followed global, belong to that person only: a re-added id starts clean.
-  if (existsSync(pinsFile)) {
-    const { [id]: _removed, ...pins } = JSON.parse(readFileSync(pinsFile, 'utf8'));
-
-    writeHubFile(pinsFile, pins);
-  }
-
-  if (existsSync(globalFile)) {
-    const { users: { [id]: _removed, ...users } } = JSON.parse(readFileSync(globalFile, 'utf8'));
-
-    writeHubFile(globalFile, { users });
-  }
-
-  await docker(['compose', 'start', 'hub']);
+  await docker(['compose', 'exec', '-T', 'api', 'php', 'artisan', 'vinci:purge-daemon', id]);
+  await docker(['compose', 'restart', 'hub']);
   console.log(`Purged ${id}: volume, sandbox disk, sandbox volume and network, owner-socket folder, row in the API, hub pin and global settings modes deleted.`);
 }
 
@@ -2179,7 +2101,7 @@ async function stackStatus() {
   }
 
   if (isLow) {
-    fail('The server\'s disk is almost full: the hub\'s audit trail and the backups need room. See troubleshooting.md, The disk fills up.');
+    fail('The server\'s disk is almost full: the database and the backups need room. See troubleshooting.md, The disk fills up.');
   }
 }
 
@@ -2671,7 +2593,7 @@ try {
       '  bun deploy.ts apply                     bring the stack in line with the people in the API',
       '  bun deploy.ts status                    each person\'s daemon and sandbox: running, starting or stopped',
       '  bun deploy.ts backup <id>               copy one person\'s volume to backups/',
-      '  bun deploy.ts nightly                   back up everyone, the hub folder and the deployment files to backups/<time>/',
+      '  bun deploy.ts nightly                   back up everyone, the database and the deployment files to backups/<time>/',
       '  bun deploy.ts nightly status            the last nightly run, its age and result',
       '  bun deploy.ts nightly install|remove    the systemd timer that runs it every night',
       '  bun deploy.ts nightly fetch [<time>]    list the off-site backups, or download and decrypt one into backups/<time>/',

@@ -82,7 +82,7 @@ export function adminAuditQuery(filter: UniversalTypes.AdminAuditFilter) {
   return infiniteQueryOptions({
     queryKey: ['admin', 'audit', filter],
     queryFn: ({ pageParam }) => adminRequest({ path: adminAuditPath({ filter, cursor: pageParam }), schema: adminAuditPage }),
-    initialPageParam: 0,
+    initialPageParam: '',
     getNextPageParam: (page) => page.next ?? undefined,
   });
 }

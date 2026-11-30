@@ -1,10 +1,9 @@
 import { log } from '@repo/logger/server';
 import { match } from 'ts-pattern';
 import { auditDriverInsert } from './audit.driver';
-import { auditDatabase } from './audit.utils';
 import type * as AuditTypes from '../../types/audit.types';
 
-export function auditActionRecord(deps: AuditTypes.AuditServiceDeps, entry: AuditTypes.AuditEntry): void {
+export async function auditActionRecord(deps: AuditTypes.AuditServiceDeps, entry: AuditTypes.AuditEntry): Promise<void> {
   log.info({
     tag: 'hub-audit',
     message: match(entry)
@@ -22,5 +21,5 @@ export function auditActionRecord(deps: AuditTypes.AuditServiceDeps, entry: Audi
     status: entry.status,
   });
 
-  auditDriverInsert(auditDatabase(deps), entry);
+  await auditDriverInsert(deps.config, entry);
 }

@@ -1,5 +1,3 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
@@ -220,20 +218,20 @@ describe('people apply created', () => {
   }
 
   it('makes them follow every section and get a template key, and leaves people with data alone', async ({ fixture, tokens }) => {
-    const globalPath = join(fixture.hubData, 'global.json');
-    const newPath = join(fixture.hubData, 'new-users.json');
     const sessionView = z.object({ json: z.object({ id: z.uuid(), prompt: z.object({ id: z.uuid() }).optional() }) });
     const following = JSON.stringify(['chat', 'models', 'secrets', 'sources', 'tools'].map((section) => `${section}:global:in-sync`));
-    const state = async () => z.object({ users: z.record(z.string(), z.record(z.string(), z.object({ mode: z.string(), sync: z.string() }))) }).parse(JSON.parse(await readFile(globalPath, 'utf8'))).users;
+    const sectionState = z.object({ users: z.record(z.string(), z.record(z.string(), z.object({ mode: z.string(), sync: z.string() }))) });
+    const state = async () => sectionState.parse(await Promise.resolve(fixture.api.state.sections)).users;
     const modes = async (id: string) => JSON.stringify(Object.entries((await state())[id] ?? {}).map(([section, { mode, sync }]) => `${section}:${mode}:${sync}`).sort());
     const hasOpenai = async (id: string) => JSON.stringify(await relay(tokens.root, id, 'models/list')).includes('"provider":"openai"');
     const session = async (id: string) => sessionView.parse(await relay(tokens.root, 'template', 'providers/session', { id })).json;
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
 
     const bobBefore = await relay(tokens.root, 'bob', 'conversation/settings');
 
-    await writeFile(newPath, JSON.stringify({ users: ['alice'] }));
+    fixture.api.fresh.add('alice');
 
     const isAliceFollowing = await until(async () => (await modes('alice')) === following);
     const login = sessionView.parse(await relay(tokens.root, 'template', 'providers/login', { providerId: 'openai', authType: 'api_key' })).json;
@@ -249,7 +247,8 @@ describe('people apply created', () => {
     const bob = { state: (await state()).bob, hasKey: await hasOpenai('bob'), settings: await relay(tokens.root, 'bob', 'conversation/settings') };
 
     await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/tools', { method: 'PUT', body: { mode: 'overridden' } });
-    await writeFile(newPath, JSON.stringify({ users: ['alice', 'bob'] }));
+    fixture.api.fresh.add('alice');
+    fixture.api.fresh.add('bob');
 
     const isBobFollowing = await until(async () => (await modes('bob')) === following);
     const bobHasKeyLater = await until(async () => hasOpenai('bob'));
@@ -264,23 +263,24 @@ describe('people apply created', () => {
     expect(await modes('alice')).toContain('tools:overridden:in-sync');
   });
 
-  it('adopts a person once, so an older global.json never puts them back on global', async ({ fixture, tokens }) => {
-    const globalPath = join(fixture.hubData, 'global.json');
-    const newPath = join(fixture.hubData, 'new-users.json');
-    const models = async () => z.object({ users: z.object({ alice: z.object({ models: z.object({ mode: z.string() }) }).optional() }).loose() }).parse(JSON.parse(await readFile(globalPath, 'utf8'))).users.alice?.models.mode;
+  it('adopts a person once, so older global settings modes never put them back on global', async ({ fixture, tokens }) => {
+    const aliceModels = z.object({ users: z.object({ alice: z.object({ models: z.object({ mode: z.string() }) }).optional() }).loose() });
+    const models = async () => aliceModels.parse(await Promise.resolve(fixture.api.state.sections)).users.alice?.models.mode;
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
-    await writeFile(newPath, JSON.stringify({ users: ['alice'] }));
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
+    fixture.api.fresh.add('alice');
 
     const isAdopted = await until(async () => (await models()) === 'global');
-    const isConsumed = await until(async () => access(newPath).then(() => false, () => true));
+    const isConsumed = await until(async () => Promise.resolve(!fixture.api.fresh.has('alice')));
 
     await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/sections/models', { method: 'PUT', body: { mode: 'overridden' } });
 
     const overridden = await models();
 
-    await writeFile(globalPath, JSON.stringify({ users: {} }));
-    await sleep(4000);
+    fixture.api.state.sections = { users: {} };
+    await fixture.restartHub({});
+    await sleep(2500);
     await hubAdminTestWrite(tokens.root, '/admin/api/global/sync', { body: { section: 'chat' } });
 
     expect([isAdopted, isConsumed, overridden]).toEqual([true, true, 'overridden']);

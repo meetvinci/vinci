@@ -17,11 +17,11 @@ class Daemon extends Model
 
     private const TOKEN_PREFIX = 'daemon';
 
-    protected $fillable = ['slug', 'user_id', 'name', 'is_enabled', 'is_advanced', 'token_version', 'removed_at'];
+    protected $fillable = ['slug', 'user_id', 'name', 'is_enabled', 'is_advanced', 'token_version', 'removed_at', 'server_id', 'is_new'];
 
     protected function casts(): array
     {
-        return ['is_enabled' => 'boolean', 'is_advanced' => 'boolean', 'token_version' => 'integer', 'removed_at' => 'datetime'];
+        return ['is_enabled' => 'boolean', 'is_advanced' => 'boolean', 'token_version' => 'integer', 'removed_at' => 'datetime', 'is_new' => 'boolean'];
     }
 
     public function user(): BelongsTo

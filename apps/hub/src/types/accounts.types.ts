@@ -20,7 +20,11 @@ export const accountsSessionReply = z.object({
   daemon: accountsDaemonEntry.nullable(),
 });
 
-const accountsDaemonRow = accountsDaemonEntry.extend({ email: z.email().transform((email) => email.toLowerCase()).nullable(), removed: z.boolean() });
+const accountsDaemonRow = accountsDaemonEntry.extend({
+  email: z.email().transform((email) => email.toLowerCase()).nullable(),
+  removed: z.boolean(),
+  new: z.boolean(),
+});
 
 export const accountsDaemonsReply = z.object({ daemons: z.array(accountsDaemonRow) });
 
@@ -33,6 +37,14 @@ export const accountsAdminsReply = z.object({ admins: z.array(z.email().transfor
 export const accountsRemovedReply = z.object({ removed: z.literal(true) });
 
 export const accountsUndoneReply = z.object({ undone: z.literal(true) });
+
+export const accountsPinsReply = z.object({ pins: z.record(userId, z.uuid()) });
+
+export const accountsSectionsReply = z.object({ users: z.record(z.string(), z.json()) });
+
+export const accountsStartReply = z.object({ record: z.object({ version: z.string(), row: z.uuid().nullable() }).nullable() });
+
+export const accountsSavedReply = z.looseObject({});
 
 export const accountsChangedReply = z.object({ changed: z.literal(true) });
 
@@ -108,6 +120,16 @@ export interface AccountsUpdateParams extends AccountsTarget {
 
 export interface AccountsDaemonParams extends AccountsTarget {
   userId: string;
+}
+
+export interface AccountsPinParams {
+  userId: string;
+  serverId: string;
+}
+
+export interface AccountsStartRecord {
+  version: string;
+  row: string | null;
 }
 
 export interface AccountsUndoParams extends AccountsDaemonParams {

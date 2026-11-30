@@ -1,4 +1,18 @@
-import { accountsAdminsReply, accountsChangedReply, accountsCreateReply, accountsDaemonReply, accountsDaemonsReply, accountsPasswordReply, accountsPutReply, accountsRemovedReply, accountsUndoneReply } from '../../types/accounts.types';
+import {
+  accountsAdminsReply,
+  accountsChangedReply,
+  accountsCreateReply,
+  accountsDaemonReply,
+  accountsDaemonsReply,
+  accountsPasswordReply,
+  accountsPinsReply,
+  accountsPutReply,
+  accountsRemovedReply,
+  accountsSavedReply,
+  accountsSectionsReply,
+  accountsStartReply,
+  accountsUndoneReply,
+} from '../../types/accounts.types';
 import { accountsActionCall } from './accounts-action.call';
 import { accountsQuerySession } from './accounts-query.session';
 import { ACCOUNTS } from './accounts.constants';
@@ -22,8 +36,55 @@ export function makeAccountsService({ url, token, audit }: AccountsTypes.Account
         path: ACCOUNTS.adminsPath,
         schema: accountsAdminsReply,
       })).admins,
+      pins: async () => (await accountsDriverRequest(deps.config, {
+        method: 'GET',
+        path: ACCOUNTS.pinsPath,
+        schema: accountsPinsReply,
+      })).pins,
+      sections: async () => accountsDriverRequest(deps.config, {
+        method: 'GET',
+        path: ACCOUNTS.sectionsPath,
+        schema: accountsSectionsReply,
+      }),
+      startSync: async () => (await accountsDriverRequest(deps.config, {
+        method: 'GET',
+        path: ACCOUNTS.startPath,
+        schema: accountsStartReply,
+      })).record,
     },
     actions: {
+      pin: async ({ userId, serverId }: AccountsTypes.AccountsPinParams) => {
+        await accountsDriverRequest(deps.config, {
+          method: 'PUT',
+          path: `${ACCOUNTS.pinsPath}/${encodeURIComponent(userId)}`,
+          body: { server_id: serverId },
+          schema: accountsSavedReply,
+        });
+      },
+      saveSections: async (state: object) => {
+        await accountsDriverRequest(deps.config, {
+          method: 'PUT',
+          path: ACCOUNTS.sectionsPath,
+          body: state,
+          schema: accountsSavedReply,
+        });
+      },
+      adopted: async (slugs: string[]) => {
+        await accountsDriverRequest(deps.config, {
+          method: 'POST',
+          path: ACCOUNTS.adoptedPath,
+          body: { slugs },
+          schema: accountsSavedReply,
+        });
+      },
+      saveStartSync: async (record: AccountsTypes.AccountsStartRecord) => {
+        await accountsDriverRequest(deps.config, {
+          method: 'PUT',
+          path: ACCOUNTS.startPath,
+          body: record,
+          schema: accountsSavedReply,
+        });
+      },
       create: ({ userId, name, ...target }: AccountsTypes.AccountsCreateParams) => accountsWrite(deps, target.email, accountsActionCall(deps, {
         ...target,
         userId,

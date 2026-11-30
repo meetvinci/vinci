@@ -13,7 +13,7 @@ class Daemons
 {
     public function __construct(private readonly Accounts $accounts) {}
 
-    /** @return list<array{slug: string, name: ?string, email: ?string, enabled: bool, advanced: bool, removed: bool}> */
+    /** @return list<array{slug: string, name: ?string, email: ?string, enabled: bool, advanced: bool, removed: bool, new: bool}> */
     public function list(): array
     {
         return Daemon::query()->with('user')->orderBy('created_at')->orderBy('slug')->get()
@@ -113,7 +113,7 @@ class Daemons
         }
     }
 
-    /** @return array{slug: string, name: ?string, email: ?string, enabled: bool, advanced: bool, removed: bool} */
+    /** @return array{slug: string, name: ?string, email: ?string, enabled: bool, advanced: bool, removed: bool, new: bool} */
     public static function shown(Daemon $daemon): array
     {
         return [
@@ -123,6 +123,7 @@ class Daemons
             'enabled' => $daemon->is_enabled,
             'advanced' => $daemon->is_advanced,
             'removed' => $daemon->removed_at !== null,
+            'new' => $daemon->is_new,
         ];
     }
 }

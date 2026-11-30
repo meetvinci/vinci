@@ -227,11 +227,10 @@ async function dev() {
   const host = values.url ? '0.0.0.0' : '127.0.0.1';
   const requested = path.resolve(values.data.replace(/^~(?=\/|$)/u, homedir()));
 
-  await mkdir(path.join(requested, 'hub'), { recursive: true, mode: 0o700 });
+  await mkdir(requested, { recursive: true, mode: 0o700 });
 
   // The hub refuses an owner socket below a symlinked folder (/tmp on macOS is one), so every path uses the real one.
   const data = await realpath(requested);
-  const hubData = path.join(data, 'hub');
   const secret = crypto.randomUUID();
   const sandboxDir = values.sandbox ? path.join(data, 'sandbox') : undefined;
 
@@ -382,7 +381,6 @@ async function dev() {
         ...process.env,
         HUB_HOST: '127.0.0.1',
         HUB_PORT: String(ports.hub),
-        HUB_DATA_DIR: hubData,
         HUB_WEB_URL: `http://127.0.0.1:${ports.web}`,
         HUB_PUBLIC_URL: publicUrl,
         // The API lists the dev person and the template; only the dev person has a daemon here.

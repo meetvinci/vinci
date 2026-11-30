@@ -32,22 +32,71 @@ const updateBody = z.object({
   advanced: z.boolean().optional(),
 });
 
+const auditBody = z.object({
+  by: z.string(),
+  kind: z.enum(['read', 'change']),
+  action: z.string(),
+  detail: z.string().nullish(),
+  userId: z.string().nullish(),
+  botId: z.string().nullish(),
+  conversationId: z.number().nullish(),
+  status: z.number(),
+});
+
+const startBody = z.object({ version: z.string(), row: z.string().nullable() });
+
+// What a second hub's API shares with the first: logins, admins and people, but none of the hub's own state.
+export interface HubFixtureShared {
+  sessions: Map<string, { email: string; exp: number }>;
+  admins: Set<string>;
+  people: { daemons: HubFixtureDaemonRow[] };
+}
+
+export interface HubFixtureAuditEntry {
+  id: string;
+  createdAt: number;
+  by: string;
+  kind: 'read' | 'change';
+  action: string;
+  detail: string | null;
+  userId: string | null;
+  botId: string | null;
+  conversationId: number | null;
+  status: number;
+}
+
 // The Laravel API's /internal routes as the hub calls them, with the hub's token only: logins, the people (a daemon row
-// each, the template's without an email) and the admins, kept the way the API keeps them.
-export function hubFixtureApi(config: HubFixtureConfig) {
+// each, the template's without an email), the admins and the hub's own state (pins, global settings modes, people to
+// adopt, the start sync, the audit trail), kept the way the API keeps them.
+export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShared) {
   const calls: HubFixtureCall[] = [];
-  const sessions = new Map<string, { email: string; exp: number }>();
-  const admins = new Set([config.admin, config.emails.alice]);
   const template: HubFixtureDaemonRow = { slug: 'template', name: 'Template', email: null, enabled: true, advanced: false, removed: false };
-  let daemons: HubFixtureDaemonRow[] = [];
 
-  const person = (email: string) => daemons.find((row) => row.email === email.toLowerCase() && !row.removed);
-  const current = (slug: string) => daemons.find((row) => row.slug === slug && row.email !== null && !row.removed);
+  const { sessions, admins, people } = shared ?? {
+    sessions: new Map<string, { email: string; exp: number }>(),
+    admins: new Set([config.admin, config.emails.alice]),
+    people: { daemons: [template] },
+  };
 
-  const setPeople = (people: Record<string, HubFixturePerson>) => {
-    const removed = daemons.filter((row) => row.removed);
+  const pins = new Map<string, string>();
+  const fresh = new Set<string>();
+  const audit: HubFixtureAuditEntry[] = [];
 
-    daemons = [template, ...removed, ...Object.entries(people).map(([email, { id, name, advanced, enabled }]) => ({
+  const state = {
+    sections: z.json().parse({ users: {} }),
+    isSectionsBroken: false,
+    isAuditBroken: false,
+    startSync: startBody.nullable().parse(null),
+  };
+
+  const person = (email: string) => people.daemons.find((row) => row.email === email.toLowerCase() && !row.removed);
+  const current = (slug: string) => people.daemons.find((row) => row.slug === slug && row.email !== null && !row.removed);
+
+  // Ordered like the API's UUIDv7 ids, so a later entry sorts after an earlier one.
+  const auditId = () => `00000000-0000-7000-8000-${String(audit.length + 1).padStart(12, '0')}`;
+
+  const setPeople = (next: Record<string, HubFixturePerson>) => {
+    people.daemons = [template, ...people.daemons.filter((row) => row.removed), ...Object.entries(next).map(([email, { id, name, advanced, enabled }]) => ({
       slug: id,
       name: name ?? null,
       email,
@@ -59,11 +108,11 @@ export function hubFixtureApi(config: HubFixtureConfig) {
 
   const handle = (request: IncomingMessage, response: ServerResponse, body: string) => {
     const reply = (status: number, answer: object) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
-    const url = request.url ?? '';
+    const url = new URL(request.url ?? '/', 'http://api');
 
     calls.push({
       method: request.method ?? '',
-      url,
+      url: request.url ?? '',
       headers: request.headers,
       body,
     });
@@ -76,7 +125,8 @@ export function hubFixtureApi(config: HubFixtureConfig) {
     const token = /(?:^|;\s*)vinci_session=([^;]*)/u.exec(request.headers.cookie ?? '')?.[1] ?? '';
     const session = sessions.get(token);
     const isLive = session !== undefined && session.exp > Date.now() / 1000;
-    const [, , kind = '', key = '', suffix = ''] = url.split('/').map(decodeURIComponent);
+    const [, , kind = '', key = '', suffix = ''] = url.pathname.split('/').map(decodeURIComponent);
+    const search = (name: string) => url.searchParams.get(name);
     const json = () => z.json().parse(body === '' ? {} : JSON.parse(body));
 
     match({
@@ -113,7 +163,7 @@ export function hubFixtureApi(config: HubFixtureConfig) {
         method: 'GET',
         kind: 'daemons',
         key: '',
-      }, () => reply(200, { daemons }))
+      }, () => reply(200, { daemons: people.daemons.map((row) => ({ ...row, new: fresh.has(row.slug) })) }))
       .with({
         method: 'POST',
         kind: 'daemons',
@@ -121,7 +171,7 @@ export function hubFixtureApi(config: HubFixtureConfig) {
       }, () => {
         const input = createBody.parse(json());
 
-        if (daemons.some((row) => row.slug === input.slug)) {
+        if (people.daemons.some((row) => row.slug === input.slug)) {
           reply(409, { error: 'slug_taken' });
           return;
         }
@@ -133,39 +183,37 @@ export function hubFixtureApi(config: HubFixtureConfig) {
 
         const row = { ...input, enabled: true, advanced: false, removed: false };
 
-        daemons.push(row);
+        people.daemons.push(row);
         reply(201, {
-          daemon: row,
+          daemon: { ...row, new: false },
           created: true,
           password: 'hub-test-new-password',
         });
       })
       .with({
-        method: 'PATCH',
+        method: 'POST',
         kind: 'daemons',
-        key: P.string,
-      }, ({ key: slug }) => {
-        const row = current(slug);
+        suffix: 'undo',
+      }, () => {
+        people.daemons = people.daemons.filter((row) => row.slug !== key);
+        reply(200, { undone: true });
+      })
+      .with({
+        method: P.union('PATCH', 'DELETE'),
+        kind: 'daemons',
+        key: P.string.minLength(1),
+      }, ({ method }) => {
+        const row = current(key);
 
         if (!row) {
           reply(404, { error: 'not_found' });
           return;
         }
 
-        const changes = updateBody.parse(json());
+        if (method === 'PATCH') {
+          Object.assign(row, updateBody.parse(json()));
+          reply(200, { daemon: { ...row, new: fresh.has(row.slug) } });
 
-        Object.assign(row, changes);
-        reply(200, { daemon: row });
-      })
-      .with({
-        method: 'DELETE',
-        kind: 'daemons',
-        key: P.string,
-      }, ({ key: slug }) => {
-        const row = current(slug);
-
-        if (!row) {
-          reply(404, { error: 'not_found' });
           return;
         }
 
@@ -177,40 +225,24 @@ export function hubFixtureApi(config: HubFixtureConfig) {
         reply(200, { removed: true });
       })
       .with({
-        method: 'POST',
-        kind: 'daemons',
-        suffix: 'undo',
-      }, ({ key: slug }) => {
-        daemons = daemons.filter((row) => row.slug !== slug);
-        reply(200, { undone: true });
-      })
-      .with({
         method: 'GET',
         kind: 'admins',
         key: '',
       }, () => reply(200, { admins: [...admins].sort() }))
-      .with({
-        method: 'PUT',
-        kind: 'admins',
-        key: P.string,
-      }, ({ key: email }) => {
-        if (!z.email().safeParse(email).success) {
+      .with({ method: 'PUT', kind: 'admins' }, () => {
+        if (!z.email().safeParse(key).success) {
           reply(422, { message: 'Not an email address.' });
           return;
         }
 
-        admins.add(email.toLowerCase());
+        admins.add(key.toLowerCase());
         reply(200, { created: false });
       })
-      .with({
-        method: 'DELETE',
-        kind: 'admins',
-        key: P.string,
-      }, ({ key: email }) => match({ isAdmin: admins.has(email), isLast: admins.size === 1 })
+      .with({ method: 'DELETE', kind: 'admins' }, () => match({ isAdmin: admins.has(key), isLast: admins.size === 1 })
         .with({ isAdmin: false }, () => reply(404, { error: 'not_admin' }))
         .with({ isLast: true }, () => reply(409, { error: 'last_admin' }))
         .otherwise(() => {
-          admins.delete(email);
+          admins.delete(key);
           reply(200, { removed: true });
         }))
       .with({
@@ -218,6 +250,82 @@ export function hubFixtureApi(config: HubFixtureConfig) {
         kind: 'users',
         suffix: 'password',
       }, () => reply(200, { password: 'hub-test-new-password' }))
+      .with({ method: 'GET', kind: 'pins' }, () => reply(200, { pins: Object.fromEntries(pins) }))
+      .with({ method: 'PUT', kind: 'pins' }, () => {
+        const { server_id: serverId } = z.object({ server_id: z.uuid() }).parse(json());
+        const isTaken = [...pins].some(([other, pinned]) => pinned === serverId && other !== key) || (pins.has(key) && pins.get(key) !== serverId);
+
+        if (isTaken) {
+          reply(409, { error: 'server_id_taken' });
+          return;
+        }
+
+        pins.set(key, serverId);
+        reply(200, { pinned: true });
+      })
+      .with({ method: 'GET', kind: 'sections' }, () => (state.isSectionsBroken ? reply(500, {}) : reply(200, z.object({}).loose().parse(state.sections))))
+      .with({ method: 'PUT', kind: 'sections' }, () => {
+        state.sections = json();
+        reply(200, { saved: true });
+      })
+      .with({ method: 'POST', kind: 'adopted' }, () => {
+        z.object({ slugs: z.array(z.string()) }).parse(json()).slugs.forEach((slug) => fresh.delete(slug));
+        reply(200, { adopted: true });
+      })
+      .with({ method: 'GET', kind: 'start-sync' }, () => reply(200, { record: state.startSync }))
+      .with({ method: 'PUT', kind: 'start-sync' }, () => {
+        state.startSync = startBody.parse(json());
+        reply(200, { saved: true });
+      })
+      .with({
+        method: 'POST',
+        kind: 'audit',
+        key: '',
+      }, () => {
+        if (state.isAuditBroken) {
+          reply(500, {});
+          return;
+        }
+
+        const entry = auditBody.parse(json());
+        const id = auditId();
+
+        audit.push({
+          ...entry,
+          id,
+          createdAt: Date.now(),
+          detail: entry.detail ?? null,
+          userId: entry.userId ?? null,
+          botId: entry.botId ?? null,
+          conversationId: entry.conversationId ?? null,
+        });
+        reply(201, { id });
+      })
+      .with({
+        method: 'GET',
+        kind: 'audit',
+        key: '',
+      }, () => {
+        const cursor = search('cursor');
+
+        const entries = [...audit].reverse()
+          .filter((entry) => cursor === null || entry.id < cursor)
+          .filter((entry) => Object.entries({
+            by: entry.by,
+            user: entry.userId,
+            kind: entry.kind,
+          }).every(([name, value]) => search(name) === null || search(name) === value))
+          .slice(0, Number(search('limit')));
+
+        reply(200, { entries });
+      })
+      .with({
+        method: 'GET',
+        kind: 'audit',
+        key: 'last-start',
+      }, () => {
+        reply(200, { id: [...audit].reverse().find((entry) => entry.by === search('by') && entry.action === 'global/sync')?.id ?? null });
+      })
       .otherwise(() => reply(404, { message: 'Not found.' }));
   };
 
@@ -225,7 +333,12 @@ export function hubFixtureApi(config: HubFixtureConfig) {
     calls,
     sessions,
     admins,
-    daemons: () => daemons,
+    shared: { sessions, admins, people },
+    pins,
+    fresh,
+    audit,
+    state,
+    daemons: () => people.daemons,
     setPeople,
     handle,
   };

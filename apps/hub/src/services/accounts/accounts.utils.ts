@@ -6,26 +6,25 @@ export function accountsDaemonPath(slug: string, suffix = ''): string {
   return `${ACCOUNTS.daemonsPath}/${encodeURIComponent(slug)}${suffix}`;
 }
 
-export function accountsRecord(deps: AccountsTypes.AccountsServiceDeps, { action, email, userId, by, status }: AccountsTypes.AccountsRecordParams): void {
-  try {
-    deps.audit.actions.record({
-      by,
-      kind: 'change',
-      action,
-      detail: email,
-      userId,
-      status,
-    });
-  } catch (error) {
-    log.error({
-      tag: 'hub-audit',
-      message: 'The audit trail could not record an accounts call; the change stands',
-      by,
-      action,
-      user: userId,
-      error,
-    });
-  }
+export async function accountsRecord(
+  deps: AccountsTypes.AccountsServiceDeps,
+  { action, email, userId, by, status }: AccountsTypes.AccountsRecordParams,
+): Promise<void> {
+  await deps.audit.actions.record({
+    by,
+    kind: 'change',
+    action,
+    detail: email,
+    userId,
+    status,
+  }).catch((error: unknown) => log.error({
+    tag: 'hub-audit',
+    message: 'The audit trail could not record an accounts call; the change stands',
+    by,
+    action,
+    user: userId,
+    error,
+  }));
 }
 
 export function accountsForget({ sessions }: AccountsTypes.AccountsServiceDeps, { email, keep }: AccountsTypes.AccountsForgetParams): void {

@@ -3,6 +3,7 @@ import { userActionPassword } from './user-action.password';
 import { userActionReload } from './user-action.reload';
 import { userActionRemove } from './user-action.remove';
 import { userActionUpdate } from './user-action.update';
+import { userQueryFresh } from './user-query.fresh';
 import { userQueryGet } from './user-query.get';
 import { userQueryList } from './user-query.list';
 import { userQuerySession } from './user-query.session';
@@ -23,6 +24,7 @@ export function makeUserService(services: UserTypes.UserServiceParams): UserType
       session: (input) => userQuerySession(deps, input),
       get: (input) => userQueryGet(deps, input),
       list: () => userQueryList(deps),
+      fresh: () => userQueryFresh(deps),
       template: () => userQueryTemplate(deps),
     },
     actions: {

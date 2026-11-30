@@ -1,15 +1,20 @@
-import { adminAuditKind } from '@repo/contracts/universal';
+import { adminAuditEntry, adminAuditKind } from '@repo/contracts/universal';
 import { z } from 'zod';
 import { userId } from './user.types';
 import type { AdminAuditEntry } from '@repo/contracts/universal';
-import type { Database } from 'bun:sqlite';
 
 export const auditListInput = z.strictObject({
-  cursor: z.coerce.number().int().positive().optional(),
+  cursor: z.uuid().optional(),
   by: z.email().transform((email) => email.toLowerCase()).optional(),
   user: userId.optional(),
   kind: adminAuditKind.optional(),
 });
+
+export const auditCreated = z.object({ id: z.uuid() });
+
+export const auditEntries = z.object({ entries: z.array(adminAuditEntry) });
+
+export const auditLastStart = z.object({ id: z.uuid().nullable() });
 
 export type AuditListInput = z.infer<typeof auditListInput>;
 
@@ -20,10 +25,10 @@ export interface AuditLastStartParams {
 }
 
 export interface AuditServiceParams {
-  directory: string;
+  url: string;
+  token: string;
 }
 
 export interface AuditServiceDeps {
-  path: string;
-  state: { database: Database | null };
+  config: AuditServiceParams;
 }

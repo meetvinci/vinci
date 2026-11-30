@@ -211,12 +211,11 @@ describe('global settings and the template workspace', () => {
     expect(await readFile(join(fixture.root, 'bob/agents', botId, 'AGENTS.md'), 'utf8')).toBe('Suggested bot file');
   });
 
-  it('never gives a person the template id and fails closed on an unreadable global.json', async ({ fixture, tokens }) => {
+  it('never gives a person the template id and fails closed when the API cannot say the global settings modes', async ({ fixture, tokens }) => {
     const created = await hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name: 'Template', email: 'tpl@team.example' } });
-    const path = join(fixture.hubData, 'global.json');
-    const good = await readFile(path, 'utf8');
 
-    await writeFile(path, '{"users": "everyone"}');
+    fixture.api.state.isSectionsBroken = true;
+    await fixture.restartHub({});
 
     const refused = await Promise.all([
       relay(tokens.root, 'bob', 'conversation/configure', { whenBusy: 'interrupt' }),
@@ -225,7 +224,8 @@ describe('global settings and the template workspace', () => {
 
     const read = await relay(tokens.root, 'bob', 'conversation/settings');
 
-    await writeFile(path, good);
+    fixture.api.state.isSectionsBroken = false;
+    await fixture.restartHub({});
     await hubAdminTestWrite(tokens.root, `/admin/api/users/${z.object({ id: z.string() }).parse(created.json).id}`, { method: 'DELETE' });
 
     expect(created.json).toMatchObject({ id: 'template-2' });
@@ -306,7 +306,7 @@ describe('global settings and the template workspace', () => {
 
     const after = await listed();
     const audit = await hubAdminTestRead(tokens.root, '/admin/api/audit?user=alice');
-    const state = await readFile(join(fixture.hubData, 'global.json'), 'utf8');
+    const state = JSON.stringify(fixture.api.state.sections);
 
     expect(before).toMatchObject({
       TEAM_KEY: true,

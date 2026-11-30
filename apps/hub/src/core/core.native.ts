@@ -1,8 +1,6 @@
 import { env } from '@repo/env/server';
 import { Errors, isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { homedir } from 'node:os';
-import { resolve } from 'node:path';
 import { match, P } from 'ts-pattern';
 import { makeAccountsService } from '../services/accounts/accounts.service';
 import { makeAdminService } from '../services/admin/admin.service';
@@ -38,18 +36,16 @@ export async function coreNativeRun(): Promise<void> {
     throw new Errors.INTERNAL_ERROR({ internal: 'PROVISIONER_TOKEN is required with PROVISIONER_URL' });
   }
 
-  const directory = resolve(env.HUB_DATA_DIR.replace(/^~(?=\/|$)/u, homedir()));
-  const daemons = await makeDaemonService({ directory });
   const provisioner = makeProvisionerService({ url: env.PROVISIONER_URL, token: env.PROVISIONER_TOKEN });
-  const audit = makeAuditService({ directory });
+  const audit = makeAuditService(accountsConfig);
 
   const accounts = makeAccountsService({ ...accountsConfig, audit });
+  const daemons = makeDaemonService({ accounts });
 
   const admins = makeAdminService({ accounts });
 
   const users = makeUserService({
     provisioner,
-    daemons,
     accounts,
     addresses: env.HUB_DAEMONS ?? null,
   });
@@ -58,9 +54,9 @@ export async function coreNativeRun(): Promise<void> {
     users,
     daemons,
     global: await makeGlobalService({
-      directory,
       users,
       daemons,
+      accounts,
     }),
     pairing: makePairingService({ daemons }),
     admins,
@@ -133,7 +129,6 @@ export async function coreNativeRun(): Promise<void> {
   clearInterval(adopting);
   await dataServer?.stop(true);
   await server.stop(true);
-  services.audit.actions.close();
   log.info({ tag: 'hub', message: 'Hub stopped' });
 }
 
@@ -147,7 +142,8 @@ async function coreNativeGlobalAdopt(services: CoreTypes.CoreServices): Promise<
 
 async function coreNativeGlobalStart(services: CoreTypes.CoreServices): Promise<void> {
   const version = env.HUB_VERSION;
-  const isStarted = version !== undefined && await services.global.queries.isStarted({ version, row: services.audit.queries.lastStart({ by: START_BY }) });
+  const row = await services.audit.queries.lastStart({ by: START_BY });
+  const isStarted = version !== undefined && await services.global.queries.isStarted({ version, row });
 
   await match(isStarted)
     .with(true, () => log.info({
@@ -178,7 +174,7 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
     return coreAuditStatus(isAppError(error) ? error.code : undefined);
   });
 
-  coreAuditRecord(services, {
+  await coreAuditRecord(services, {
     by: START_BY,
     kind: 'change',
     action: 'global/sync',
@@ -186,9 +182,9 @@ async function coreNativeGlobalSync(services: CoreTypes.CoreServices, version: s
   });
 
   await match({ version, status })
-    .with({ version: P.string, status: 200 }, ({ version: synced }) => services.global.actions.started({
+    .with({ version: P.string, status: 200 }, async ({ version: synced }) => services.global.actions.started({
       version: synced,
-      row: services.audit.queries.lastStart({ by: START_BY }),
+      row: await services.audit.queries.lastStart({ by: START_BY }),
     }).catch((error: unknown) => log.error({
       tag: 'hub',
       message: 'The global sync at start is not recorded; the next start runs it again',

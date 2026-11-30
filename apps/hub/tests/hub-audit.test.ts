@@ -1,6 +1,4 @@
 import { adminAuditPage } from '@repo/contracts/universal';
-import { chmod, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
@@ -29,7 +27,7 @@ describe('audit trail', () => {
 
     const signedOut = await hubAdminTestGet('/admin/api/audit');
     const writes = await Promise.all(['POST', 'PUT', 'PATCH', 'DELETE'].map(async (method) => (await hubAdminTestWrite(tokens.root, '/admin/api/audit', { method, body: {} })).status));
-    const removeOne = await hubAdminTestWrite(tokens.root, `/admin/api/audit/${String(before ?? 1)}`, { method: 'DELETE' });
+    const removeOne = await hubAdminTestWrite(tokens.root, `/admin/api/audit/${before ?? crypto.randomUUID()}`, { method: 'DELETE' });
     const invalid = await Promise.all(['?kind=other', '?cursor=x', '?by=nobody', '?extra=1'].map(async (query) => (await audit(tokens.root, query)).status));
     const after = (await audit(tokens.root)).page?.entries.at(0)?.id;
 
@@ -79,7 +77,7 @@ describe('audit trail', () => {
     const { page } = await audit(tokens.root);
     const rows = page?.entries ?? [];
     const row = (action: string) => rows.find((entry) => entry.action === action);
-    const file = await readFile(join(fixture.root, 'hub/audit.sqlite'));
+    const file = JSON.stringify(fixture.api.audit);
 
     expect([saved.status, updated.status, history.status, reactions.status, added.status, removed.status]).toEqual([200, 200, 404, 200, 200, 200]);
     expect(quiet.map(({ status }) => status)).toEqual([200, 200, 200]);
@@ -128,17 +126,16 @@ describe('audit trail', () => {
   });
 
   it('refuses a read it cannot record, and keeps a change it could not record', async ({ fixture, tokens }) => {
-    const folder = join(fixture.root, 'hub');
     const botId = crypto.randomUUID();
     const before = (await audit(tokens.root)).page?.entries.at(0)?.id;
 
-    await chmod(folder, 0o500);
+    fixture.api.state.isAuditBroken = true;
 
     const read = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/rpc/conversation/history', { body: { json: { botId, limit: 1 } }, headers: { 'x-bots-protocol': '1' } });
     const file = await hubAdminTestGet(`/admin/api/users/alice/files/${botId}/${crypto.randomUUID()}`, tokens.root);
     const change = await hubAdminTestWrite(tokens.root, '/admin/api/users/alice/rpc/secrets/configure', { body: { json: {} }, headers: { 'x-bots-protocol': '1' } });
 
-    await chmod(folder, 0o700);
+    fixture.api.state.isAuditBroken = false;
 
     const after = (await audit(tokens.root)).page?.entries.at(0)?.id;
     const logs = fixture.logs.join('');
@@ -166,11 +163,11 @@ describe('audit trail', () => {
 
     const row = (await audit(tokens.root)).page?.entries.find((entry) => entry.action === 'outside/load');
 
-    await chmod(join(fixture.root, 'hub'), 0o500);
+    fixture.api.state.isAuditBroken = true;
 
     const unrecorded = await outside(tokens.root, target);
 
-    await chmod(join(fixture.root, 'hub'), 0o700);
+    fixture.api.state.isAuditBroken = false;
 
     expect(loaded.status).toBe(204);
     expect(refused.map(({ status }) => status)).toEqual([403, 404, 422, 422]);
@@ -187,7 +184,7 @@ describe('audit trail', () => {
   });
 
   it('runs the global sync at start once per version, and again after a hub of another version synced', async ({ fixture, tokens }) => {
-    const lastStart = async () => ((await audit(tokens.root, '?kind=change')).page?.entries ?? []).find((entry) => entry.by === 'hub start')?.id ?? 0;
+    const lastStart = async () => ((await audit(tokens.root, '?kind=change')).page?.entries ?? []).find((entry) => entry.by === 'hub start')?.id ?? '';
     const skipped = () => fixture.logs.join('').split('The global sync at start already ran for this version').length - 1;
 
     const restart = async (extra: Record<string, string>) => {
@@ -201,7 +198,7 @@ describe('audit trail', () => {
     };
 
     expect(await restart({ HUB_VERSION: 'v1' })).toBe('synced');
-    expect(JSON.parse(await readFile(join(fixture.hubData, 'start-sync.json'), 'utf8'))).toEqual({ version: 'v1', row: await lastStart() });
+    expect(fixture.api.state.startSync).toEqual({ version: 'v1', row: await lastStart() });
     expect(await restart({ HUB_VERSION: 'v1' })).toBe('skipped');
     expect(await restart({})).toBe('synced');
     expect(await restart({ HUB_VERSION: 'v1' })).toBe('synced');
@@ -225,7 +222,7 @@ describe('audit trail', () => {
 
     expect(first?.entries).toHaveLength(50);
     expect(first?.next).toBe(first?.entries.at(-1)?.id);
-    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+    expect(ids).toEqual([...ids].sort().reverse());
     expect(new Set(ids).size).toBe(ids.length);
     expect(byAlice.length).toBeGreaterThanOrEqual(15);
     expect(byAlice.every((entry) => entry.by === HUB_AUDIT_FIXTURE.emails.alice)).toBe(true);

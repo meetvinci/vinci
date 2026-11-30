@@ -1,62 +1,50 @@
-import { Database } from 'bun:sqlite';
-import { closeSync, openSync } from 'node:fs';
+import { Errors } from '@repo/errors/universal';
+import { auditCreated, auditEntries, auditLastStart } from '../../types/audit.types';
 import { AUDIT } from './audit.constants';
 import type * as AuditTypes from '../../types/audit.types';
 import type { AdminAuditEntry } from '@repo/contracts/universal';
+import type { z } from 'zod';
 
-export function auditDriverOpen(path: string): Database {
-  closeSync(openSync(path, 'a', 0o600));
+async function auditDriverRequest<T extends z.ZodType>(
+  config: AuditTypes.AuditServiceParams,
+  path: string,
+  init: RequestInit,
+  schema: T,
+): Promise<z.output<T>> {
+  const response = await fetch(new URL(path, config.url), {
+    ...init,
+    headers: { 'authorization': `Bearer ${config.token}`, 'accept': 'application/json', 'content-type': 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(AUDIT.timeoutMs),
+  }).catch((error: unknown) => {
+    throw new Errors.ACCOUNTS_UNAVAILABLE({ internal: `The API did not answer ${path}`, cause: error });
+  });
 
-  const database = new Database(path, { strict: true });
+  const parsed = schema.safeParse(response.ok ? await response.json().catch(() => null) : null);
 
-  try {
-    database.exec(AUDIT.schema);
-  } catch (error) {
-    database.close();
-    throw error;
+  if (!parsed.success) {
+    throw new Errors.ACCOUNTS_UNAVAILABLE({ internal: `The API answered ${response.status} to ${path}` });
   }
 
-  return database;
+  return parsed.data;
 }
 
-export function auditDriverInsert(database: Database, entry: AuditTypes.AuditEntry): void {
-  database.query(`
-    INSERT INTO audit (created_at, admin, kind, action, detail, user_id, bot_id, conversation_id, status)
-    VALUES ($createdAt, $by, $kind, $action, $detail, $userId, $botId, $conversationId, $status)
-  `).run({
-    createdAt: Date.now(),
-    by: entry.by,
-    kind: entry.kind,
-    action: entry.action,
-    detail: entry.detail ?? null,
-    userId: entry.userId ?? null,
-    botId: entry.botId ?? null,
-    conversationId: entry.conversationId ?? null,
-    status: entry.status,
+export async function auditDriverInsert(config: AuditTypes.AuditServiceParams, entry: AuditTypes.AuditEntry): Promise<void> {
+  await auditDriverRequest(config, AUDIT.path, { method: 'POST', body: JSON.stringify(entry) }, auditCreated);
+}
+
+export async function auditDriverList(config: AuditTypes.AuditServiceParams, input: AuditTypes.AuditListInput & { limit: number }): Promise<AdminAuditEntry[]> {
+  const search = new URLSearchParams({ limit: String(input.limit) });
+
+  [['cursor', input.cursor], ['by', input.by], ['user', input.user], ['kind', input.kind]].forEach(([name = '', value]) => {
+    if (value !== undefined) {
+      search.set(name, value);
+    }
   });
+
+  return (await auditDriverRequest(config, `${AUDIT.path}?${search}`, { method: 'GET' }, auditEntries)).entries;
 }
 
-export function auditDriverList(database: Database, { cursor, by, user, kind, limit }: AuditTypes.AuditListInput & { limit: number }): AdminAuditEntry[] {
-  return database.query<AdminAuditEntry, Record<string, string | number | null>>(`
-    SELECT id, created_at AS createdAt, admin AS by, kind, action, detail, user_id AS userId, bot_id AS botId, conversation_id AS conversationId, status
-    FROM audit
-    WHERE ($cursor IS NULL OR id < $cursor)
-      AND ($by IS NULL OR admin = $by)
-      AND ($user IS NULL OR user_id = $user)
-      AND ($kind IS NULL OR kind = $kind)
-    ORDER BY id DESC
-    LIMIT $limit
-  `).all({
-    cursor: cursor ?? null,
-    by: by ?? null,
-    user: user ?? null,
-    kind: kind ?? null,
-    limit,
-  });
-}
-
-export function auditDriverLastStart(database: Database, by: string): number | null {
-  return database.query<{ id: number | null }, { by: string }>(`
-    SELECT max(id) AS id FROM audit WHERE admin = $by AND action = 'global/sync'
-  `).get({ by })?.id ?? null;
+export async function auditDriverLastStart(config: AuditTypes.AuditServiceParams, by: string): Promise<string | null> {
+  return (await auditDriverRequest(config, `${AUDIT.lastStartPath}?${new URLSearchParams({ by })}`, { method: 'GET' }, auditLastStart)).id;
 }

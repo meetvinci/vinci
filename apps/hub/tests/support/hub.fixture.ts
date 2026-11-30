@@ -24,6 +24,7 @@ function hubFixtureConfig(base: number) {
     model: base + 5,
     provisioner: base + 6,
     byHand: base + 7,
+    byHandAccounts: base + 8,
     template: base + 9,
   };
 
@@ -77,7 +78,6 @@ export interface HubFixtureUser {
 interface HubFixtureHubOptions {
   label: string;
   port: number;
-  data: string;
   extra: Record<string, string>;
 }
 
@@ -185,7 +185,7 @@ async function hubFixtureDaemon(config: HubFixtureConfig, root: string, name: 'a
   });
 }
 
-function hubFixtureHub(config: HubFixtureConfig, { label, port, data, extra }: HubFixtureHubOptions): HubFixtureChild {
+function hubFixtureHub(config: HubFixtureConfig, { label, port, extra }: HubFixtureHubOptions): HubFixtureChild {
   return hubFixtureSpawn({
     label,
     app: 'hub',
@@ -193,7 +193,6 @@ function hubFixtureHub(config: HubFixtureConfig, { label, port, data, extra }: H
     env: hubFixtureEnv({
       HUB_HOST: '127.0.0.1',
       HUB_PORT: String(port),
-      HUB_DATA_DIR: data,
       HUB_WEB_URL: config.web,
       HUB_ACCOUNTS_URL: config.accounts,
       HUB_ACCOUNTS_TOKEN: config.accountsToken,
@@ -253,7 +252,6 @@ function hubFixtureAddresses(known: string, users: Record<string, HubFixtureUser
 export async function hubFixtureStart(config: HubFixtureConfig) {
   const { emails } = config;
   const root = await realpath(await mkdtemp(join(tmpdir(), 'vinci-hub-')));
-  const hubData = join(root, 'hub');
 
   const users = {
     [emails.alice]: { id: 'alice', name: 'Alice Example', daemonUrl: config.daemons.alice, socketPath: join(root, 'alice/data/ipc/rpc.sock') },
@@ -261,13 +259,12 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
   } satisfies Record<string, HubFixtureUser>;
 
   const template = { daemonUrl: config.template, socketPath: join(root, 'template/data/ipc/rpc.sock') };
-  const byHandData = join(root, 'by-hand');
   const api = hubFixtureApi(config);
+  const byHandApi = hubFixtureApi(config, api.shared);
   const provisioner = hubFixtureProvisioner(config, api.daemons);
   let addresses = hubFixtureAddresses(JSON.stringify({ template }), users);
 
   api.setPeople(users);
-  await Promise.all([hubData, byHandData].map((directory) => mkdir(directory, { recursive: true })));
 
   const children: HubFixtureChild[] = [];
   const servers: Server[] = [];
@@ -280,7 +277,6 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     const hub = hubFixtureHub(config, {
       label: 'hub',
       port: config.ports.hub,
-      data: hubData,
       extra: { HUB_DAEMONS: addresses, ...extra },
     });
 
@@ -295,6 +291,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
   async function boot() {
     const listened = await Promise.allSettled([
       hubFixtureListen('accounts', config.ports.accounts, api.handle),
+      hubFixtureListen('by-hand accounts', config.ports.byHandAccounts, byHandApi.handle),
       hubFixtureListen('web app', config.ports.web, (request, response, body) => {
         const relayed = Object.fromEntries(new URL(request.url ?? '/', config.web).searchParams);
 
@@ -325,8 +322,7 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
     const byHand = hubFixtureHub(config, {
       label: 'by-hand hub',
       port: config.ports.byHand,
-      data: byHandData,
-      extra: { HUB_DAEMONS: addresses },
+      extra: { HUB_DAEMONS: addresses, HUB_ACCOUNTS_URL: `http://127.0.0.1:${config.ports.byHandAccounts}` },
     });
 
     children.push(byHand);
@@ -392,7 +388,6 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
 
   return {
     root,
-    hubData,
     users,
     serverIds: booted.serverIds,
     provisioner: provisioner.calls,

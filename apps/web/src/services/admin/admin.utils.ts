@@ -215,7 +215,7 @@ export function adminQueriesStatus(results: { isError: boolean; isPending: boole
 export function adminAuditPath({ filter, cursor }: AdminTypes.AdminAuditPathParams): string {
   const search = new URLSearchParams();
 
-  Object.entries({ ...filter, cursor: cursor > 0 ? String(cursor) : undefined }).forEach(([name, value]) => match(value)
+  Object.entries({ ...filter, cursor: cursor === '' ? undefined : cursor }).forEach(([name, value]) => match(value)
     .with(P.string, (text) => search.set(name, text))
     .otherwise(() => undefined));
 

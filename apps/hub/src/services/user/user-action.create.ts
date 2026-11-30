@@ -14,7 +14,7 @@ export async function userActionCreate(deps: UserTypes.UserServiceDeps, { name, 
       throw new Errors.CONFLICT({ internal: `A user already has ${email}` });
     }
 
-    const id = userNewId(name, email, new Set([...rows.map((row) => row.slug), ...deps.daemons.queries.pinned(), ...USER.reservedIds]));
+    const id = userNewId(name, email, new Set([...rows.map((row) => row.slug), ...USER.reservedIds]));
     const target = { email, userId: id, by };
     const account = await deps.accounts.actions.create({ ...target, name });
 

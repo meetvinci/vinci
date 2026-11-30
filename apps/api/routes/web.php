@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\InternalAdminController;
+use App\Http\Controllers\InternalAuditController;
 use App\Http\Controllers\InternalDaemonController;
+use App\Http\Controllers\InternalHubController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\InternalSessionController;
 use App\Http\Controllers\InternalUserController;
@@ -38,4 +40,18 @@ Route::middleware(InternalToken::class)->group(function () {
     Route::put('internal/admins/{email}', [InternalAdminController::class, 'put']);
     Route::delete('internal/admins/{email}', [InternalAdminController::class, 'delete']);
     Route::post('internal/users/{email}/password', [InternalUserController::class, 'password']);
+});
+
+// The hub's own state: pins, global settings modes, people to adopt, the start sync and the audit trail.
+Route::middleware(InternalToken::class)->group(function () {
+    Route::get('internal/pins', [InternalHubController::class, 'pins']);
+    Route::put('internal/pins/{slug}', [InternalHubController::class, 'pin']);
+    Route::get('internal/sections', [InternalHubController::class, 'sections']);
+    Route::put('internal/sections', [InternalHubController::class, 'saveSections']);
+    Route::post('internal/adopted', [InternalHubController::class, 'adopted']);
+    Route::get('internal/start-sync', [InternalHubController::class, 'startSync']);
+    Route::put('internal/start-sync', [InternalHubController::class, 'saveStartSync']);
+    Route::get('internal/audit', [InternalAuditController::class, 'index']);
+    Route::post('internal/audit', [InternalAuditController::class, 'store']);
+    Route::get('internal/audit/last-start', [InternalAuditController::class, 'lastStart']);
 });

@@ -15,7 +15,7 @@ export async function coreAuditChange(
   try {
     const response = await run(change);
 
-    coreAuditRecord(services, {
+    await coreAuditRecord(services, {
       ...change,
       ...entry,
       status: response.status,
@@ -23,7 +23,7 @@ export async function coreAuditChange(
 
     return response;
   } catch (error) {
-    coreAuditRecord(services, {
+    await coreAuditRecord(services, {
       ...change,
       ...entry,
       status: coreAuditStatus(isAppError(error) ? error.code : undefined),
@@ -33,18 +33,18 @@ export async function coreAuditChange(
   }
 }
 
-export function coreAuditOutside(
+export async function coreAuditOutside(
   services: CoreTypes.CoreServices,
   { identity }: CoreTypes.CoreAdminContext,
   { target, user }: CoreTypes.CoreAuditOutside,
-): Response {
+): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' };
 
   if (!user) {
     return new Response(null, { status: 404, headers });
   }
 
-  return coreAuditRecord(services, {
+  return await coreAuditRecord(services, {
     by: identity.email,
     kind: 'read',
     action: 'outside/load',
@@ -55,9 +55,9 @@ export function coreAuditOutside(
   }) ? new Response(null, { status: 204, headers }) : Response.json({ error: 'audit_unavailable' }, { status: 503, headers });
 }
 
-export function coreAuditRecord(services: CoreTypes.CoreServices, entry: AuditEntry): boolean {
+export async function coreAuditRecord(services: CoreTypes.CoreServices, entry: AuditEntry): Promise<boolean> {
   try {
-    services.audit.actions.record(entry);
+    await services.audit.actions.record(entry);
 
     return true;
   } catch (error) {

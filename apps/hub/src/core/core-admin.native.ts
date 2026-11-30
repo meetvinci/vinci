@@ -53,7 +53,7 @@ export function coreAdminApi(services: CoreTypes.CoreServices, context: CoreType
     .with({ method: 'GET', segments: ['audit'] }, async () => {
       const input = coreAdminValid(auditListInput.safeParse(Object.fromEntries(url.searchParams)));
 
-      return Response.json(services.audit.queries.list(input), { headers: NO_STORE });
+      return Response.json(await services.audit.queries.list(input), { headers: NO_STORE });
     })
     .with({ method: 'GET', segments: ['admins'] }, async () => Response.json({ admins: (await services.admins.queries.list()).map((email) => ({ email })) }, { headers: NO_STORE }))
     .with({ method: 'POST', segments: ['admins'] }, () => coreAuditChange(services, context, { action: 'admins/add' }, async (change) => {
@@ -259,7 +259,7 @@ async function coreAdminRelay(
 
   const reply = read?.isWaiting && response.ok ? await response.text() : null;
 
-  if (read?.isAudited && !coreAdminIsNothingWaiting(reply) && !coreAuditRecord(services, {
+  if (read?.isAudited && !coreAdminIsNothingWaiting(reply) && !await coreAuditRecord(services, {
     by: identity.email,
     kind: 'read',
     action: procedure,
@@ -366,7 +366,7 @@ async function coreAdminFile(
 
   const served = response.headers.get('content-range');
 
-  if ((served === null || served.startsWith('bytes 0-')) && !coreAuditRecord(services, {
+  if ((served === null || served.startsWith('bytes 0-')) && !await coreAuditRecord(services, {
     by: identity.email,
     kind: 'read',
     action: procedure,

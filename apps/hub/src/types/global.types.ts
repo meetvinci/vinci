@@ -1,6 +1,8 @@
 import { adminSectionId, adminSectionMarker, adminSectionMode, adminSectionSync } from '@repo/contracts/universal';
 import { z } from 'zod';
 import { userId } from './user.types';
+import type { AccountsService } from '../services/accounts/accounts.service';
+import type { AccountsStartRecord } from './accounts.types';
 import type { DaemonService } from './daemon.types';
 import type * as UserTypes from './user.types';
 import type { Client } from '@repo/client/client';
@@ -20,39 +22,30 @@ export const globalSyncInput = z.strictObject({ section: adminSectionId.optional
 
 export const globalBotsInput = z.strictObject({ bots: z.array(z.uuid()).min(1).max(50) });
 
-export const globalNewFile = z.strictObject({ users: z.array(userId) });
-
-export const globalStartRecord = z.strictObject({ version: z.string(), row: z.number().int().nullable() });
-
 export type GlobalFile = z.infer<typeof globalFile>;
-export type GlobalStartRecord = z.infer<typeof globalStartRecord>;
 
 export type GlobalSectionState = z.infer<typeof globalSectionState>;
 
 export interface GlobalServiceParams {
-  directory: string;
   users: UserTypes.UserService;
   daemons: DaemonService;
+  accounts: AccountsService;
 }
 
-export interface GlobalServiceDeps extends Omit<GlobalServiceParams, 'directory'> {
-  path: string;
-  startPath: string;
-  newPath: string;
+export interface GlobalServiceDeps extends GlobalServiceParams {
   state: GlobalState;
 }
 
 export interface GlobalState {
   file: GlobalFile;
   isBroken: boolean;
-  mtimeMs: number | null | undefined;
+  isLoaded: boolean;
   saving: Promise<void>;
   pending: number;
   queues: Map<string, Promise<void>>;
   running: Map<UniversalTypes.AdminSectionId, Promise<void>>;
   dirty: Set<UniversalTypes.AdminSectionId>;
   previewKey: Uint8Array;
-  fresh: { mtimeMs: number | null | undefined; ids: string[] };
 }
 
 export interface GlobalUserParams {
@@ -183,14 +176,14 @@ export interface GlobalService {
     guard: (params: GlobalGuardParams) => UniversalTypes.AdminSectionId | null;
     preview: (params: GlobalPreviewParams) => Promise<UniversalTypes.AdminSectionPreview>;
     section: (params: Pick<GlobalGuardParams, 'procedure'>) => UniversalTypes.AdminSectionId | null;
-    isStarted: (params: GlobalStartRecord) => Promise<boolean>;
+    isStarted: (params: AccountsStartRecord) => Promise<boolean>;
   };
   actions: {
     mode: (params: GlobalModeParams) => Promise<UniversalTypes.AdminSection>;
     sync: (params: GlobalSyncParams) => Promise<GlobalStatusUser[]>;
     start: (params: Pick<GlobalStartParams, 'by'>) => Promise<void>;
     adopt: (params: GlobalAdoptParams) => Promise<void>;
-    started: (params: GlobalStartRecord) => Promise<void>;
+    started: (params: AccountsStartRecord) => Promise<void>;
     changed: (params: GlobalChangedParams) => void;
     create: (params: UserTypes.UserCreateParams) => Promise<GlobalCreated>;
     update: (params: UserTypes.UserUpdateParams) => Promise<UserTypes.UserChanged>;
