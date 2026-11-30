@@ -246,7 +246,7 @@ Each login is a Laravel session the API keeps in PostgreSQL, one per browser; th
 - **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end; the browser they changed it in stays signed in. Admins change their own password the same way.
 - **Reset password** on a person's page: all of their logins, and the new password shows once.
 - **Remove user**: their login account and all of its logins. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
-- A login ends by itself 7 days after the browser last got a page from the Laravel API itself (the login, an app's consent page, a file download); using Vinci does not extend it.
+- A login ends by itself in the browser 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server the login ends 7 days after its last use, and each request the hub checks counts as use, so a copied cookie that keeps being used lasts until one of the steps above ends it.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
