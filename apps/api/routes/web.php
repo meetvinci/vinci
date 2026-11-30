@@ -13,6 +13,7 @@ use App\DaemonStore\Devices;
 use App\DaemonStore\PairingGrants;
 use App\DaemonStore\Settings;
 use App\DaemonStore\SidebarSections;
+use App\DaemonStore\Telemetry;
 use App\Http\Middleware\DaemonToken;
 use Illuminate\Support\Facades\Route;
 
@@ -71,4 +72,9 @@ Route::prefix('internal/daemon')->middleware(DaemonToken::class)->group(function
     Route::patch('sidebar-sections/{section}', [SidebarSections::class, 'update'])->whereUuid('section');
     Route::delete('sidebar-sections/{section}', [SidebarSections::class, 'destroy'])->whereUuid('section');
     Route::post('sidebar-sections/arrange', [SidebarSections::class, 'arrange']);
+    Route::post('bots/{bot}/telemetry', [Telemetry::class, 'store'])->whereUuid('bot');
+    Route::post('bots/{bot}/telemetry/trace', [Telemetry::class, 'trace'])->whereUuid('bot');
+    Route::post('bots/{bot}/telemetry/traces', [Telemetry::class, 'traces'])->whereUuid('bot');
+    Route::post('bots/{bot}/telemetry/metrics', [Telemetry::class, 'metrics'])->whereUuid('bot');
+    Route::delete('bots/{bot}/telemetry', [Telemetry::class, 'destroy'])->whereUuid('bot');
 });

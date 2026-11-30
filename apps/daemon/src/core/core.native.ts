@@ -207,7 +207,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
     providers,
     runtime: {
       appName: env.APP_NAME,
-      storage: makeStorageService({ root: paths.bots }),
+      storage: makeStorageService({ root: paths.bots, api }),
       alarm,
       models: providers.models,
       env: executionEnv.env,

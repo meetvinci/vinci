@@ -19,6 +19,7 @@
     "@earendil-works/pi-ai": "1.4.0",
     "@earendil-works/pi-coding-agent": "1.4.0",
     "@earendil-works/pi-durable": "1.4.0",
+    "@earendil-works/pi-telemetry": "1.4.0",
     "@earendil-works/pi-env": "1.4.0",
     "@inlang/paraglide-js": "^2.25.4",
     "@orpc/client": "2.0.0-beta.39",
