@@ -203,17 +203,18 @@ RUN mkdir -p storage/oauth && chown www-data:www-data storage/oauth \
  && sed -i 's/^ServerTokens .*/ServerTokens Prod/; s/^ServerSignature .*/ServerSignature Off/' /etc/apache2/conf-enabled/security.conf \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
  && printf 'expose_php = Off\npost_max_size = 51M\n' > "$PHP_INI_DIR/conf.d/vinci-api.ini"
-# The login form's session lives in an encrypted cookie sent only to the login pages; the login rate limiter counts in
-# PostgreSQL (CACHE_STORE database), shared by every Apache worker. Nothing is written inside the read-only root.
+# A login is a Laravel session in PostgreSQL (SESSION_DRIVER database, the sessions table) behind the encrypted
+# vinci_session cookie, for 7 days; the login rate limiter counts there too (CACHE_STORE database), shared by every
+# Apache worker. Nothing is written inside the read-only root.
 ENV VIEW_COMPILED_PATH=/tmp/vinci-views APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
-    SESSION_DRIVER=cookie SESSION_COOKIE=vinci_login SESSION_PATH=/auth SESSION_SECURE_COOKIE=true \
+    SESSION_DRIVER=database SESSION_COOKIE=vinci_session SESSION_LIFETIME=10080 SESSION_SECURE_COOKIE=true \
     APACHE_PID_FILE=/tmp/apache2.pid APACHE_RUN_DIR=/tmp APACHE_LOCK_DIR=/tmp
 USER www-data
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=4s --start-period=10s --start-interval=1s \
   CMD ["php", "-r", "exit(file_get_contents('http://127.0.0.1:8080/') === 'ok' ? 0 : 1);"]
 # Migrations run at every start, before Apache serves anything.
-CMD ["sh", "-c", "mkdir -p -m 700 /tmp/vinci-oauth-sessions /tmp/vinci-views && (test -s storage/oauth/oauth-private.key && test -s storage/oauth/oauth-public.key || php artisan passport:keys --force) && php artisan migrate --force --no-interaction && exec apache2-foreground"]
+CMD ["sh", "-c", "mkdir -p -m 700 /tmp/vinci-views && (test -s storage/oauth/oauth-private.key && test -s storage/oauth/oauth-public.key || php artisan passport:keys --force) && php artisan migrate --force --no-interaction && exec apache2-foreground"]
 
 FROM python:3.12-slim-bookworm AS indexer
 COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /usr/local/bin/uv

@@ -11,7 +11,7 @@
 
 ## 1. How Vinci works
 
-Vinci is a bot backend installed with Docker. One hub per install takes identity from the Laravel API's Sanctum sessions (it checks the `vinci_session` cookie with the API) and routes each person to their own daemon, in its own container next to their sandbox. Each daemon serves one owner and runs each bot as a persistent Pi Durable agent. Web, iOS and macOS apps are clients of the install.
+Vinci is a bot backend installed with Docker. One hub per install takes identity from the Laravel API's session login (it checks the `vinci_session` cookie with the API) and routes each person to their own daemon, in its own container next to their sandbox. Each daemon serves one owner and runs each bot as a persistent Pi Durable agent. Web, iOS and macOS apps are clients of the install.
 
 Laravel stores and the daemon decides. The Laravel API's PostgreSQL holds everything Vinci itself keeps: the people and admins, the hub's state, and each daemon's bots, settings, devices, pairing grants, credentials and telemetry. Laravel guards ownership, uniqueness and integrity; product policy stays in TypeScript. Clients keep talking oRPC to their daemon and never call Laravel for bot data. Only Pi's stores and the files bots work on stay on a person's volume.
 
@@ -43,7 +43,7 @@ flowchart TB
 flowchart TB
   Clients["browser, PWA, admin panel"] -->|"HTTPS, or the optional Cloudflare Tunnel"| Caddy
   subgraph Host["Team server"]
-    Caddy["Caddy<br/>the edge"] -->|"/auth/*"| Api["apps/api<br/>login, Sanctum sessions, PostgreSQL"]
+    Caddy["Caddy<br/>the edge"] -->|"/auth/*"| Api["apps/api<br/>login, Laravel sessions, PostgreSQL"]
     Caddy --> Hub
     Hub["apps/hub<br/>session check, login to daemon, admin panel"] -->|"/internal/*: session, people, hub state"| Api
     Hub -->|"daemon paths"| Daemons["one daemon container per person, plus the template"]
@@ -170,7 +170,7 @@ packages/contracts/src/
 
 ### apps/api
 
-The Laravel API on PostgreSQL: login and Sanctum sessions, the data MCP server, files, and every row Vinci stores. A `daemons` row is the unit: one per person's daemon, plus `template` with no user. Its `slug` names that daemon's containers, volumes and owner socket. Each daemon's own rows (`daemon_*` tables, UUID keys) cascade with it and are reached only with that daemon's token under `/internal/daemon/*`. The hub uses `API_INTERNAL_TOKEN` on the other `/internal/*` routes. The provisioner (`deploy.ts`) calls no route: it runs `php artisan` in the API's container (`vinci:daemons`, `vinci:daemons-new`, `vinci:purge-daemon`, `vinci:daemon-export`, `vinci:daemon-import`). Never name a table, route or class for the per-person unit "workspace": it is a daemon.
+The Laravel API on PostgreSQL: login and Laravel sessions, the data MCP server, files, and every row Vinci stores. A `daemons` row is the unit: one per person's daemon, plus `template` with no user. Its `slug` names that daemon's containers, volumes and owner socket. Each daemon's own rows (`daemon_*` tables, UUID keys) cascade with it and are reached only with that daemon's token under `/internal/daemon/*`. The hub uses `API_INTERNAL_TOKEN` on the other `/internal/*` routes. The provisioner (`deploy.ts`) calls no route: it runs `php artisan` in the API's container (`vinci:daemons`, `vinci:daemons-new`, `vinci:purge-daemon`, `vinci:daemon-export`, `vinci:daemon-import`). Never name a table, route or class for the per-person unit "workspace": it is a daemon.
 
 ### apps/indexer
 
@@ -378,7 +378,7 @@ export type SkillService = ReturnType<typeof makeSkillService>;
 ### State and security
 
 - One implicit owner per independent daemon. Devices pair with revocable credentials. Inside a daemon there are no users, organizations, roles or password login.
-- A team installation runs one daemon per user behind the hub. Identity comes from the Laravel API's Sanctum sessions, checked at the hub, which routes by the verified email, never by a client-chosen address or header. The Cloudflare Tunnel is only an optional transport.
+- A team installation runs one daemon per user behind the hub. Identity comes from the Laravel API's session login, checked at the hub, which routes by the verified email, never by a client-chosen address or header. The Cloudflare Tunnel is only an optional transport.
 - Pairing stores token hashes and atomically consumes grants with device creation. Issuing a grant requires an authenticated device or trusted local transport. CLI pairing uses the owner-only daemon socket before or after initial setup; public transport cannot acquire local authority.
 - App persistence is the Laravel API. A daemon reaches only its own rows, over HTTP with its daemon token (`VINCI_API_TOKEN`, calling `${VINCI_API_URL}/internal/daemon/*`; in an install the hub's listener on port 47191 forwards it), never PostgreSQL. Tables are snake_case and the daemon speaks camelCase; the API renames keys both ways. Laravel migrations change the schema.
 - A daemon is the only writer of its rows (the admin panel writes through its owner socket), so the `store` service reads every table once at start and serves reads from memory. A write changes memory only from what the API answered.

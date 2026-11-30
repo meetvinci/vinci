@@ -1,10 +1,11 @@
 # The edge of a team install, loaded through COMPOSE_FILE in .env. Caddy publishes 80 and 443 with an automatic
 # certificate for VINCI_PUBLIC_HOST, sends /auth/* to the Laravel API (the login pages) and everything else to the hub.
 # With the optional Cloudflare Tunnel, deploy/cloudflare/cloudflared.compose.yaml takes the ports away and has Caddy
-# serve plain HTTP to cloudflared, which carries HTTPS. A login is a Sanctum token in the vinci_session cookie;
-# the hub checks it with the API (GET /internal/session, on the accounts network) for every request and every open
-# socket, so a logout or a password change ends it at once. Caddy vouches for nobody: it only sends a visit without the
-# cookie to the login page. The Caddyfile is inline below (CADDYFILE), so this is the only file the mode adds.
+# serve plain HTTP to cloudflared, which carries HTTPS. A login is a Laravel session behind the encrypted
+# vinci_session cookie; the hub checks it with the API (GET /internal/session, on the accounts network) for every
+# request and every open socket, so a logout or a password change ends it at once. Caddy vouches for nobody: it only
+# sends a visit without the cookie to the login page, and the login page gives every visitor a guest session cookie.
+# The Caddyfile is inline below (CADDYFILE), so this is the only file the mode adds.
 x-logging: &logging
   options:
     max-size: 10m

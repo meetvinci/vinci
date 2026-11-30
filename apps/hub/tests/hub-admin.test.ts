@@ -2,9 +2,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
 import { hubAdminTestKit } from './support/hub-admin.fixture';
+import { hubFixtureXsrf } from './support/hub-api.fixture';
 import { HUB_ADMIN_FIXTURE, hubFixtureCookie } from './support/hub.fixture';
 
-const { byHand, emails, admin, accountsToken } = HUB_ADMIN_FIXTURE;
+const { hub, publicOrigin, byHand, emails, admin, accountsToken } = HUB_ADMIN_FIXTURE;
 const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_ADMIN_FIXTURE);
 
 const webEcho = z.object({ path: z.string(), headers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) });
@@ -285,5 +286,63 @@ describe('people apply created', () => {
 
     expect([isAdopted, isConsumed, overridden]).toEqual([true, true, 'overridden']);
     expect(await models()).toBeUndefined();
+  });
+});
+
+describe('data relay to the API', () => {
+  it("relays a person's reads and writes with the browser's cookie and CSRF proof as sent, and refuses guests, made-up logins and other sites", async ({ fixture }) => {
+    // A fresh login: the hub keeps a checked login for 5 s with the browser of its first request.
+    const login = await fixture.mint({ email: emails.bob });
+    const cookie = `a=1; ${hubFixtureCookie(login)}; XSRF-TOKEN=${hubFixtureXsrf(login)}`;
+    const table = { table_key: 'company', label: 'Company' };
+    const person = { ...table, table_key: 'person' };
+    const before = fixture.api.calls.length;
+
+    const data = (path: string, headers: Record<string, string>, body?: object) => fetch(`${hub}/hub/data/${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'content-type': 'application/json',
+        'origin': publicOrigin,
+        'user-agent': 'Browser/1',
+        'x-forwarded-for': '203.0.113.7',
+        ...headers,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    const written = await data('tables', { cookie, 'sec-fetch-site': 'same-origin' }, table);
+    const byToken = await data('tables', { cookie, 'x-xsrf-token': hubFixtureXsrf(login) }, person);
+    const read = await data('tables', { cookie });
+
+    const refused = await Promise.all([
+      data('tables', {}),
+      data('tables', { cookie: hubFixtureCookie('not-a-login') }),
+      data('tables', {
+        cookie,
+        'sec-fetch-site': 'same-origin',
+        'origin': 'https://evil.example',
+      }, table),
+      data('tables', { cookie }, table),
+      data('tables', { cookie, 'x-xsrf-token': 'wrong' }, table),
+    ]);
+
+    const relayed = fixture.api.calls.slice(before).filter((call) => call.url.startsWith('/api/'));
+    const [first, second] = relayed;
+
+    expect([written.status, byToken.status, read.status]).toEqual([201, 201, 200]);
+    expect(await read.json()).toEqual({ data: [table, person] });
+    expect(refused.map(({ status }) => status)).toEqual([401, 401, 403, 419, 419]);
+    expect(relayed.map(({ method, url }) => `${method} ${url}`)).toEqual(['POST /api/tables', 'POST /api/tables', 'GET /api/tables', 'POST /api/tables', 'POST /api/tables']);
+
+    expect(first.headers).toMatchObject({
+      'cookie': hubFixtureCookie(login),
+      'sec-fetch-site': 'same-origin',
+      'user-agent': 'Browser/1',
+      'x-forwarded-for': '203.0.113.7',
+    });
+
+    expect(second.headers).toMatchObject({ 'cookie': hubFixtureCookie(login), 'x-xsrf-token': hubFixtureXsrf(login) });
+    expect([first.headers['x-xsrf-token'], first.headers.authorization, second.headers['sec-fetch-site']]).toEqual([undefined, undefined, undefined]);
+    expect(fixture.api.tables).toEqual([table, person]);
   });
 });

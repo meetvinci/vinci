@@ -11,8 +11,7 @@ import { connectionForget } from '@/services/connection/connection.client';
 import { localeChoice, localeChoose, localeSystem } from '@/services/locale/locale.client';
 import { LOCALE_FLAGS } from '@/services/locale/locale.constants';
 import { rpc } from '@/services/rpc/rpc.client';
-import { teamQuery } from '@/services/team/team.client';
-import { TEAM } from '@/services/team/team.constants';
+import { teamQuery, teamSignOut } from '@/services/team/team.client';
 import BrandsLogo from '~icons/brands/logo';
 import LucideChevronsUpDown from '~icons/lucide/chevrons-up-down';
 import IconLanguages from '~icons/lucide/languages';
@@ -85,7 +84,13 @@ export function LayoutNavDevice({ connection }: LayoutNavDeviceProps) {
   async function disconnect() {
     await rpc.devices.revoke.call({ id: connection.deviceId }).catch(() => undefined);
     await connectionForget();
-    location.assign(team ? TEAM.signOutPath : '/connect');
+
+    if (team) {
+      await teamSignOut();
+      return;
+    }
+
+    location.assign('/connect');
   }
 
   return (

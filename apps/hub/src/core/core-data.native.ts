@@ -24,13 +24,27 @@ export async function coreData({ request, url, identity, publicUrl }: CoreTypes.
   const target = new URL(`/api/${path}`, env.HUB_ACCOUNTS_URL);
   target.search = url.search;
 
+  const headers = new Headers({
+    'accept': 'application/json',
+    'content-type': 'application/json',
+    'cookie': `${SESSION_COOKIE}=${identity.cookie}`,
+  });
+
+  // SAFETY: the browser's own CSRF proof goes on as it came and the hub invents none, so Laravel's check decides. The user agent and address are the browser's, as the hub's other calls send them, so the sessions row keeps naming it.
+  for (const [name, value] of [
+    ['sec-fetch-site', request.headers.get('sec-fetch-site')],
+    ['x-xsrf-token', request.headers.get('x-xsrf-token')],
+    ['user-agent', identity.client.userAgent],
+    ['x-forwarded-for', identity.client.forwardedFor],
+  ] as const) {
+    if (value !== null) {
+      headers.set(name, value);
+    }
+  }
+
   const response = await fetch(target, {
     method: request.method,
-    headers: {
-      'accept': 'application/json',
-      'content-type': 'application/json',
-      'cookie': `${SESSION_COOKIE}=${identity.token}`,
-    },
+    headers,
     body: match(request.method).with('GET', () => null).otherwise(() => request.body),
     redirect: 'error',
     signal: AbortSignal.any([request.signal, AbortSignal.timeout(DATA_TIMEOUT_MS)]),

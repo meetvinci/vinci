@@ -6,16 +6,16 @@ import type * as AccountsTypes from '../../types/accounts.types';
 
 export function accountsQuerySession(
   deps: AccountsTypes.AccountsServiceDeps,
-  { token }: AccountsTypes.AccountsSessionParams,
+  { cookie, client }: AccountsTypes.AccountsSessionParams,
 ): Promise<AccountsTypes.AccountsSession> {
   const { config, sessions } = deps;
 
-  if (!ACCOUNTS.sessionToken.test(token)) {
-    return Promise.reject(new Errors.UNAUTHORIZED({ internal: token === '' ? 'No login cookie' : 'Malformed login cookie' }));
+  if (cookie === '' || cookie.length > ACCOUNTS.sessionCookieMax) {
+    return Promise.reject(new Errors.UNAUTHORIZED({ internal: cookie === '' ? 'No login cookie' : 'Oversized login cookie' }));
   }
 
   const now = Date.now();
-  const cached = sessions.get(token);
+  const cached = sessions.get(cookie);
 
   if (cached && cached.until > now) {
     return cached.identity;
@@ -32,20 +32,20 @@ export function accountsQuerySession(
   const identity = accountsDriverRequest(config, {
     method: 'GET',
     path: ACCOUNTS.sessionPath,
-    cookie: `${ACCOUNTS.sessionCookie}=${token}`,
+    session: { cookie, client },
     schema: accountsSessionReply,
-  }).then(({ email, expires_at: expiresAt, admin, daemon }) => {
+  }).then(({ email, admin, daemon }) => {
     entry.email = email.toLowerCase();
 
-    return { email: entry.email, token, expiresAt: expiresAt * 1000, isAdmin: admin, daemon };
+    return { email: entry.email, cookie, client, isAdmin: admin, daemon };
   });
 
   const entry: AccountsTypes.AccountsSessionEntry = { until: now + ACCOUNTS.sessionCacheMs, identity, email: null };
 
-  sessions.set(token, entry);
+  sessions.set(cookie, entry);
   identity.catch(() => {
-    if (sessions.get(token) === entry) {
-      sessions.delete(token);
+    if (sessions.get(cookie) === entry) {
+      sessions.delete(cookie);
     }
   });
 

@@ -45,7 +45,7 @@ One server, one Docker Compose project called `vinci`. Seven containers are shar
 | Container | What it does |
 | --- | --- |
 | `caddy` | The way in: HTTPS on ports 80 and 443 with a Let's Encrypt certificate (plain HTTP to cloudflared, no ports, with the optional tunnel). Sends `/auth/*` to the API, everything else to the hub, and a visit without the login cookie to the login page. |
-| `api`, `postgres` | The Laravel API and its PostgreSQL database: the login page, the accounts and each browser's login (a Sanctum token in the `vinci_session` cookie), the list of people and admins, the hub's state, and each person's bots, settings, devices and saved secrets. |
+| `api`, `postgres` | The Laravel API and its PostgreSQL database: the login page, the accounts and each browser's login (a Laravel session behind the `vinci_session` cookie), the list of people and admins, the hub's state, and each person's bots, settings, devices and saved secrets. |
 | `hub` | The front door behind Caddy. Checks every request's login with the API, which also names the person's daemon, sends their app's data calls to that daemon and everything else to `web`. Relays the admin panel to each daemon's owner socket and writes the audit trail to the API. On port 47191 it passes each daemon's calls for its own data on to the API. |
 | `web` | The one web app, the admin panel included. Talks only to the hub. |
 | `provisioner` | The only container with the Docker socket. Adds, disables and removes people for the admin panel by running `bun deploy.ts apply`. Answers only the hub. |

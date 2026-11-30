@@ -44,11 +44,11 @@ export function connectionPairingCookie(target: ConnectionTarget | null, secure:
 }
 
 export function connectionAccessHeaders(headers: Headers): Headers {
-  const session = parse(headers.get('cookie') ?? '')[CONNECTION.sessionCookie];
+  const pair = (headers.get('cookie') ?? '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${CONNECTION.sessionCookie}=`));
   const access = new Headers();
 
-  if (session) {
-    access.set('cookie', `${CONNECTION.sessionCookie}=${session}`);
+  if (pair && pair.length > CONNECTION.sessionCookie.length + 1) {
+    access.set('cookie', pair);
   }
 
   return access;

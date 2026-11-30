@@ -141,18 +141,18 @@ export function makeAccountsService({ url, token, audit }: AccountsTypes.Account
         path: `${ACCOUNTS.usersPath}${encodeURIComponent(target.email)}/password`,
         schema: accountsPasswordReply,
       })),
-      change: async ({ token: session, current, password, ...target }: AccountsTypes.AccountsChangeParams) => {
+      change: async ({ cookie, client, current, password, ...target }: AccountsTypes.AccountsChangeParams) => {
         const reply = await accountsActionCall(deps, {
           ...target,
           action: 'accounts/changed',
           method: 'POST',
           path: ACCOUNTS.passwordPath,
           body: { current, password },
-          cookie: `${ACCOUNTS.sessionCookie}=${session}`,
+          session: { cookie, client },
           schema: accountsChangedReply,
         });
 
-        accountsForget(deps, { email: target.email, keep: session });
+        accountsForget(deps, { email: target.email, keep: cookie });
 
         return reply;
       },

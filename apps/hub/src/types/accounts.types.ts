@@ -15,7 +15,6 @@ const accountsDaemonEntry = z.object({
 
 export const accountsSessionReply = z.object({
   email: z.email(),
-  expires_at: z.number(),
   admin: z.boolean(),
   daemon: accountsDaemonEntry.nullable(),
 });
@@ -71,8 +70,8 @@ export interface AccountsServiceDeps {
 
 export interface AccountsSession {
   email: string;
-  token: string;
-  expiresAt: number;
+  cookie: string;
+  client: AccountsClient;
   isAdmin: boolean;
   daemon: AccountsSessionDaemon | null;
 }
@@ -88,12 +87,17 @@ export interface AccountsForgetParams {
   keep?: string;
 }
 
-export interface AccountsSessionParams {
-  token: string;
+export interface AccountsClient {
+  userAgent: string | null;
+  forwardedFor: string | null;
 }
 
-export interface AccountsChangeParams extends AccountsTarget {
-  token: string;
+export interface AccountsSessionParams {
+  cookie: string;
+  client: AccountsClient;
+}
+
+export interface AccountsChangeParams extends AccountsTarget, AccountsSessionParams {
   current: string;
   password: string;
 }
@@ -137,7 +141,7 @@ export interface AccountsCallParams<T extends z.ZodType> extends AccountsTarget 
   method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
   body?: object;
-  cookie?: string;
+  session?: AccountsSessionParams;
   schema: T;
 }
 
@@ -146,4 +150,4 @@ export interface AccountsRecordParams extends AccountsTarget {
   status: number;
 }
 
-export type AccountsRequest<T extends z.ZodType> = Pick<AccountsCallParams<T>, 'method' | 'path' | 'body' | 'cookie' | 'schema'>;
+export type AccountsRequest<T extends z.ZodType> = Pick<AccountsCallParams<T>, 'method' | 'path' | 'body' | 'session' | 'schema'>;

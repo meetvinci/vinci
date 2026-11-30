@@ -65,9 +65,14 @@ export interface HubFixtureAuditEntry {
   status: number;
 }
 
+// The value of a login's `XSRF-TOKEN` cookie, which a browser sends back as `X-XSRF-TOKEN`.
+export function hubFixtureXsrf(token: string): string {
+  return `xsrf-${token}`;
+}
+
 // The Laravel API's /internal routes as the hub calls them, with the hub's token only: logins, the people (a daemon row
 // each, the template's without an email), the admins and the hub's own state (pins, global settings modes, people to
-// adopt, the start sync, the audit trail), kept the way the API keeps them.
+// adopt, the start sync, the audit trail), kept the way the API keeps them; and its data routes, with the login cookie.
 export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShared) {
   const calls: HubFixtureCall[] = [];
   const template: HubFixtureDaemonRow = { slug: 'template', name: 'Template', email: null, enabled: true, advanced: false, removed: false };
@@ -79,6 +84,7 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
   };
 
   const pins = new Map<string, string>();
+  const tables: { table_key: string; label: string }[] = [];
   const fresh = new Set<string>();
   const audit: HubFixtureAuditEntry[] = [];
 
@@ -106,9 +112,35 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
     }))];
   };
 
+  // The API's data routes as the hub's relay reaches them: the browser's login cookie and no hub token, and Laravel's
+  // CSRF check on a change, which takes `Sec-Fetch-Site: same-origin` or the login's own `X-XSRF-TOKEN`.
+  const handleData = (request: IncomingMessage, reply: (status: number, answer: object) => void, isLive: boolean, token: string, body: string) => {
+    const isSafe = request.method === 'GET' || request.headers['sec-fetch-site'] === 'same-origin' || request.headers['x-xsrf-token'] === hubFixtureXsrf(token);
+
+    match({
+      isLive,
+      isSafe,
+      method: request.method,
+      path: request.url,
+    })
+      .with({ isLive: false }, () => reply(401, { message: 'Unauthenticated.' }))
+      .with({ isSafe: false }, () => reply(419, { message: 'CSRF token mismatch.' }))
+      .with({ method: 'GET', path: '/api/tables' }, () => reply(200, { data: tables }))
+      .with({ method: 'POST', path: '/api/tables' }, () => {
+        const table = z.object({ table_key: z.string(), label: z.string() }).parse(JSON.parse(body));
+
+        tables.push(table);
+        reply(201, { data: table });
+      })
+      .otherwise(() => reply(404, { message: 'Not found.' }));
+  };
+
   const handle = (request: IncomingMessage, response: ServerResponse, body: string) => {
     const reply = (status: number, answer: object) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
     const url = new URL(request.url ?? '/', 'http://api');
+    const token = /(?:^|;\s*)vinci_session=([^;]*)/u.exec(request.headers.cookie ?? '')?.[1] ?? '';
+    const session = sessions.get(token);
+    const isLive = session !== undefined && session.exp > Date.now() / 1000;
 
     calls.push({
       method: request.method ?? '',
@@ -117,14 +149,16 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
       body,
     });
 
+    if (url.pathname.startsWith('/api/')) {
+      handleData(request, reply, isLive, token, body);
+      return;
+    }
+
     if (request.headers.authorization !== `Bearer ${config.accountsToken}`) {
       reply(401, { message: 'Unauthenticated.' });
       return;
     }
 
-    const token = /(?:^|;\s*)vinci_session=([^;]*)/u.exec(request.headers.cookie ?? '')?.[1] ?? '';
-    const session = sessions.get(token);
-    const isLive = session !== undefined && session.exp > Date.now() / 1000;
     const [, , kind = '', key = '', suffix = ''] = url.pathname.split('/').map(decodeURIComponent);
     const search = (name: string) => url.searchParams.get(name);
     const json = () => z.json().parse(body === '' ? {} : JSON.parse(body));
@@ -149,7 +183,6 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
 
         reply(200, {
           email: session.email,
-          expires_at: session.exp,
           admin: admins.has(session.email.toLowerCase()),
           daemon: row ? { slug: row.slug, name: row.name, enabled: row.enabled, advanced: row.advanced } : null,
         });
@@ -339,6 +372,7 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
     admins,
     shared: { sessions, admins, people },
     pins,
+    tables,
     fresh,
     audit,
     state,

@@ -2,7 +2,6 @@ import { adminPersonSection, adminSectionId, SERVER_PROTOCOL } from '@repo/contr
 import { env } from '@repo/env/server';
 import { Errors, isAppError } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { parse } from 'cookie-es';
 import { match, P } from 'ts-pattern';
 import { coreAdminApi } from './core-admin.native';
 import { coreAuditChange, coreAuditStatus } from './core-audit.native';
@@ -135,7 +134,12 @@ async function coreServerHandle(
 }
 
 function coreServerIdentity(services: CoreTypes.CoreServices, request: Request): Promise<AccountsSession> {
-  return services.accounts.queries.session({ token: parse(request.headers.get('cookie') ?? '')[SESSION_COOKIE] ?? '' });
+  const pair = (request.headers.get('cookie') ?? '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`));
+
+  return services.accounts.queries.session({
+    cookie: pair?.slice(SESSION_COOKIE.length + 1) ?? '',
+    client: { userAgent: request.headers.get('user-agent'), forwardedFor: request.headers.get('x-forwarded-for') },
+  });
 }
 
 async function coreServerAdmin(services: CoreTypes.CoreServices, context: CoreTypes.CoreAdminContext): Promise<Response> {

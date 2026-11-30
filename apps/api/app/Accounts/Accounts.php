@@ -9,7 +9,6 @@ use InvalidArgumentException;
 use Laravel\Passport\AuthCode;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
-use Laravel\Sanctum\PersonalAccessToken;
 
 // The people who can log in. The hub's admin panel and `php artisan vinci:user` change them; passwords are made here,
 // random, and shown once. A new password, a removed account or a turned-off login ends the person's logins.
@@ -63,14 +62,14 @@ class Accounts
     }
 
     // The person's own change: their other logins end, the one they changed it from stays.
-    public function changePassword(User $user, string $password, PersonalAccessToken $current): void
+    public function changePassword(User $user, string $password, string $currentSession): void
     {
         $user->update(['password' => $password]);
-        $this->sessions->endAll($user, $current);
+        $this->sessions->endAll($user, $currentSession);
     }
 
     // A disabled person keeps their account, password and data but has no login: `disabled_at` is set, every login
-    // token is deleted, their OAuth tokens are revoked, and the login page refuses them as it refuses a wrong password.
+    // session is deleted, their OAuth tokens are revoked, and the login page refuses them as it refuses a wrong password.
     // Run again, it ends what is left, so a login made while the person was being disabled ends too.
     public function disable(User $user): bool
     {

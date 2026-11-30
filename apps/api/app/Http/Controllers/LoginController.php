@@ -2,18 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Accounts\Accounts;
 use App\Accounts\LoginLimits;
-use App\Accounts\Sessions;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
-use Symfony\Component\HttpFoundation\Cookie;
 
-// The install's login: the edge (Caddy) sends /auth/* here and every other path to the hub, which checks the
-// vinci_session cookie set here with GET /internal/session.
+// The install's login, Laravel's session login on the web guard: the edge (Caddy) sends /auth/* here and every other
+// path to the hub, which checks the vinci_session session cookie with GET /internal/session.
 class LoginController
 {
     private const LOGIN = '/auth/login';
@@ -26,10 +22,7 @@ class LoginController
         'Referrer-Policy' => 'same-origin',
     ];
 
-    // A failed password check costs as much for an unknown email, so timing does not tell which accounts exist.
-    private const DUMMY_HASH = '$2y$12$Dj5L3obSv2UhUn449AaQ9.O/ibOZHEpivWRY06BkB6m77D/b1c6CC';
-
-    public function __construct(private readonly Accounts $accounts, private readonly Sessions $sessions, private readonly LoginLimits $limits) {}
+    public function __construct(private readonly LoginLimits $limits) {}
 
     public function form(Request $request): Response
     {
@@ -46,14 +39,8 @@ class LoginController
             return $this->page($request, $email, 'Too many attempts. Try again in '.$seconds.' seconds.', 429);
         }
 
-        try {
-            $user = $this->accounts->find($email);
-        } catch (InvalidArgumentException) {
-            $user = null;
-        }
-
-        // A disabled person gets the same answer as a wrong password, after the same work.
-        if (! Hash::check($password, $user?->password ?? self::DUMMY_HASH) || $user === null || $user->disabled_at !== null) {
+        // A disabled person gets the same answer as a wrong password, after the same work (the guard's timebox).
+        if (! Auth::attempt(['email' => $email, 'password' => $password, fn ($query) => $query->whereNull('disabled_at')])) {
             $this->limits->failed($email, $request->ip());
 
             return $this->page($request, $email, 'Wrong email or password.', 401);
@@ -62,16 +49,18 @@ class LoginController
         $this->limits->clear($email, $request->ip());
         $request->session()->regenerate();
 
-        return $this->redirect(self::safePath($request->input('redirect_url')))
-            ->withCookie($this->cookie($this->sessions->start($user), Sessions::LIFETIME_SECONDS / 60));
+        return $this->redirect(self::safePath($request->input('redirect_url')));
     }
 
-    // Ends this browser's login in the API, not only its cookie: a copy of the cookie stops working too.
+    // Ends this browser's login in the API, not only its cookie: the session row goes, so a copy of the cookie stops
+    // working too.
     public function logout(Request $request): Response
     {
-        $this->sessions->end($request->cookie(Sessions::COOKIE));
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-        return $this->redirect(self::LOGIN)->withCookie($this->cookie('', -1));
+        return $this->redirect(self::LOGIN);
     }
 
     // The edge sends a request without the login cookie here, with its path and query in X-Vinci-Original-Uri.
@@ -105,10 +94,5 @@ class LoginController
     private function redirect(string $path): Response
     {
         return response('', 302, ['Location' => $path, ...self::HEADERS]);
-    }
-
-    private function cookie(string $value, int $minutes): Cookie
-    {
-        return cookie(Sessions::COOKIE, $value, $minutes, '/', null, true, true, true, 'lax');
     }
 }

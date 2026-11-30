@@ -88,7 +88,7 @@ export interface HubFixtureMintClaims {
   exp?: number;
 }
 
-// The browser's login cookie for a token from `mint`.
+// The browser's login cookie for a value from `mint`.
 export function hubFixtureCookie(token: string): string {
   return `vinci_session=${token}`;
 }
@@ -355,14 +355,15 @@ export async function hubFixtureStart(config: HubFixtureConfig) {
 
   // A login as the API would make it, for the hub to check with the accounts stub.
   async function mint({ email, exp = Math.floor(Date.now() / 1000) + 3600 }: HubFixtureMintClaims): Promise<string> {
-    const token = `${api.sessions.size + 1}|${crypto.randomUUID().replaceAll('-', '')}`;
+    // Opaque and URL-encoded like the API's encrypted session cookie: the hub must pass it on unchanged.
+    const token = `eyJpdiI6${crypto.randomUUID().replaceAll('-', '')}%3D%3D`;
 
     api.sessions.set(token, { email, exp });
 
     return Promise.resolve(token);
   }
 
-  // Logging out, a password change or a removal: the API forgets the token.
+  // Logging out, a password change or a removal: the API forgets the login.
   function revoke(token: string): void {
     api.sessions.delete(token);
   }

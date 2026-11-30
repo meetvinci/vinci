@@ -8,9 +8,11 @@ use App\Tables;
 use App\Relations;
 use Illuminate\Support\Facades\Route;
 
+// The upload ticket is its own bearer credential: no session.
 Route::put('files/upload-content', [Files::class, 'receive']);
 
-Route::middleware('auth:sanctum')->group(function () {
+// A browser's login, from the vinci_session cookie. The download is opened as a link, often with no Referer or Origin.
+Route::middleware(['web', 'auth'])->group(function () {
     Route::post('files', [Files::class, 'upload']);
     Route::get('files', [Files::class, 'index']);
     Route::patch('files/tags', [Files::class, 'tag']);

@@ -4,7 +4,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { match } from 'ts-pattern';
 import { TEAM } from './team.constants';
-import { teamParse } from './team.utils';
+import { teamParse, teamXsrfHeaders } from './team.utils';
 import type { TeamOverrideParams } from '@/types/team.types';
 import type { TeamPasswordInput, TeamWhoami } from '@repo/contracts/universal';
 
@@ -50,6 +50,16 @@ export async function teamOverride({ section }: TeamOverrideParams): Promise<voi
   if (!response.ok) {
     throw new Errors.INTERNAL_ERROR({ internal: `The hub answered ${String(response.status)} to a section override` });
   }
+}
+
+export async function teamSignOut(): Promise<void> {
+  await fetch(TEAM.signOutPath, {
+    method: 'POST',
+    headers: teamXsrfHeaders(),
+    cache: 'no-store',
+    redirect: 'manual',
+  }).catch(() => undefined);
+  location.assign(TEAM.signInPath);
 }
 
 export async function teamPasswordChange(input: TeamPasswordInput): Promise<void> {

@@ -92,7 +92,7 @@ Model keys come from the server's `.env` (see [Set model API keys](#set-model-ap
 
 ## Disable a person
 
-Disabling locks someone out without deleting anything: every login they have ends (open chats included, and apps connected to the data MCP), the login page answers *Wrong email or password* to them as to anyone with a wrong password, their container stops and is removed, and their volume, data and login account stay. In the API's database their row in `users` has `disabled_at` set and they have no rows in `personal_access_tokens`. Enabling them again starts a new container on the same volume, and they log in with their old password. An admin who is also a person keeps their login, to open the panel, as on removal.
+Disabling locks someone out without deleting anything: every login they have ends (open chats included, and apps connected to the data MCP), the login page answers *Wrong email or password* to them as to anyone with a wrong password, their container stops and is removed, and their volume, data and login account stay. In the API's database their row in `users` has `disabled_at` set and they have no rows in `sessions`. Enabling them again starts a new container on the same volume, and they log in with their old password. An admin who is also a person keeps their login, to open the panel, as on removal.
 
 In the admin panel, switch them off. By hand, with the `people` function from [the user list](#the-user-list), change their row (it ends their logins at once), then apply:
 
@@ -240,13 +240,13 @@ A user whose sign-in is off shows *This workspace is stopped because sign-in is 
 
 ### Passwords and logins
 
-Each login is a token the Laravel API keeps, one per browser; the hub checks it with the API on every request. What ends a login, within 5 seconds and open chats included:
+Each login is a Laravel session the API keeps in PostgreSQL, one per browser; the hub checks it with the API on every request. What ends a login, within 5 seconds and open chats included:
 
 - **Sign out** in the person's own menu: that browser's login, also any copy of its cookie.
 - **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end; the browser they changed it in stays signed in. Admins change their own password the same way.
 - **Reset password** on a person's page: all of their logins, and the new password shows once.
 - **Remove user**: their login account and all of its logins. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
-- After 7 days a login ends by itself.
+- A login ends by itself in the browser 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server the login ends 7 days after its last use, and each request the hub checks counts as use, so a copied cookie that keeps being used lasts until one of the steps above ends it.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
@@ -577,7 +577,7 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 | --- | --- |
 | `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for every person (disabled people too) and `template.tar.gz` for the template workspace. Someone removed is no longer backed up: back them up by hand before you remove them if you may need their data. |
 | `<id>.rows.jsonl.gz` | The same person's rows in the database: bots, settings, saved secrets (encrypted with `API_APP_KEY`), paired devices, sidebar sections and bot activity records. With `<id>.tar.gz` it restores that one person. |
-| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (Sanctum tokens stored as hashes), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
+| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (the `sessions` table: session ids in clear, useless without `API_APP_KEY`, which encrypts the cookie), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
 | `files.tar.gz` | The file library: original files and their search vectors. |
 | `deployment.tar.gz` | `.env`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
 | `manifest.json` | The image tag, each person (enabled, advanced, how long they were stopped), and each file's size and SHA-256. Written last: a folder without it is a run that did not finish. |
@@ -842,6 +842,10 @@ If the new version changed someone's chats or files, restore their backup from b
 
 Each note applies once: to the first upgrade that reaches that version. An install already past it ignores it.
 
+#### Logins as Laravel sessions
+
+A login is now a Laravel session (a row in the API's new `sessions` table) instead of a Sanctum token, and the old tokens' table is dropped. The upgrade logs everyone out once: each person logs in again with the same email and password. Nothing to do by hand: the image sets the new session settings itself, and `.env` needs no new line.
+
 #### People in the API
 
 From this version the Laravel API's database keeps the people and admins, the hub's state (saved IDs, section modes, the audit trail) and each person's bots, settings, saved secrets and paired devices. **There is no data migration.** This version never reads `users.yaml`, the `hub` folder or the database inside each volume (`data/app.sqlite`, `data/credentials.key`); it leaves them where they are, unused. On the first upgrade:
@@ -941,6 +945,7 @@ The [normal rollback](#roll-back) plus, for each version you roll back past:
 
 - **Global settings.** Rolling back past global settings removes the template container and keeps its volume, so a later upgrade finds the global settings and suggested bots again.
 - **The Advanced user switch.** Until the old `apply` runs, the old hub refuses a `hub/users.json` that has `"advanced": true` for anyone (`unrecognized_keys`, *every request is refused*), and the old `apply` writes it without that key. A version from before the switch also drops `advanced` from `users.yaml`: its hub sends the admin list to its provisioner as it starts, and that provisioner rewrites `users.yaml` without the key. So before rolling back past the switch, copy the list: `cp users.yaml users.yaml.before-rollback`. After upgrading again, turn the switch on in the admin panel for each person who has it in that copy; a version that keeps people in the API no longer reads `users.yaml`. A rollback to a version with the switch keeps it, and so does upgrading again from there.
+- **Logins as Laravel sessions.** The older API needs the login tokens' table that this version drops, so its login page fails until the database comes back: roll back past it with a [whole restore](#restore-a-whole-install-on-a-new-server) of the backup from before the upgrade. Everyone logs in again.
 - **The firewall.** First, with the new files still in place, run `bun deploy.ts firewall remove`; after copying the old files, run `docker compose rm -sf $(docker compose ps --services | grep -e '^hub$' -e '^daemon-')` before the old `apply`, which puts people's networks back without the firewall's settings (the old `apply` does not do it itself). A rollback to a version with the firewall but before its health check needs none of this.
 - **Disk limits.** The bot folders are on the disks, which an older version does not know. Before the old `apply`, with everyone stopped (`docker compose stop`), copy each person's back into their volume: `for d in disks/*/; do id=$(basename $d); for f in agents bot-home; do cp -a $d/$f/. /var/lib/docker/volumes/vinci_data-$id/_data/$f/; done; done` (the volume's `agents` and `bot-home` folders are empty since the upgrade), then `systemctl disable vinci-disks.service`. Keep `disks/` until the rollback is checked; a later upgrade moves only into a new disk, so delete `disks/` (`umount disks/*/` first) before upgrading again, or that person's bot folders on the old disk win.
 - **The sandbox.** Run the old `bun deploy.ts apply` before `docker compose up -d --wait` (the other way round, `up` stops at `No such image: vinci-sandbox:<old tag>`, because the per-person file still lists sandboxes). The old `apply` removes the sandbox containers, and the old Vinci runs bots' tools inside itself again, with everything that reaches. **It also loads every plugin and MCP file bots wrote in their own folders while the sandbox ignored them**: before rolling back, list them with `find /var/lib/docker/volumes/vinci_data-*/_data/agents \( -path '*/.agents/plugins*' -o -path '*/.pi/plugins*' -o -name '*mcp.json' \)` and remove what nobody put there on purpose, or restore each person from the backup made before the upgrade. In the rollback test, a plugin a bot had left there ran in the old Vinci at once, read its model key, and then kept it from starting. The `vinci_sandbox-<id>` volumes and networks stay unused until a later upgrade or `docker volume rm` / `docker network rm` by name.
