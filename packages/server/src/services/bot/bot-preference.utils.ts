@@ -5,13 +5,15 @@ import type { StoreBotPreference } from '../../types/store.types';
 
 export function botPreferenceRecord(row: StoreBotPreference | undefined, now = Date.now()): BotPreferences {
   const mutedUntil = row?.mutedUntil ?? null;
+  const isMuted = row?.isMuted === true && (mutedUntil === null || mutedUntil > now);
 
   return {
     isPinned: row?.isPinned ?? false,
     isHidden: row?.isHidden ?? false,
     rank: row?.rank ?? null,
     sectionId: row?.sectionId ?? null,
-    isMuted: row?.isMuted === true && (mutedUntil === null || mutedUntil > now),
+    isMuted,
+    isFullyMuted: isMuted && row.isFullyMuted,
     mutedUntil,
     readThroughEntryId: row?.readThroughEntryId ?? 0,
     whenBusy: row?.whenBusy ?? null,

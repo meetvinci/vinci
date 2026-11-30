@@ -42,7 +42,7 @@ One device gets each notification, so your phone and computer do not ring togeth
 - The device you are using right now, if Vinci is open on it and you used it in the last few minutes. On a computer, Vinci counts as open only while it can show notifications there, or while its window is in front.
 - Otherwise the one chosen in **Settings → General → Send notifications to**: *Phone* or *Computer*. If you have no app of that kind with notifications on, the other one gets it.
 
-Muted chats never notify. Tapping a notification opens that chat; a waiting approval or question is at the bottom.
+A muted chat does not notify its replies, but still notifies its questions and approvals, so the bot is not left waiting. **Mute completely** silences those too: the bot then waits a few minutes for an answer nobody sees and gives up. Tapping a notification opens that chat; a waiting approval or question is at the bottom.
 
 ## Talk instead of typing
 

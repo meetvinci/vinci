@@ -166,3 +166,8 @@ export interface RoomsQuoteSelection {
 export interface RoomsPresenceParams {
   canNotify: boolean;
 }
+
+export interface RoomsMuteParams {
+  duration: number | null;
+  isFullyMuted: boolean;
+}
