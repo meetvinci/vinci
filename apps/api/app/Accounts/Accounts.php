@@ -6,15 +6,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Laravel\Passport\AuthCode;
-use Laravel\Passport\RefreshToken;
-use Laravel\Passport\Token;
 
 // The people who can log in. The hub's admin panel and `php artisan vinci:user` change them; passwords are made here,
-// random, and shown once. A new password, a removed account or a turned-off login ends the person's logins.
+// random, and shown once. A new password, a removed account or a turned-off login ends the user's logins: their login
+// sessions and their OAuth tokens.
 class Accounts
 {
-    public function __construct(private readonly Sessions $sessions) {}
+    public function __construct(private readonly Sessions $sessions, private readonly Tokens $tokens) {}
 
     public static function normalize(string $email): string
     {
@@ -55,17 +53,22 @@ class Accounts
     public function resetPassword(User $user): string
     {
         $password = self::password();
-        $user->update(['password' => $password]);
-        $this->sessions->endAll($user);
+        DB::transaction(function () use ($user, $password) {
+            $user->update(['password' => $password]);
+            $this->endLogins($user);
+        });
 
         return $password;
     }
 
-    // The person's own change: their other logins end, the one they changed it from stays.
+    // The user's own change: their other login sessions and all their OAuth tokens end; the session they changed it
+    // from stays.
     public function changePassword(User $user, string $password, string $currentSession): void
     {
-        $user->update(['password' => $password]);
-        $this->sessions->endAll($user, $currentSession);
+        DB::transaction(function () use ($user, $password, $currentSession) {
+            $user->update(['password' => $password]);
+            $this->endLogins($user, $currentSession);
+        });
     }
 
     // A disabled person keeps their account, password and data but has no login: `disabled_at` is set, every login
@@ -80,11 +83,7 @@ class Accounts
                 $user->update(['disabled_at' => now()]);
             }
 
-            $this->sessions->endAll($user);
-            AuthCode::query()->where('user_id', $user->getKey())->where('revoked', false)->update(['revoked' => true]);
-            $tokens = Token::query()->where('user_id', $user->getKey());
-            RefreshToken::query()->whereIn('access_token_id', (clone $tokens)->select('id'))->where('revoked', false)->update(['revoked' => true]);
-            $tokens->where('revoked', false)->update(['revoked' => true]);
+            $this->endLogins($user);
         });
 
         return $isChange;
@@ -110,9 +109,19 @@ class Accounts
             return false;
         }
 
-        $this->sessions->endAll($user);
+        // The token rows keep the user's id: revoked, a refresh cannot issue a new token for a removed user.
+        return DB::transaction(function () use ($user) {
+            $this->endLogins($user);
 
-        return $user->delete();
+            return $user->delete();
+        });
+    }
+
+    // Every login session but the one in $keepSession, and every OAuth token.
+    private function endLogins(User $user, ?string $keepSession = null): void
+    {
+        $this->sessions->endAll($user, $keepSession);
+        $this->tokens->revoke($user);
     }
 
     private static function password(): string

@@ -6,12 +6,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Auth;
+use Carbon\CarbonInterval;
+use Laravel\Mcp\Server\Registrar;
 use Laravel\Passport\Passport;
 // The daemon store.
 use App\Models\Daemon;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Nothing uses the device-code grant. Passport registers its /oauth/device routes when it boots, before this
+        // provider does, so it is turned off here.
+        Passport::$deviceCodeGrantEnabled = false;
+    }
+
     public function boot(): void
     {
         config([
@@ -24,6 +33,14 @@ class AppServiceProvider extends ServiceProvider
         ]);
         $this->loadMigrationsFrom(base_path('vendor/laravel/passport/database/migrations'));
         Passport::loadKeysFrom(storage_path('oauth'));
+        // One scope, the data MCP server's, which /mcp requires. A client is issued only the scopes in its `scopes`
+        // column, and one that asks for no scope gets this one.
+        Passport::tokensCan([Registrar::OAUTH_SCOPE => 'Use the data MCP server']);
+        Passport::defaultScopes(Registrar::OAUTH_SCOPE);
+        // An access token lasts a day; its refresh token 90 days, and each refresh issues a new pair. The CLI's personal
+        // access tokens (vinci:mcp-token) serve scripts and keep Passport's default year, which it sets apart from these.
+        Passport::tokensExpireIn(CarbonInterval::day());
+        Passport::refreshTokensExpireIn(CarbonInterval::days(90));
         Passport::authorizationView(fn ($parameters) => response()->view('authorize', $parameters)
             ->withHeaders(['Cache-Control' => 'no-store', 'Content-Security-Policy' => "frame-ancestors 'none'"]));
         // The daemon store: a daemon's data-server token (never its store token) names its person. The template
