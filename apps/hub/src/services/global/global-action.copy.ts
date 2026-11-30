@@ -8,54 +8,9 @@ export async function globalActionCopy(deps: GlobalTypes.GlobalServiceDeps, { us
 
   await match(section)
     .with('models', async () => {
-      const [keys, settings] = await Promise.all([
-        template.providers.export(),
-        template.models.settings(),
-      ]);
-
-      await person.providers.import(keys);
-      await person.models.configure(settings);
+      await person.providers.import(await template.providers.export());
     })
-    .with('chat', () => undefined)
-    .with('tools', async () => {
-      const [
-        { approvalRules, approvalTimeoutMinutes, policy },
-        { jevApiKey },
-        transcription,
-        { isAllowed, maxMinutes, dailyMinutes, voice },
-        speech,
-      ] = await Promise.all([
-        template.tools.settings(),
-        template.tools.export(),
-        template.transcription.export(),
-        template.calls.settings(),
-        template.speech.settings(),
-      ]);
-
-      await person.tools.configure({
-        approvalRules,
-        approvalTimeoutMinutes,
-        policyDefaults: { ...policy, trusted: [] },
-        jevApiKey,
-      });
-      await person.transcription.configure(transcription);
-      await person.calls.configure({
-        isAllowed,
-        maxMinutes,
-        dailyMinutes,
-        voice,
-      });
-      await person.speech.configure(speech);
-    })
-    .with('secrets', async () => {
-      const [settings, secrets] = await Promise.all([
-        template.secrets.settings(),
-        template.secrets.export(),
-      ]);
-
-      await person.secrets.configure(settings);
-      await person.secrets.import(secrets);
-    })
+    .with('chat', 'tools', 'secrets', () => undefined)
     .with('sources', async () => {
       const [skills, instructions, plugins, mcp, { files, skipped }] = await Promise.all([
         template.skills.settings(),

@@ -1,8 +1,10 @@
+import { log } from '@repo/logger/server';
 import { match, P } from 'ts-pattern';
 import { callActionClose } from './call-action.close';
 import { callActionConfigure } from './call-action.configure';
 import { callActionEnd } from './call-action.end';
 import { callActionNotice } from './call-action.notice';
+import { callActionRecheck } from './call-action.recheck';
 import { callActionStart } from './call-action.start';
 import { callQuerySettings } from './call-query.settings';
 import { callQueryWatch } from './call-query.watch';
@@ -23,6 +25,14 @@ export function makeCallService(serviceDeps: CallServiceDeps) {
   serviceDeps.transcription.onKeyChange((isConfigured) => match({ isConfigured, current: state.current })
     .with({ isConfigured: false, current: P.nonNullable }, ({ current }) => void callActionEnd(deps, { callId: current.id, reason: 'disabled' }))
     .otherwise(() => undefined));
+
+  serviceDeps.settings.onReload(() => {
+    void callActionRecheck(deps).catch((error: unknown) => log.error({
+      tag: 'call',
+      message: 'Cannot check the running call against the global settings read again',
+      error,
+    }));
+  });
 
   return {
     actions: {

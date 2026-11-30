@@ -15,10 +15,30 @@ use Illuminate\Support\Str;
 // values included. Overriding a section copies these values into the daemon's own rows (override()).
 class GlobalSettings extends DaemonStore
 {
-    // The keys each section shares. Sources and the provider keys of models are still copied by the hub.
+    // The keys each section shares, by the follower's key and the template's key it reads. Tools gives the template's
+    // own approval policy as the person's defaults, without its trusted servers; Secrets also shares `secrets.<name>`
+    // for each of the template's secrets that has a value. Sources and the provider keys of models are still copied by
+    // the hub.
     public const SECTIONS = [
-        'chat' => ['settings' => ['conversation.whenBusy', 'conversation.hide_verbose', 'gifs.provider'], 'credentials' => []],
+        'models' => ['settings' => ['bots.defaultModel' => 'bots.defaultModel'], 'credentials' => []],
+        'chat' => ['settings' => ['conversation.whenBusy' => 'conversation.whenBusy', 'conversation.hide_verbose' => 'conversation.hide_verbose', 'gifs.provider' => 'gifs.provider'], 'credentials' => []],
+        'tools' => [
+            'settings' => [
+                'tools.approvalRules' => 'tools.approvalRules',
+                'tools.approvalTimeoutMinutes' => 'tools.approvalTimeoutMinutes',
+                'tools.policyDefaults' => 'tools.policy',
+                'call.isAllowed' => 'call.isAllowed',
+                'call.maxMinutes' => 'call.maxMinutes',
+                'call.dailyMinutes' => 'call.dailyMinutes',
+                'call.voice' => 'call.voice',
+                'speech.voice' => 'speech.voice',
+            ],
+            'credentials' => ['typesafe.apiKey', 'transcription.openaiApiKey'],
+        ],
+        'secrets' => ['settings' => ['secrets.mode' => 'secrets.mode', 'secrets.rules' => 'secrets.rules'], 'credentials' => []],
     ];
+
+    private const SECRET = 'secrets.';
 
     public function index()
     {
@@ -55,7 +75,20 @@ class GlobalSettings extends DaemonStore
         $shared = self::shared($daemonId, [$section]);
         $now = (int) floor(microtime(true) * 1000);
 
+        // Copies of global secrets kept from before that the template no longer has go with their values, as the
+        // rules written below no longer name them.
+        if ($section === 'secrets') {
+            $own = json_decode(DB::table('daemon_settings')->where('daemon_id', $daemonId)->where('key', 'secrets.rules')->value('value') ?? '[]', true);
+            $shared['credentials'] = [...$shared['credentials'], ...collect(is_array($own) ? $own : [])
+                ->filter(fn (mixed $rule) => is_array($rule) && ($rule['isGlobal'] ?? false) === true && is_string($rule['name'] ?? null))
+                ->map(fn (array $rule) => self::SECRET.$rule['name'])
+                ->reject(fn (string $key) => collect($shared['credentials'])->contains('key', $key))
+                ->map(fn (string $key) => ['key' => $key, 'value' => null, 'created_at' => null, 'updated_at' => null])
+                ->values()->all()];
+        }
+
         foreach ($shared['settings'] as ['key' => $key, 'value' => $value]) {
+            $value = $key === 'secrets.rules' ? self::rules($daemonId, json_decode($value, true)) : $value;
             $own = DB::table('daemon_settings')->where('daemon_id', $daemonId)->where('key', $key);
 
             if ($value === null) {
@@ -106,12 +139,20 @@ class GlobalSettings extends DaemonStore
         }
 
         $settingKeys = array_merge(...array_map(fn (string $section) => self::SECTIONS[$section]['settings'], $sections));
-        $credentialKeys = array_merge(...array_map(fn (string $section) => self::SECTIONS[$section]['credentials'], $sections));
-        $settings = DB::table('daemon_settings')->where('daemon_id', $template)->whereIn('key', $settingKeys)->pluck('value', 'key');
+        $settings = DB::table('daemon_settings')->where('daemon_id', $template)->whereIn('key', array_values($settingKeys))->pluck('value', 'key');
+        $secrets = in_array('secrets', $sections, true) ? self::secrets($template, $settings['secrets.rules'] ?? null) : [];
+        $credentialKeys = [
+            ...array_merge(...array_map(fn (string $section) => self::SECTIONS[$section]['credentials'], $sections)),
+            ...array_map(fn (array $rule) => self::SECRET.$rule['name'], $secrets),
+        ];
         $credentials = DB::table('daemon_credentials')->where('daemon_id', $template)->whereIn('key', $credentialKeys)->get(['key', 'value', 'created_at', 'updated_at'])->keyBy('key');
 
         return [
-            'settings' => array_map(fn (string $key) => ['key' => $key, 'value' => $settings[$key] ?? null], $settingKeys),
+            'settings' => array_map(fn (string $key, string $from) => ['key' => $key, 'value' => match ($key) {
+                'tools.policyDefaults' => self::defaults($settings[$from] ?? null),
+                'secrets.rules' => self::json(array_map(fn (array $rule) => [...$rule, 'isGlobal' => true], $secrets)),
+                default => $settings[$from] ?? null,
+            }], array_keys($settingKeys), $settingKeys),
             'credentials' => array_map(fn (string $key) => [
                 'key' => $key,
                 'value' => $credentials[$key]->value ?? null,
@@ -119,5 +160,45 @@ class GlobalSettings extends DaemonStore
                 'updated_at' => $credentials[$key]->updated_at ?? null,
             ], $credentialKeys),
         ];
+    }
+
+    // The template's approval policy as a person's defaults: its controls, never the servers the template trusts.
+    private static function defaults(?string $policy): ?string
+    {
+        $decoded = $policy === null ? null : json_decode($policy, true);
+
+        return is_array($decoded) ? self::json([...$decoded, 'trusted' => []]) : null;
+    }
+
+    /**
+     * The template's secrets that have a value.
+     *
+     * @return list<array{name: string, hosts: list<string>}>
+     */
+    private static function secrets(string $template, ?string $rules): array
+    {
+        $decoded = $rules === null ? null : json_decode($rules, true);
+        $listed = collect(is_array($decoded) ? $decoded : [])->filter(fn (mixed $rule) => is_array($rule) && is_string($rule['name'] ?? null) && is_array($rule['hosts'] ?? null));
+        $stored = DB::table('daemon_credentials')->where('daemon_id', $template)->whereIn('key', $listed->map(fn (array $rule) => self::SECRET.$rule['name']))->pluck('key')->flip();
+
+        return $listed->filter(fn (array $rule) => isset($stored[self::SECRET.$rule['name']]))
+            ->map(fn (array $rule) => ['name' => $rule['name'], 'hosts' => array_values($rule['hosts'])])->values()->all();
+    }
+
+    // The person's own secrets, then the global ones, which win on a name both have. Copies of global secrets the person
+    // kept from before (`isGlobal`) are left out: the template's list replaces them. The daemon merges the same way when
+    // it reads (secret-query.rules.ts).
+    private static function rules(string $daemonId, array $global): string
+    {
+        $names = array_flip(array_column($global, 'name'));
+        $own = json_decode(DB::table('daemon_settings')->where('daemon_id', $daemonId)->where('key', 'secrets.rules')->value('value') ?? '[]', true);
+        $kept = collect(is_array($own) ? $own : [])->filter(fn (mixed $rule) => is_array($rule) && ($rule['isGlobal'] ?? false) !== true && ! isset($names[$rule['name'] ?? '']));
+
+        return self::json([...$kept->values()->all(), ...$global]);
+    }
+
+    private static function json(array $value): string
+    {
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 }
