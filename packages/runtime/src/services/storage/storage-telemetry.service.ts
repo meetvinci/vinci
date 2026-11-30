@@ -17,7 +17,8 @@ export async function makeStorageTelemetryService({ botId, api }: StorageTypes.S
       database,
       recorder: await createSqliteTelemetry(database, { retentionMs: STORAGE.telemetryRetentionMs }),
       path: `/${botId}/telemetry`,
-      state: { forwarding: Promise.resolve(), dropped: 0 },
+      scope: crypto.randomUUID(),
+      state: { forwarding: Promise.resolve(), dropped: 0, refused: 0 },
     };
 
     const timer = setInterval(() => void storageActionForward(deps), STORAGE.telemetryForwardMs);

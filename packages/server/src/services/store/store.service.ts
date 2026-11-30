@@ -1,5 +1,3 @@
-import { Errors, isAppError } from '@repo/errors/universal';
-import { storeDaemon } from '../../types/store.types';
 import { storeActionArrangeBots } from './store-action.arrange-bots';
 import { storeActionArrangeSections } from './store-action.arrange-sections';
 import { storeActionClearStart } from './store-action.clear-start';
@@ -21,20 +19,14 @@ import { storeActionSetWebPush } from './store-action.set-web-push';
 import { storeActionUpdateBots } from './store-action.update-bots';
 import { storeActionUpdateSection } from './store-action.update-section';
 import { storeQueryCredential } from './store-query.credential';
-import { storeDriverRequest } from './store.driver';
+import { storeQueryDaemon } from './store-query.daemon';
 import type { StoreService, StoreServiceDeps, StoreServiceParams } from '../../types/store.types';
 
 // SAFETY: cache rules. The daemon is the only writer of its rows in the API (the admin panel writes through its owner socket), so every table is read once at startup and then served from memory.
-// SAFETY: every write waits in one queue and changes memory only from what the API answered or was sent (store.utils.ts); after a failure that may have written, every table is read again before the next write.
+// SAFETY: every write waits in one queue and changes memory only from what the API answered or was sent (store.utils.ts); after a failure that may have written, every table is read again, and while that fails the next write or credential read reads first.
 // SAFETY: credential values are read on first use and kept; pairing grants are never kept, since only the API counts wrong PINs and expiry.
 export async function makeStoreService(params: StoreServiceParams): Promise<StoreService> {
-  const daemon = await storeDriverRequest({
-    ...params,
-    method: 'GET',
-    path: '',
-  }, storeDaemon).catch((error: unknown) => {
-    throw new Errors.INTERNAL_ERROR({ internal: `Cannot start: the daemon store at ${params.url} cannot be used: ${isAppError(error) ? error.internal : String(error)}` });
-  });
+  const daemon = await storeQueryDaemon(params);
 
   const deps: StoreServiceDeps = {
     ...params,
@@ -49,6 +41,7 @@ export async function makeStoreService(params: StoreServiceParams): Promise<Stor
       sections: new Map(),
     },
     queue: { current: Promise.resolve() },
+    stale: { isStale: false },
   };
 
   await storeActionLoad(deps);

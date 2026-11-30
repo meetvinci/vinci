@@ -26,7 +26,8 @@ export interface StorageTelemetryDeps extends StorageTelemetryParams {
   database: SqliteDatabase;
   recorder: SqliteTelemetry;
   path: string;
-  state: { forwarding: Promise<void>; dropped: number };
+  scope: string;
+  state: { forwarding: Promise<void>; dropped: number; refused: number };
 }
 
 export interface StorageDriverParams {
