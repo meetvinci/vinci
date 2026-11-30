@@ -2289,6 +2289,21 @@ async function check() {
   }
 }
 
+// The settings in /opt/vinci/.env as Bun reads them: KEY=value lines, an optional `export ` and surrounding quotes.
+function envFileValues(): Map<string, string> {
+  const values = new Map<string, string>();
+
+  for (const line of readFileSync('.env', 'utf8').split('\n')) {
+    const { key = '', value = '' } = /^\s*(?:export\s+)?(?<key>[A-Za-z_]\w*)\s*=\s*(?<value>.*?)\s*$/u.exec(line)?.groups ?? {};
+
+    if (key !== '') {
+      values.set(key, value.replace(/^(["'])(.*)\1$/u, '$2'));
+    }
+  }
+
+  return values;
+}
+
 function provisionerConfig() {
   const token = process.env.PROVISIONER_TOKEN ?? '';
 
@@ -2305,6 +2320,21 @@ function provisionerConfig() {
 async function provisioner() {
   const config = provisionerConfig();
   let queue: Promise<unknown> = Promise.resolve();
+  let loaded = envFileValues();
+
+  // Bun read .env once when the provisioner started, and Compose prefers the environment it is handed over .env, so
+  // each apply reads the file again. Otherwise a model key set since would be taken back from everyone it starts.
+  const reloadEnv = () => {
+    const current = envFileValues();
+
+    [...loaded.keys()].filter((key) => !current.has(key)).forEach((key) => {
+      Reflect.deleteProperty(process.env, key);
+    });
+    current.forEach((value, key) => {
+      process.env[key] = value;
+    });
+    loaded = current;
+  };
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = queue.then(work);
@@ -2323,6 +2353,7 @@ async function provisioner() {
   // hub takes back a change that would have left the person enabled.
   const applyFor = (id: string | undefined) => serial(() => locked(async () => {
     try {
+      reloadEnv();
       await applyTeam(id === undefined ? [] : [id]);
     } catch (error) {
       return reply(500, { error: errorMessage(error) });
