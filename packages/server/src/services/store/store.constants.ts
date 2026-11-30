@@ -5,4 +5,5 @@ export const STORE = {
   startupRetryMs: 1000,
   globalReloadMs: 30_000,
   refused: 'The API refused',
+  modesChanged: 'The section modes changed since this daemon read them',
 } as const;

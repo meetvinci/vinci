@@ -27,10 +27,24 @@ export function storeQueue<T>(deps: StoreServiceDeps, run: StoreQueueRun<T>): Pr
 }
 
 // SAFETY: a write changes memory only after the API answered. A refused write changed nothing; after any other failure it may have, so every table is read again, and when that fails too the store is stale.
+// SAFETY: a write sent with section modes the API no longer has (412) changed nothing: the API may have copied global values into this daemon's own rows since. Every table is read again and the write runs once more, recomputed from what was read.
 export function storeWrite<T>(deps: StoreServiceDeps, run: StoreQueueRun<T>): Promise<T> {
   return storeQueue(deps, async () => {
     try {
-      return await run();
+      return await run().catch(async (error: unknown) => {
+        if (!storeIsModesChanged(isAppError(error) ? error : null)) {
+          throw error;
+        }
+
+        log.warn({
+          tag: 'store',
+          message: 'The section modes changed under a write; reading every table again and writing once more',
+          reason: isAppError(error) ? error.internal : undefined,
+        });
+        await storeActionLoad(deps);
+
+        return run();
+      });
     } catch (error) {
       if (!storeIsRefused(isAppError(error) ? error : null)) {
         try {
@@ -52,6 +66,10 @@ export function storeWrite<T>(deps: StoreServiceDeps, run: StoreQueueRun<T>): Pr
 
 export function storeIsRefused(error: StoreRefusal | null): boolean {
   return error !== null && (error.code === 'NOT_FOUND' || error.code === 'CONFLICT' || (error.code === 'INTERNAL_ERROR' && error.internal.startsWith(STORE.refused)));
+}
+
+export function storeIsModesChanged(error: StoreRefusal | null): boolean {
+  return error?.code === 'INTERNAL_ERROR' && error.internal.startsWith(STORE.modesChanged);
 }
 
 export function storeWebPushEndpoint(webPush: string | null): string | null {

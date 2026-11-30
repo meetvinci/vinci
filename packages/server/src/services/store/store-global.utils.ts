@@ -7,7 +7,7 @@ export function storeGlobalRows({ sections, settings, credentials }: StoreGlobal
   ]));
 
   return {
-    modes: JSON.stringify(sections.map(({ section, mode }) => `${section}:${mode}`).sort()),
+    modes: sections.map(({ section, mode }) => `${section}:${mode}`).sort(),
     settings: new Map(settings.map(({ key, value }) => [key, value])),
     credentials: rows,
     values: new Map([...previous?.values ?? []].filter(([key]) => {

@@ -17,4 +17,9 @@ export interface SettingsSetParams {
   records: SettingsRecord[];
 }
 
+export interface SettingsUpdateParams {
+  key: string;
+  change: (stored: string | undefined) => string;
+}
+
 export type SettingsReloadListener = () => void;

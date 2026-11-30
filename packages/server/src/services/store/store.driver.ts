@@ -31,6 +31,7 @@ export async function storeDriverRequest<T extends z.ZodType>({ url, token, meth
     throw match(response.status)
       .with(404, () => new Errors.NOT_FOUND())
       .with(409, () => new Errors.CONFLICT())
+      .with(412, () => new Errors.INTERNAL_ERROR({ internal: `${STORE.modesChanged}: ${method} ${path}` }))
       .with(401, () => new Errors.INTERNAL_ERROR({ internal: `${STORE.refused} the daemon token (VINCI_API_TOKEN)` }))
       .with(P.number.between(400, 499), (status) => new Errors.INTERNAL_ERROR({ internal: `${STORE.refused} ${method} ${path} (${status})` }))
       .otherwise((status) => new Errors.INTERNAL_ERROR({ internal: `The API answered ${status} to ${method} ${path}` }));
