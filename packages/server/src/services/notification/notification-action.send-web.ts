@@ -1,5 +1,4 @@
 import { log } from '@repo/logger/server';
-import { sql } from 'kysely';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { generateRequestDetails } from 'web-push';
 import { notificationQueryWebPushKey } from './notification-query.web-push-key';
@@ -80,11 +79,11 @@ export async function notificationActionSendWeb(deps: NotificationServiceDeps, {
   }));
 
   if (statuses.some((status) => NOTIFICATION.webPushGoneStatuses.some((gone) => gone === status))) {
-    await deps.database.db.updateTable('device')
-      .set({ webPush: null })
-      .where('id', '=', device.id)
-      .where(sql<string>`json_extract(web_push, '$.subscription.endpoint')`, '=', subscription.endpoint)
-      .execute();
+    await deps.store.devices.setWebPush({
+      id: device.id,
+      webPush: null,
+      ifEndpoint: subscription.endpoint,
+    });
     log.info({ tag: 'notification', message: `Removed the expired Web Push subscription of device ${device.id}` });
   }
 }

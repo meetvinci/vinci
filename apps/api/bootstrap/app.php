@@ -26,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware) {
-        $dataApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp');
+        $dataApi = fn (Request $request) => $request->is('api/*', 'mcp', 'internal/mcp', 'internal/daemon', 'internal/daemon/*');
         $middleware->trimStrings(except: [$dataApi]);
         $middleware->convertEmptyStringsToNull(except: [$dataApi]);
         // Sanctum reads the login token as is, also on the routes without the cookie middleware.

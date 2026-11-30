@@ -1,10 +1,10 @@
 import { botAvatar, botFields, botInherit, modelSelection } from '@repo/contracts/universal';
 import { match } from 'ts-pattern';
 import type { BotServiceDeps } from '../../types/bot.types';
-import type { DatabaseBot } from '../../types/database.types';
+import type { StoreBot } from '../../types/store.types';
 import type { Bot, BotCreateInput } from '@repo/contracts/universal';
 
-export function botRecord(row: DatabaseBot): Bot {
+export function botRecord(row: StoreBot): Bot {
   return {
     ...row,
     avatar: botAvatar.nullable().parse(JSON.parse(row.avatar ?? 'null')),

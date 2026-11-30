@@ -1,5 +1,5 @@
-import type { DatabaseService } from '../services/database/database.service';
+import type { StoreService } from './store.types';
 
 export interface CollaborationServiceDeps {
-  database: DatabaseService;
+  store: StoreService;
 }

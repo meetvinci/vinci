@@ -1,8 +1,7 @@
-import type { DatabaseService } from '../services/database/database.service';
+import type { StoreService } from './store.types';
 
 export interface CredentialsServiceDeps {
-  database: DatabaseService;
-  key: CryptoKey;
+  store: StoreService;
 }
 
 export interface CredentialsGetParams {

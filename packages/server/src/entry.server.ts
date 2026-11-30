@@ -4,6 +4,7 @@ export { makeAuthService } from './services/auth/auth.service';
 export { makeCredentialsService } from './services/credentials/credentials.service';
 export { makeSecretService } from './services/secret/secret.service';
 export { makeSettingsService } from './services/settings/settings.service';
+export { makeStoreService } from './services/store/store.service';
 export { router } from './rpc/rpc.router';
 export type { McpService } from './services/mcp/mcp.service';
 export type { SecretService } from './services/secret/secret.service';

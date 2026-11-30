@@ -8,43 +8,43 @@ import type { BotSwapModelsInput, BotSwapModelsResult } from '@repo/contracts/un
 export async function botActionSwapModels(deps: BotServiceDeps, params: BotSwapModelsInput): Promise<BotSwapModelsResult> {
   deps.runtime.queries.validateModel(params.to);
 
-  const result = await deps.database.db.transaction().execute(async (tx) => {
-    const bots = (await tx.selectFrom('bot').selectAll().where('id', 'in', params.botIds).execute()).map(botRecord);
-    const found = new Set(bots.map((bot) => bot.id));
+  const bots = [...new Set(params.botIds)].map((botId) => match(deps.store.bots.get(botId))
+    .with(P.nonNullable, botRecord)
+    .otherwise(() => {
+      throw new Errors.NOT_FOUND({ resource: 'bot', resourceId: botId });
+    }));
 
-    match(params.botIds.find((botId) => !found.has(botId)))
-      .with(P.string, (resourceId) => {
-        throw new Errors.NOT_FOUND({ resource: 'bot', resourceId });
+  const now = Date.now();
+
+  const changes = bots.flatMap((bot) => {
+    const fallbackModel = match({ includeFallbacks: params.includeFallbacks, fallbackModel: bot.fallbackModel })
+      .with(
+        { includeFallbacks: true, fallbackModel: { modelProvider: params.from.modelProvider, modelId: params.from.modelId } },
+        () => params.to,
+      )
+      .otherwise(() => bot.fallbackModel);
+
+    const next = match(bot)
+      .with({ modelProvider: params.from.modelProvider, modelId: params.from.modelId }, () => ({ ...bot, ...params.to, fallbackModel }))
+      .otherwise(() => ({ ...bot, fallbackModel }));
+
+    const hasPrimaryChanged = bot.modelProvider !== next.modelProvider || bot.modelId !== next.modelId || bot.thinkingLevel !== next.thinkingLevel;
+    const hasFallbackChanged = JSON.stringify(bot.fallbackModel) !== JSON.stringify(next.fallbackModel);
+
+    return match(hasPrimaryChanged || hasFallbackChanged)
+      .with(false, () => [])
+      .with(true, () => {
+        deps.runtime.queries.validateModel(next);
+        return [{ next, hasPrimaryChanged, hasFallbackChanged }];
       })
-      .otherwise(() => undefined);
+      .exhaustive();
+  });
 
-    const now = Date.now();
-
-    const changes = bots.flatMap((bot) => {
-      const fallbackModel = match({ includeFallbacks: params.includeFallbacks, fallbackModel: bot.fallbackModel })
-        .with(
-          { includeFallbacks: true, fallbackModel: { modelProvider: params.from.modelProvider, modelId: params.from.modelId } },
-          () => params.to,
-        )
-        .otherwise(() => bot.fallbackModel);
-
-      const next = match(bot)
-        .with({ modelProvider: params.from.modelProvider, modelId: params.from.modelId }, () => ({ ...bot, ...params.to, fallbackModel }))
-        .otherwise(() => ({ ...bot, fallbackModel }));
-
-      const hasPrimaryChanged = bot.modelProvider !== next.modelProvider || bot.modelId !== next.modelId || bot.thinkingLevel !== next.thinkingLevel;
-      const hasFallbackChanged = JSON.stringify(bot.fallbackModel) !== JSON.stringify(next.fallbackModel);
-
-      return match(hasPrimaryChanged || hasFallbackChanged)
-        .with(false, () => [])
-        .with(true, () => {
-          deps.runtime.queries.validateModel(next);
-          return [{ next, hasPrimaryChanged, hasFallbackChanged }];
-        })
-        .exhaustive();
-    });
-
-    await Promise.all(changes.map(({ next, hasPrimaryChanged, hasFallbackChanged }) => tx.updateTable('bot').set({
+  // SAFETY: one store call, so every bot changes or none does.
+  await match(changes)
+    .with([], () => undefined)
+    .otherwise(() => deps.store.bots.update(changes.map(({ next, hasPrimaryChanged, hasFallbackChanged }) => ({
+      id: next.id,
       ...match(hasPrimaryChanged)
         .with(true, () => ({ modelProvider: next.modelProvider, modelId: next.modelId, thinkingLevel: next.thinkingLevel }))
         .with(false, () => ({}))
@@ -54,24 +54,20 @@ export async function botActionSwapModels(deps: BotServiceDeps, params: BotSwapM
         .with(false, () => ({}))
         .exhaustive(),
       updatedAt: now,
-    }).where('id', '=', next.id).execute()));
+    }))));
 
-    return {
-      botIds: changes.map(({ next }) => next.id),
-      primary: changes.filter(({ hasPrimaryChanged }) => hasPrimaryChanged).length,
-      fallbacks: changes.filter(({ hasFallbackChanged }) => hasFallbackChanged).length,
-    };
-  });
-
-  await match(result.botIds)
+  await match(changes)
     .with([], () => undefined)
-    .otherwise(async (botIds) => {
+    .otherwise(async () => {
       for (const listener of deps.changes) {
         listener();
       }
 
-      await Promise.all(botIds.map((botId) => botActionConfigure(deps, { botId })));
+      await Promise.all(changes.map(({ next }) => botActionConfigure(deps, { botId: next.id })));
     });
 
-  return { primary: result.primary, fallbacks: result.fallbacks };
+  return {
+    primary: changes.filter(({ hasPrimaryChanged }) => hasPrimaryChanged).length,
+    fallbacks: changes.filter(({ hasFallbackChanged }) => hasFallbackChanged).length,
+  };
 }

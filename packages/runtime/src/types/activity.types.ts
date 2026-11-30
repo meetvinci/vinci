@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import type { StorageTelemetryQuery, StorageTelemetrySink } from './storage.types';
 import type { Context } from '@earendil-works/chord/context';
-import type { SqliteTelemetry } from '@earendil-works/chord/telemetry-sqlite';
 import type * as PiTypes from '@earendil-works/pi-durable';
 import type * as ContractTypes from '@repo/contracts/universal';
 
@@ -45,7 +45,7 @@ export const activityStoredTrace = z.object({
 
 export interface ActivityServiceDeps {
   harness: PiTypes.Harness;
-  telemetry: SqliteTelemetry;
+  telemetry: StorageTelemetrySink;
 }
 
 export interface ActivityContextParams {
@@ -58,12 +58,12 @@ export interface ActivityConversationParams {
 
 export type ActivityListParams = Omit<ContractTypes.ActivityListInput, 'botId'> & ActivityConversationParams;
 export type ActivityRunParams = Omit<ContractTypes.ActivityRunGetInput, 'botId'> & ActivityConversationParams;
-export type ActivityTraceQuery = Omit<NonNullable<Parameters<SqliteTelemetry['findTraces']>[0]>, 'limit' | 'cursor'>;
+export type ActivityTraceQuery = Omit<StorageTelemetryQuery, 'limit' | 'cursor'>;
 export type ActivityTrace = z.infer<typeof activityStoredTrace>;
 export type ActivitySpanRecord = ActivityTrace['spans'][number];
 
 export interface ActivityFetchParams {
-  telemetry: SqliteTelemetry;
+  telemetry: StorageTelemetrySink;
   query: ActivityTraceQuery;
   isEnough: (traces: ActivityTrace[]) => boolean;
 }

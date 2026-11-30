@@ -5,13 +5,13 @@ import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.type
 import type { SidebarSectionTarget } from '@repo/contracts/universal';
 
 export async function sidebarSectionActionRemove(deps: SidebarSectionServiceDeps, { sectionId }: SidebarSectionTarget) {
-  const row = await deps.database.db.deleteFrom('sidebarSection').where('id', '=', sectionId).returning('id').executeTakeFirst();
-
-  match(row)
+  match(deps.store.sections.get(sectionId))
     .with(P.nonNullable, () => undefined)
     .otherwise(() => {
       throw new Errors.NOT_FOUND({ resource: 'sidebar section' });
     });
+
+  await deps.store.sections.remove(sectionId);
 
   sidebarSectionNotify(deps);
 }

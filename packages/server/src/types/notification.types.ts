@@ -2,13 +2,13 @@ import { notificationWebPush, notificationWebPushSubscription } from '@repo/cont
 import { z } from 'zod';
 import type { BotService } from '../services/bot/bot.service';
 import type { CredentialsService } from '../services/credentials/credentials.service';
-import type { DatabaseService } from '../services/database/database.service';
 import type { SettingsService } from '../services/settings/settings.service';
+import type { StoreService } from './store.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 import type { RuntimeService } from '@repo/runtime/server';
 
 export interface NotificationServiceParams {
-  database: DatabaseService;
+  store: StoreService;
   runtime: RuntimeService;
   bots: BotService;
   settings: SettingsService;

@@ -46,6 +46,7 @@ function hubFixtureConfig(base: number) {
 
 // Each suite takes its own ten ports from the free block the global setup chose for this run (hub-ports.setup.ts).
 const HUB_PORT_BASE = inject('hubPortBase');
+const HUB_API = inject('hubApi');
 
 export const HUB_FIXTURE = hubFixtureConfig(HUB_PORT_BASE);
 
@@ -181,6 +182,8 @@ async function hubFixtureDaemon(config: HubFixtureConfig, root: string, name: 'a
       DAEMON_PORT: String(config.ports[name]),
       WEB_PUBLIC_URL: config.publicOrigin,
       DAEMON_ALLOWED_ORIGINS: config.publicOrigin,
+      VINCI_API_URL: HUB_API.url,
+      VINCI_API_TOKEN: HUB_API.tokens[`${config.ports.hub}-${name}`] ?? assert.fail(`No API daemon for ${name} of the suite on ${config.ports.hub}`),
     }),
   });
 }

@@ -5,24 +5,14 @@ import type { SidebarSectionServiceDeps } from '../../types/sidebar-section.type
 import type { SidebarSectionArrangeInput } from '@repo/contracts/universal';
 
 export async function sidebarSectionActionArrange(deps: SidebarSectionServiceDeps, { sectionIds }: SidebarSectionArrangeInput) {
-  await deps.database.db.transaction().execute(async (tx) => {
-    const found = await tx.selectFrom('sidebarSection').select('id')
-      .where('id', 'in', match(sectionIds).with([], () => ['']).otherwise((ids) => ids))
-      .execute();
+  match(new Set(sectionIds).size === sectionIds.length && sectionIds.every((sectionId) => deps.store.sections.get(sectionId) !== undefined))
+    .with(true, () => undefined)
+    .with(false, () => {
+      throw new Errors.NOT_FOUND({ resource: 'sidebar section' });
+    })
+    .exhaustive();
 
-    match(found.length === sectionIds.length)
-      .with(true, () => undefined)
-      .with(false, () => {
-        throw new Errors.NOT_FOUND({ resource: 'sidebar section' });
-      })
-      .exhaustive();
-
-    const now = Date.now();
-    await Promise.all(sectionIds.map((sectionId, rank) => tx.updateTable('sidebarSection')
-      .set({ rank, updatedAt: now })
-      .where('id', '=', sectionId)
-      .execute()));
-  });
+  await deps.store.sections.arrange(sectionIds);
 
   sidebarSectionNotify(deps);
 }

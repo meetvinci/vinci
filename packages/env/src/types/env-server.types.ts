@@ -15,7 +15,6 @@ export const envServerSchema = {
     .pipe(z.array(z.url({ protocol: /^https?$/ }).refine((url) => (URL.parse(url)?.pathname ?? '/') === '/', 'Use a bare origin without a path')))
     .transform((origins) => origins.map((origin) => new URL(origin).origin)),
   DAEMON_SANDBOX_DIR: z.string().trim().min(1).optional(),
-  VINCI_DATA_MCP_TOKEN: z.string().min(1).optional(),
   VINCI_API_URL: z.string().trim().min(1).optional(),
   VINCI_API_TOKEN: z.string().trim().min(1).optional(),
   VINCI_INTERNAL_ALLOW: z.string().trim().default('')

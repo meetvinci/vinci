@@ -32,10 +32,8 @@ import {
 } from '@repo/runtime/native';
 import { makeSecretBrokerService, makeSecretProxyService } from '@repo/secret-proxy/native';
 import {
-  credentialsKeyNative,
   makeAttachmentStorageService,
   makeAvatarImageService,
-  makeDatabaseService,
   makeLinkResolverService,
   makeMcpService,
   makeServerNetworkService,
@@ -43,7 +41,7 @@ import {
   workspacePathsNative,
   workspacePathsRootNative,
 } from '@repo/server/native';
-import { coreHandler, makeCredentialsService, makeSecretService, makeServices, makeSettingsService, router } from '@repo/server/server';
+import { coreHandler, makeCredentialsService, makeSecretService, makeServices, makeSettingsService, makeStoreService, router } from '@repo/server/server';
 import { coreFilesRange } from './core-files.native';
 import type * as CoreTypes from '../types/core.types';
 import type { RouterClient } from '@orpc/server';
@@ -132,21 +130,21 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
   const alarm = makeAlarmService();
   resources.defer(() => alarm.close());
 
-  const database = makeDatabaseService({ path: paths.database });
-  resources.defer(() => database.close());
-  await database.migrate();
+  const api = match({ url: env.VINCI_API_URL, token: env.VINCI_API_TOKEN })
+    .with({ url: P.string, token: P.string }, (config) => config)
+    .otherwise(() => {
+      throw new Errors.INTERNAL_ERROR({ internal: 'VINCI_API_URL and VINCI_API_TOKEN are required: the daemon keeps its data in the Laravel API' });
+    });
+
+  const store = await makeStoreService(api);
 
   const providers = await makeProviderService();
   resources.defer(() => providers.close());
-  const credentials = makeCredentialsService({ database, key: await credentialsKeyNative(paths.data) });
-
-  if (env.VINCI_DATA_MCP_TOKEN) {
-    await credentials.actions.set({ key: 'vinci-data-mcp', value: `Bearer ${env.VINCI_DATA_MCP_TOKEN}` });
-  }
+  const credentials = makeCredentialsService({ store });
 
   const mcpAuth = makeMcpAuthService({ credentials, appName: env.APP_NAME });
   resources.defer(() => mcpAuth.close());
-  const settings = makeSettingsService({ database });
+  const settings = makeSettingsService({ store });
   const secrets = makeSecretService({ credentials, settings });
 
   const secretsFolder = join(paths.data, 'secrets');
@@ -178,7 +176,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
   resources.defer(() => mcpClients.close());
 
   const services = await makeServices({
-    database,
+    store,
     attachmentStorage: makeAttachmentStorageService({ root: paths.root, isSandboxed }),
     avatarImages: makeAvatarImageService({ root: join(paths.data, 'avatars') }),
     credentials,
@@ -192,7 +190,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
       root: paths.root,
       isSandboxed,
       internalAllow: env.VINCI_INTERNAL_ALLOW,
-      hasDataServer: Boolean(env.VINCI_DATA_MCP_TOKEN),
+      dataServer: store.daemon.hasUser ? { url: `${api.url.replace(/\/+$/u, '')}/internal/mcp`, token: api.token } : undefined,
       settings,
       clients: mcpClients,
       credentials,
@@ -209,7 +207,7 @@ async function coreNativeServices(resources: AsyncDisposableStack): Promise<Core
     providers,
     runtime: {
       appName: env.APP_NAME,
-      storage: makeStorageService({ root: paths.bots }),
+      storage: makeStorageService({ root: paths.bots, api }),
       alarm,
       models: providers.models,
       env: executionEnv.env,

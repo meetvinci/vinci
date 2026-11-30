@@ -9,7 +9,7 @@ export async function botActionDelete(deps: BotServiceDeps, { botId }: BotGetInp
   await botQueryGet(deps, { botId });
 
   await botQueue(deps, botId, async () => {
-    await deps.database.db.deleteFrom('bot').where('id', '=', botId).execute();
+    await deps.store.bots.remove(botId);
 
     for (const listener of deps.changes) {
       listener();

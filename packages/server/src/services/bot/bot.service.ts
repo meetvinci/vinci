@@ -45,11 +45,11 @@ export function makeBotService(deps: Omit<BotTypes.BotServiceDeps, 'queues' | 'c
   return {
     onChange: (listener: BotTypes.BotChangeListener) => {
       serviceDeps.changes.add(listener);
-      void botPreferenceScheduleExpiry(serviceDeps);
+      botPreferenceScheduleExpiry(serviceDeps);
 
       return () => {
         serviceDeps.changes.delete(listener);
-        void botPreferenceScheduleExpiry(serviceDeps);
+        botPreferenceScheduleExpiry(serviceDeps);
       };
     },
     actions: {

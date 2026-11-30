@@ -1,38 +1,27 @@
-import { openNodeSqliteDatabase } from '@earendil-works/chord/sqlite/node';
-import { createSqliteTelemetry } from '@earendil-works/chord/telemetry-sqlite';
 import { openNodeSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/node';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { match } from 'ts-pattern';
+import * as StorageTypes from '../../types/storage.types';
+import { makeStorageTelemetryService } from './storage-telemetry.service';
 import { STORAGE } from './storage.constants';
-import type * as StorageTypes from '../../types/storage.types';
+import { storageDriverRequest } from './storage.driver';
 
-export function makeStorageService({ root }: StorageTypes.StorageServiceParams): StorageTypes.StorageService {
+export function makeStorageService({ root, api }: StorageTypes.StorageServiceParams): StorageTypes.StorageService {
   return {
     open: async ({ botId }) => {
       await mkdir(join(root, botId), { recursive: true, mode: 0o700 });
       return openNodeSqliteStorage(join(root, botId, STORAGE.current));
     },
-    openTelemetry: async ({ botId }) => {
-      await mkdir(join(root, botId), { recursive: true, mode: 0o700 });
-      const database = await openNodeSqliteDatabase(join(root, botId, STORAGE.telemetry));
-
-      try {
-        const telemetry = await createSqliteTelemetry(database, { retentionMs: STORAGE.telemetryRetentionMs });
-
-        return {
-          telemetry,
-          close: async () => {
-            await telemetry.close().finally(() => database.close());
-          },
-        };
-      } catch (error) {
-        await database.close();
-        throw error;
-      }
-    },
+    openTelemetry: ({ botId }) => makeStorageTelemetryService({ botId, api }),
     reset: async ({ botId }) => {
-      const files = [STORAGE.current, STORAGE.telemetry].flatMap((file) => STORAGE.sidecars.map((suffix) => `${file}${suffix}`));
+      // SAFETY: the bot's telemetry goes first, so a failure leaves its history whole rather than half cleared.
+      await storageDriverRequest({
+        api,
+        method: 'DELETE',
+        path: `/${botId}/telemetry`,
+      }, StorageTypes.storageEmpty);
+      const files = STORAGE.sidecars.map((suffix) => `${STORAGE.current}${suffix}`);
       await Promise.all(files.map((file) => rm(join(root, botId, file), { force: true })));
     },
     remove: async ({ botId }) => {
