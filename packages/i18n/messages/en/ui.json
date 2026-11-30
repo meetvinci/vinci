@@ -110,6 +110,7 @@
   "ui_tool_bot_question_secret_invalid": "The secret needs an upper-case name such as STRIPE_API_KEY and one to ten public hosts such as api.stripe.com or *.example.com.",
   "ui_tool_bot_question_secret_saved": "The owner saved {name} for {hosts}. Read it as ${name} in commands, only for requests to those hosts, and never print it.",
   "ui_secret_prompt": "Stored secrets, with the hosts each may be sent to. Shell commands read each one as $NAME. Never print a secret or send it anywhere else; ask for a missing one with bot_secret.",
+  "ui_secret_redact_unavailable": "This tool call's output is withheld: it could not be checked for secrets just now. Try the call again in a moment.",
   "ui_sandbox_lost": "The sandbox where bot tools run stopped during this tool call, so the call did not finish and its effect is unknown. The next tool call connects to it again.",
   "ui_mcp_sandbox_unavailable": "MCP servers that run a command are off: the sandbox where they and bot tools run is not running, and they never run anywhere else. Ask your admin to check it (bun deploy.ts status on the server).",
   "ui_mcp_sandbox_missing": "The command {command} is not installed in the sandbox where this MCP server runs. Ask your admin to add it to the sandbox or change the server's command.",
