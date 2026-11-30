@@ -1,3 +1,7 @@
 scripts:
+  # Own .env, dev port block and dependencies; starts nothing (scripts/workspace.sh).
   setup: |
     ./scripts/workspace.sh setup
+  # Stops this worktree's dev stack and removes its containers, networks and volumes.
+  archive: |
+    ./scripts/workspace.sh archive

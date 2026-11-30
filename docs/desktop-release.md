@@ -22,7 +22,7 @@ The signing settings (`DESKTOP_SIGNING_KEYCHAIN` and the others) are in `.env.ex
 
 ## A test build beside dev servers
 
-A packaged app gets no environment when it is opened from Finder, so its name, bundle ID, data folder and ports are fixed when it is built. A test build that must not share anything with the dev servers (ports 47190 and 47191, `~/.config/vinci-dev`) or with another build sets all four:
+A packaged app gets no environment when it is opened from Finder, so its name, bundle ID, data folder and ports are fixed when it is built. A test build that must not share anything with the dev servers (ports 47190 and 47191, the checkout's `.local/`) or with another build sets all four:
 
 | Setting | Test build example | Empty |
 |---|---|---|

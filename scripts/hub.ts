@@ -17,16 +17,18 @@ import type { Server, ServerWebSocket, Subprocess } from 'bun';
 // Development only: the hub image bundles apps/hub alone. The identity comes only from the login cookie, never from
 // where a request comes from: every container on the Mac (a bot in the dev sandbox too) reaches this Mac's loopback
 // ports through host.docker.internal and arrives as 127.0.0.1.
+// Each checkout runs its own stack: its ports from VINCI_DEV_PORT in its .env (scripts/workspace.sh setup gives each
+// worktree a block; the main checkout keeps 47190) and its state in its own .local/. --port and --data win.
 const DEV = {
   email: 'dev@example.com',
   user: 'dev',
   name: 'Developer',
   adminEmail: 'admin@example.com',
   adminName: 'Admin',
-  port: 47190,
+  port: Number(process.env.VINCI_DEV_PORT ?? 47190),
   // The door, daemon, hub, web app, two sandbox relays, the API and PostgreSQL.
   ports: 8,
-  data: '~/.config/vinci-dev',
+  data: '.local',
   loginPath: '/auth/login',
   devLoginPath: '/auth/dev',
   // What an install's edge sends to the API, and what it never routes.
@@ -34,7 +36,8 @@ const DEV = {
   requiredPath: '/auth/required',
   internalPath: /^\/internal(?:\/|$)/u,
   sessionCookie: 'vinci_session',
-  stopSignals: ['SIGINT', 'SIGTERM'],
+  // SIGHUP: the terminal running it closed.
+  stopSignals: ['SIGINT', 'SIGTERM', 'SIGHUP'],
   stopGraceMs: 3000,
 } as const;
 
@@ -65,6 +68,8 @@ for (const [socket, port] of JSON.parse(process.argv[1])) {
 } as const;
 
 const root = path.resolve(import.meta.dir, '..');
+// What `scripts/workspace.sh archive` removes; scripts/api.ts labels its containers the same way.
+const checkoutLabel = `vinci.dev.checkout=${root}`;
 
 interface DevSocket {
   target: string;
@@ -185,12 +190,23 @@ function devCookies(response: Response, secure: boolean): Response {
 }
 
 async function dev() {
+  // From the start: a signal during startup stops what started so far (the API's containers) once that step ends.
+  // `bun run dev:web` runs this script directly, not through turbo, whose launcher drops a SIGINT sent from outside.
+  let signalled = '';
+
+  const stopSignal = new Promise<string>((done) => {
+    DEV.stopSignals.forEach((signal) => process.once(signal, () => {
+      signalled = signal;
+      done(signal);
+    }));
+  });
+
   const { values } = parseArgs({
     args: process.argv.slice(3),
     options: {
       url: { type: 'string' },
       port: { type: 'string', default: String(DEV.port) },
-      data: { type: 'string', default: DEV.data },
+      data: { type: 'string', default: path.join(root, DEV.data) },
       sandbox: { type: 'boolean', default: false },
       built: { type: 'boolean', default: false },
     },
@@ -210,6 +226,17 @@ async function dev() {
     fail(image.stderr.toString().includes('No such image')
       ? `--sandbox needs the ${SANDBOX.image} image: bun scripts/deploy.ts images sandbox --platform ${platform} --tag dev`
       : `--sandbox needs Docker (OrbStack or Docker Desktop) running: ${image.stderr.toString().trim()}`);
+  }
+
+  // What turbo's dev task depended on; cached, so a run with unchanged messages takes under a second.
+  const messages = Bun.spawnSync(['bun', 'x', 'turbo', 'run', 'i18n:compile', '--filter=@repo/i18n', '--output-logs=errors-only'], {
+    cwd: root,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+
+  if (!messages.success) {
+    fail('The i18n messages did not compile: see the turbo output above');
   }
 
   const build = values.built ? Bun.spawnSync(['bun', 'x', 'vite', 'build'], {
@@ -269,6 +296,12 @@ async function dev() {
 
     return fail(`The dev accounts could not be set up: ${reason(error)}`);
   });
+
+  if (signalled) {
+    await apiStop(ports.api);
+    console.log(`\nDev hub stopped while starting: ${signalled}`);
+    process.exit(0);
+  }
 
   const secure = new URL(publicUrl).protocol === 'https:';
 
@@ -465,7 +498,7 @@ async function dev() {
     // Only the relay gets the key in its environment. A bot could still read it from /proc (same uid), which gives it
     // nothing: it reaches /run/sandbox/exec.sock directly, as in an install.
     children.push(['sandbox', Bun.spawn([
-      'docker', 'run', '--rm', '--name', sandboxName, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true',
+      'docker', 'run', '--rm', '--label', checkoutLabel, '--name', sandboxName, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true',
       '--memory', '512m', '--memory-swap', '512m', '--cpus', '1', '--pids-limit', '256',
       '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs', '/run/sandbox:uid=1000,gid=1000,mode=0700',
       '--volume', `${folders[0]}:${folders[0]}`, '--volume', `${folders[1]}:/home/bot`, '--volume', `${sandboxDir}:${sandboxDir}:ro`,
@@ -487,9 +520,7 @@ async function dev() {
     + ` (bun scripts/api.ts artisan --port ${ports.api} -- <command>).\n`);
 
   const exited = await Promise.race([
-    new Promise<string>((done) => {
-      DEV.stopSignals.forEach((signal) => process.once(signal, () => done(signal)));
-    }),
+    stopSignal,
     ...children.map(([name, child]) => child.exited.then((code) => `${name} exited with ${code}`)),
   ]);
 
@@ -512,6 +543,7 @@ const command = process.argv[2] ?? '';
 
 if (!(command in commands)) {
   fail('Usage: bun scripts/hub.ts dev [--url <origin>] [--port <first port>] [--data <directory>] [--sandbox] [--built]\n'
+    + `  --port   first of ${DEV.ports} ports (default ${DEV.port}, from VINCI_DEV_PORT); --data  state folder (default .local)\n`
     + '  --built  build the web app and serve that build, as an install does, instead of Vite (no hot reload)');
 }
 

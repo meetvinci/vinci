@@ -21,11 +21,14 @@ coverage/
 packages/i18n/src/paraglide/
 
 # Local agent work, never published
-.agents/plans/
+.agents/plans
 .agents/research/
 .agents/tasks.md
 .agents/docs/todos.md
 .agents/state.md
+
+# Each checkout's dev state (bun run dev:web): data, API storage, PostgreSQL
+.local/
 
 # Linked by bun run agents:sync
 .claude/skills

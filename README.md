@@ -23,6 +23,8 @@ bun run dev:web
 
 Open the login link it prints. Before a pull request, run `bun run check` and `bun run lint`.
 
+The stack keeps its state in `.local/` in the checkout and uses ports 47190 to 47197. In another worktree, `./scripts/workspace.sh setup` gives it its own ports (in its `.env`) and `./scripts/workspace.sh archive` stops it and removes its containers. Data in `~/.config/vinci-dev` is no longer read and can be deleted.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
