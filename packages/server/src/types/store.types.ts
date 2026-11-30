@@ -7,6 +7,7 @@ export const storeDaemon = z.object({
   id: z.uuid(),
   slug: z.string(),
   hasUser: z.boolean(),
+  mcpToken: z.string().nullable(),
 });
 
 export const storeSetting = z.object({ key: z.string(), value: z.string() });
@@ -114,9 +115,15 @@ export interface StoreRows {
 export interface StoreServiceDeps extends StoreServiceParams {
   rows: StoreRows;
   queue: { current: Promise<void> };
+  stale: { isStale: boolean };
 }
 
 export type StoreWriteRun<T> = () => Promise<T>;
+
+export interface StoreRefusal {
+  code: string;
+  internal: string;
+}
 
 export interface StoreWebPushParams {
   id: string;
