@@ -1,0 +1,442 @@
+{
+  "files_title": "Files",
+  "files_undo": "Undo",
+  "files_retry": "Retry",
+  "files_retry_name": "Try again: {name}",
+  "files_retry_failed": "The file could not be read again.",
+  "files_name": "File name",
+  "files_rename_failed": "The file could not be renamed.",
+  "files_open": "Open {name}",
+  "files_search": "Search files",
+  "files_search_placeholder": "Describe what you are looking for",
+  "files_search_clear": "Clear search",
+  "files_recents": "Recent searches",
+  "files_recents_clear": "Clear recent searches",
+  "files_load_failed": "The files could not be loaded.",
+  "files_load_one_failed": "The file could not be loaded.",
+  "files_missing": "This file does not exist anymore, or it is in the trash.",
+  "files_empty_title": "No files yet",
+  "files_empty_description": "Upload files here or drop them on this page. You and your bots can search what is in them.",
+  "files_group": "Group files",
+  "files_group_kind": "Type",
+  "files_group_month": "Month",
+  "files_group_tag": "Tag",
+  "files_untagged": "No tag",
+  "files_cover_size": "Cover size",
+  "files_kind_pdf": "PDF",
+  "files_kind_document": "Document",
+  "files_kind_slides": "Slides",
+  "files_kind_sheet": "Spreadsheet",
+  "files_kind_image": "Image",
+  "files_kind_audio": "Recording",
+  "files_kind_video": "Video",
+  "files_kind_email": "Email",
+  "files_kind_web": "Web page",
+  "files_kind_text": "Text",
+  "files_kind_data": "Data",
+  "files_kind_archive": "Archive",
+  "files_kind_other": "Other file",
+  "files_kinds_pdf": "PDFs",
+  "files_kinds_document": "Documents",
+  "files_kinds_slides": "Slides",
+  "files_kinds_sheet": "Spreadsheets",
+  "files_kinds_image": "Images",
+  "files_kinds_audio": "Recordings",
+  "files_kinds_video": "Videos",
+  "files_kinds_email": "Emails",
+  "files_kinds_web": "Web pages",
+  "files_kinds_text": "Text",
+  "files_kinds_data": "Data",
+  "files_kinds_archive": "Archives",
+  "files_kinds_other": "Other files",
+  "files_pages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} page",
+        "countPlural=other": "{count} pages"
+      }
+    }
+  ],
+  "files_slides": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} slide",
+        "countPlural=other": "{count} slides"
+      }
+    }
+  ],
+  "files_place_page": "Page {page}",
+  "files_place_slide": "Slide {slide}",
+  "files_place_sheet_row": "{sheet}, row {row}",
+  "files_place_row": "Row {row}",
+  "files_place_line": "Line {line}",
+  "files_place_caption": "What it shows",
+  "files_place_image": "Text in the image",
+  "files_row": "Row",
+  "files_page_alt": "{name}, page {page}",
+  "files_frame_alt": "A frame of {name}",
+  "files_mail_to": "to {to}",
+  "files_mail_attachments": "Attachments: {names}",
+  "files_pages_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Only the first page is shown.",
+        "countPlural=other": "Only the first {count} pages are shown."
+      }
+    }
+  ],
+  "files_transcript": "Transcript",
+  "files_no_preview": "There is no preview of this file.",
+  "files_status_pending": "Reading…",
+  "files_status_partial": "Partly searchable.",
+  "files_status_failed": "Not searchable.",
+  "files_status_unsupported": "Only the name and tags can be found. This type of file can’t be read.",
+  "files_status_encrypted": "Only the name and tags can be found. The file is password protected.",
+  "files_status_empty": "Only the name and tags can be found. There is nothing to read in it.",
+  "files_status_unsupported_short": "Can’t be read",
+  "files_status_encrypted_short": "Password protected",
+  "files_status_empty_short": "Nothing to read",
+  "files_tags_more": "+{count}",
+  "files_note_encrypted": "The file is password protected.",
+  "files_note_too_many_pages": "It has too many pages to read them all.",
+  "files_note_too_large": "It is too large to read in full.",
+  "files_note_time_limit": "Reading took too long and stopped.",
+  "files_note_damaged": "The file is damaged.",
+  "files_note_ocr_failed": "Text in its images could not be read.",
+  "files_note_pages": [
+    {
+      "declarations": [
+        "input count",
+        "input pages",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Page {pages} could not be read.",
+        "countPlural=other": "{count} pages could not be read: {pages}."
+      }
+    }
+  ],
+  "files_note_pages_some": "Some pages could not be read.",
+  "files_note_attachments": "Its attachments were not read.",
+  "files_note_text_limit": "It holds more text than can be searched.",
+  "files_note_archive": "Some files inside were not read.",
+  "files_note_first_frame": "Only its first frame was read.",
+  "files_note_unsupported": "This type of file can’t be read.",
+  "files_tag": "Tag",
+  "files_tags": "Tags",
+  "files_tag_placeholder": "Add a tag",
+  "files_tag_create": "Create “{tag}”",
+  "files_tag_none": "No tags yet. Type to create one.",
+  "files_tag_full": "A file can have {count} tags.",
+  "files_tag_remove": "Remove {tag}",
+  "files_tag_search": "Find files tagged {tag}",
+  "files_tag_failed": "The tags could not be changed.",
+  "files_select": "Select {name}",
+  "files_select_all": "Select all",
+  "files_selection": "Selected files",
+  "files_selection_clear": "Clear selection",
+  "files_selected": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} selected",
+        "countPlural=other": "{count} selected"
+      }
+    }
+  ],
+  "files_selected_max": "Up to {count} files at once.",
+  "files_download": "Download",
+  "files_download_max": "Up to {count} files can be downloaded at once.",
+  "files_download_failed": "The files could not be downloaded.",
+  "files_copy_link": "Copy link",
+  "files_copied": "Copied",
+  "files_upload": "Upload",
+  "files_uploads": "Uploads",
+  "files_drop": "Drop to add to your files",
+  "files_percent": "{percent}%",
+  "files_upload_progress": "Uploading, {done} of {total} done",
+  "files_upload_done": "Uploaded",
+  "files_upload_failed": "The file could not be uploaded.",
+  "files_upload_failed_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file was not uploaded",
+        "countPlural=other": "{count} files were not uploaded"
+      }
+    }
+  ],
+  "files_upload_empty": "This file is empty, so it was not uploaded.",
+  "files_upload_too_large": "This file is larger than {size}, so it was not uploaded.",
+  "files_back": "Back to {place}",
+  "files_previous": "Previous file",
+  "files_next": "Next file",
+  "files_position": "{position} of {total}",
+  "files_details": "Details",
+  "files_about": "About",
+  "files_added_by": "Added by",
+  "files_added_you": "You",
+  "files_added_bot": "{bot}",
+  "files_added_bot_chat": "{bot} in “{chat}”",
+  "files_filled_in": "Filled in",
+  "files_filled_by": "{place}, filled in by {bot}",
+  "files_value": "{field}: {value}",
+  "files_value_entry": "{entry}, {field}",
+  "files_value_on": "{entry}: “{quote}”",
+  "files_value_source": "From {file}: “{quote}”",
+  "files_value_source_open": "Show where {field} comes from",
+  "files_quote": "“{quote}”",
+  "files_used_in": "Used in",
+  "files_used_in_none": "No entry uses it yet.",
+  "files_link_entry": "Link entry",
+  "files_link_table": "Choose a table",
+  "files_link_back": "Back to the tables",
+  "files_link_none": "Nothing found.",
+  "files_link_failed": "The entry could not be linked.",
+  "files_unlink": "Unlink {name}",
+  "files_unlink_failed": "The link could not be removed.",
+  "files_similar": "More like this",
+  "files_trash": "Trash",
+  "files_trash_open": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Trash, {count} file",
+        "countPlural=other": "Trash, {count} files"
+      }
+    }
+  ],
+  "files_trash_move": "Move to trash",
+  "files_trash_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Move “{name}” to the trash?",
+        "countPlural=other": "Move {count} files to the trash?"
+      }
+    }
+  ],
+  "files_trash_used": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "These entries use it. Restoring brings the links back.",
+        "countPlural=other": "These entries use them. Restoring brings the links back."
+      }
+    }
+  ],
+  "files_trashed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Moved “{name}” to the trash.",
+        "countPlural=other": "Moved {count} files to the trash."
+      }
+    }
+  ],
+  "files_trash_failed": "The files could not be moved to the trash.",
+  "files_trash_description": "Files stay here until you restore or delete them.",
+  "files_trash_empty": "The trash is empty",
+  "files_trash_back": "Back to files",
+  "files_trashed_on": "in trash since {day}",
+  "files_restore": "Restore",
+  "files_restore_name": "Restore {name}",
+  "files_restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Restored “{name}”.",
+        "countPlural=other": "Restored {count} files."
+      }
+    }
+  ],
+  "files_restore_failed": "The files could not be restored.",
+  "files_delete": "Delete",
+  "files_delete_name": "Delete {name}",
+  "files_delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Delete “{name}” for good?",
+        "countPlural=other": "Delete {count} files for good?"
+      }
+    }
+  ],
+  "files_delete_description": "The original, its pages and its place in the search are removed. This can’t be undone.",
+  "files_delete_failed": "The files could not be deleted.",
+  "files_entry_link": "Link file",
+  "files_entry_search": "Search files by name",
+  "files_entry_none": "No files linked yet.",
+  "files_entry_failed": "The entry’s files could not be loaded.",
+  "files_search_title": "Search",
+  "files_search_hint": "Describe what you are looking for, or put words in quotes to find exactly those.",
+  "files_search_failed": "The files could not be searched.",
+  "files_search_busy": "Searching…",
+  "files_search_unquoted": "Search without quotes",
+  "files_results": "Results",
+  "files_layout": "Layout",
+  "files_layout_list": "List",
+  "files_layout_wall": "Wall",
+  "files_layout_key": "{layout} (v)",
+  "files_closeness_words": "Your words",
+  "files_closeness_very_close": "Very close",
+  "files_closeness_close": "Close",
+  "files_closeness_less_close": "Less close",
+  "files_closeness_words_about": "Contains your words",
+  "files_closeness_about": "Says something close to what you asked, in other words",
+  "files_found": "Found",
+  "files_added": "Added",
+  "files_by_you": "by you",
+  "files_by_bot": "by {bot}",
+  "files_by_bot_chat": "by {bot} in “{chat}”",
+  "files_filled_on": "on {entry}",
+  "files_place_heading": "{place}, {heading}",
+  "files_open_at": "Open {name}, {place}",
+  "files_others": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Another match in this file",
+        "countPlural=other": "{count} more matches in this file"
+      }
+    }
+  ],
+  "files_others_show": "Show {count} more",
+  "files_others_hide": "Show fewer",
+  "files_tile_more": "{count} more in this file",
+  "files_nothing_close": "Nothing is really close to this. These are the nearest.",
+  "files_found_passages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} passage",
+        "countPlural=other": "{count} passages"
+      }
+    }
+  ],
+  "files_found_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file",
+        "countPlural=other": "{count} files"
+      }
+    }
+  ],
+  "files_found_in": "{passages} in {files}",
+  "files_coverage": "Searched {searched} of {total}",
+  "files_coverage_reading": "{count} being read",
+  "files_coverage_unreadable": "{count} not searchable",
+  "files_coverage_reading_title": "Being read",
+  "files_coverage_unreadable_title": "Not searchable",
+  "files_filter": "Filter",
+  "files_filters": "Filters",
+  "files_filter_any": "Any",
+  "files_filter_after": "Added from",
+  "files_filter_before": "Added until",
+  "files_filter_tag": "#{tag}",
+  "files_filter_since": "Since {day}",
+  "files_filter_until": "Until {day}",
+  "files_filter_remove": "Remove filter: {label}",
+  "files_filter_clear": "Clear filters",
+  "files_none_title": "Nothing matches “{query}”",
+  "files_none_filtered": "Nothing matches these filters",
+  "files_none_exact": "No file has exactly these words.",
+  "files_none_close": "No file says something close to it.",
+  "files_previous_match": "Previous match",
+  "files_next_match": "Next match"
+}

@@ -57,6 +57,25 @@ export const routes = rootRoute('root.tsx', [
         ]),
       ]),
     ]),
+    route('/library', 'files/files.tsx', [
+      layout('home', 'files/files.home.layout.tsx', [
+        index('files/files.index.tsx'),
+        route('/move-to-trash', 'files/files.move-to-trash.tsx'),
+        route('/$fileId', 'files/files.$fileId.tsx', [
+          route('/details', 'files/files.$fileId.details.tsx'),
+          route('/move-to-trash', 'files/files.$fileId.move-to-trash.tsx'),
+        ]),
+      ]),
+      route('/search', 'files/files.search.tsx', [
+        route('/$fileId', 'files/files.search.$fileId.tsx', [
+          route('/details', 'files/files.search.$fileId.details.tsx'),
+          route('/move-to-trash', 'files/files.search.$fileId.move-to-trash.tsx'),
+        ]),
+      ]),
+      route('/trash', 'files/files.trash.tsx', [
+        route('/delete', 'files/files.trash.delete.tsx'),
+      ]),
+    ]),
     route('/artifacts', 'artifacts/artifacts.tsx', [
       index('artifacts/artifacts.index.tsx'),
       route('/$botId/$conversationId/$artifactId', 'artifacts/artifacts.$botId.$conversationId.$artifactId.tsx'),

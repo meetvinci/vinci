@@ -1,7 +1,7 @@
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
-import { cn } from '@repo/ui/cn';
 import { useState } from 'react';
+import { FilesEntry } from '@/components/files/files-entry';
 import { useDataModelEntryEdit } from '@/hooks/use-data-model-entry-edit';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelFieldIsEmpty, dataModelRelationFields, dataModelRetryCommit } from '@/services/data-model/data-model.utils';
@@ -56,7 +56,7 @@ export function DataModelRecordBody({ table, entry, view, failures, onDismiss }:
 
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
-      <div className={cn('grid gap-x-10 gap-y-5 p-3 @3xl:p-6', lists.length > 0 ? 'max-w-6xl @3xl:grid-cols-2' : 'max-w-2xl')}>
+      <div className="grid max-w-6xl gap-x-10 gap-y-5 p-3 @3xl:grid-cols-2 @3xl:p-6">
         <div className="flex min-w-0 flex-col gap-1">
           {isReadOnly ? (
             <p className="mb-1 flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-xs text-foreground">
@@ -115,22 +115,21 @@ export function DataModelRecordBody({ table, entry, view, failures, onDismiss }:
             />
           ) : null}
         </div>
-        {lists.length > 0 ? (
-          <div className="flex min-w-0 flex-col gap-4">
-            {lists.map((field) => (
-              <DataModelRecordLinks
-                entry={entry}
-                field={field}
-                isReadOnly={isReadOnly}
-                key={field.field_key}
-                view={view}
-                onCommit={commit}
-              >
-                {renderProblem(field.field_key, field.label)}
-              </DataModelRecordLinks>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex min-w-0 flex-col gap-4">
+          {lists.map((field) => (
+            <DataModelRecordLinks
+              entry={entry}
+              field={field}
+              isReadOnly={isReadOnly}
+              key={field.field_key}
+              view={view}
+              onCommit={commit}
+            >
+              {renderProblem(field.field_key, field.label)}
+            </DataModelRecordLinks>
+          ))}
+          <FilesEntry entryId={entry.id} isReadOnly={isReadOnly} />
+        </div>
       </div>
     </div>
   );

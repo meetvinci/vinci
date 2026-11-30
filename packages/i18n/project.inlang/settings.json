@@ -19,6 +19,7 @@
       "./messages/{locale}/connect.json",
       "./messages/{locale}/data-model.json",
       "./messages/{locale}/desktop.json",
+      "./messages/{locale}/files.json",
       "./messages/{locale}/forms.json",
       "./messages/{locale}/layout.json",
       "./messages/{locale}/rooms.json",

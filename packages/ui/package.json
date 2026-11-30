@@ -162,6 +162,7 @@
     "./settings/settings-tools-rules": "./src/components/settings/settings-tools-rules.tsx",
     "./sidebar": "./src/components/sidebar.tsx",
     "./skeleton": "./src/components/skeleton.tsx",
+    "./slider": "./src/components/slider.tsx",
     "./sonner": "./src/components/sonner.tsx",
     "./sparkline": "./src/components/sparkline.tsx",
     "./status-dot": "./src/components/status-dot.tsx",
