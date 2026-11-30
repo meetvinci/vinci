@@ -4,7 +4,7 @@ import { McpConnectionClosedError } from '@earendil-works/pi-mcp';
 import * as m from '@repo/i18n/messages';
 import { match, P } from 'ts-pattern';
 import { mcpContent } from './mcp-content.utils';
-import { mcpUploadCall } from './mcp-upload.utils';
+import { mcpUploadCall, mcpUploadSource } from './mcp-upload.utils';
 import { MCP } from './mcp.constants';
 import { mcpToolName } from './mcp.utils';
 import type { McpConnection, McpContentTarget } from '../../types/mcp.types';
@@ -30,9 +30,17 @@ export function mcpTools(connection: McpConnection, server: string, tools: Tool[
           onProgress: ({ progress, total }) => api.output(`MCP progress: ${progress}${total === undefined ? '' : `/${total}`}\n`),
         };
 
-        const result = target.isDataServer && tool.name === 'upload_file'
-          ? await mcpUploadCall(connection, target, args, options)
-          : await connection.client.callTool(tool.name, args, options);
+        const call = {
+          args,
+          api,
+          context,
+          options,
+        };
+
+        const result = await match({ isDataServer: target.isDataServer === true, name: tool.name })
+          .with({ isDataServer: true, name: 'upload_file' }, () => mcpUploadCall(connection, target, call))
+          .with({ isDataServer: true, name: 'set_value_source' }, async ({ name }) => connection.client.callTool(name, { ...args, source: { ...await mcpUploadSource(target, call) } }, options))
+          .otherwise(({ name }) => connection.client.callTool(name, args, options));
 
         const diagnostics = match(result._meta?.[MCP.truncatedMeta])
           .with({ droppedBytes: P.number, droppedLines: P.number }, ({ droppedBytes, droppedLines }) => [{

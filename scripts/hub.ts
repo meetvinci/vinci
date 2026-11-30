@@ -193,6 +193,7 @@ async function dev() {
       data: { type: 'string', default: DEV.data },
       sandbox: { type: 'boolean', default: false },
       built: { type: 'boolean', default: false },
+      files: { type: 'boolean', default: false },
     },
   });
 
@@ -245,7 +246,13 @@ async function dev() {
   });
 
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-  const stack = await apiStart({ port: ports.api, data: path.join(data, 'api') }).catch((error: unknown) => fail(`The API did not start: ${reason(error)}`));
+
+  const stack = await apiStart({
+    port: ports.api,
+    data: path.join(data, 'api'),
+    files: values.files,
+  }).catch((error: unknown) => fail(`The API did not start: ${reason(error)}`));
+
   const passwordsFile = path.join(data, 'api/dev-passwords.json');
 
   // The API's containers outlive this process: when the setup fails, they stop before it exits.
@@ -511,8 +518,9 @@ const commands = { dev };
 const command = process.argv[2] ?? '';
 
 if (!(command in commands)) {
-  fail('Usage: bun scripts/hub.ts dev [--url <origin>] [--port <first port>] [--data <directory>] [--sandbox] [--built]\n'
-    + '  --built  build the web app and serve that build, as an install does, instead of Vite (no hot reload)');
+  fail('Usage: bun scripts/hub.ts dev [--url <origin>] [--port <first port>] [--data <directory>] [--sandbox] [--built] [--files]\n'
+    + '  --built  build the web app and serve that build, as an install does, instead of Vite (no hot reload)\n'
+    + '  --files  also start the object store, Qdrant, the indexer and the queue worker of the Files library');
 }
 
 await commands[command as keyof typeof commands]();

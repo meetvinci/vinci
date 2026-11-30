@@ -33,6 +33,17 @@ export interface CoreAdminContext extends CoreForward {
   identity: AccountsSession;
 }
 
+export interface CoreDataRoute {
+  kind: 'json' | 'download' | 'upload';
+  methods: string[];
+  path: RegExp;
+}
+
+export interface CoreDataFetch {
+  headers: Headers;
+  timeoutMs: number;
+}
+
 export interface CoreRefusal {
   email: string;
   reason: 'no-user' | 'not-admin' | 'sign-in-off';

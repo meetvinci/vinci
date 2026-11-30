@@ -21,6 +21,7 @@ export async function runtimeActionConfigureBot(
       ?? (await tx.createConversation({ ownership: { kind: 'ownerless' } })).id;
 
     binding.conversationId = conversationId;
+    binding.botName = bot.name;
     const identity = await tx.doc(runtimeBot, conversationId);
     identity.botId = bot.id;
     identity.skillsPrompt = bot.skillsPrompt;
