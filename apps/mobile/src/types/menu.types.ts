@@ -5,6 +5,7 @@ export type MenuSymbol = NonNullable<ComponentProps<typeof Button>['systemImage'
 
 export interface MenuItem {
   label: string;
+  title?: string;
   systemImage?: MenuSymbol;
   isDestructive?: boolean;
   hasDividerBefore?: boolean;

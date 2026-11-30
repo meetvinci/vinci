@@ -162,3 +162,12 @@ export interface RoomsQuoteSelection {
   text: string;
   rect: DOMRect;
 }
+
+export interface RoomsPresenceParams {
+  canNotify: boolean;
+}
+
+export interface RoomsMuteParams {
+  duration: number | null;
+  isFullyMuted: boolean;
+}

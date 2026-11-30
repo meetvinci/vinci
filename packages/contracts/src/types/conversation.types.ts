@@ -147,6 +147,7 @@ export const conversationPreferences = z.object({
   isPinned: z.boolean(),
   isHidden: z.boolean(),
   isMuted: z.boolean(),
+  isFullyMuted: z.boolean(),
   mutedUntil: z.number().int().positive().nullable(),
   rank: z.number().int().nonnegative().nullable(),
   sectionId: z.uuid().nullable(),
@@ -203,6 +204,7 @@ export const conversationSetHidden = z.object({
 export const conversationSetMuted = z.object({
   botId: z.uuid(),
   isMuted: z.boolean(),
+  isFullyMuted: z.boolean().default(false),
   mutedUntil: z.number().int().positive().nullable().default(null),
 });
 

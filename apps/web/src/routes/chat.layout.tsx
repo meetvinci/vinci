@@ -45,9 +45,9 @@ export const Route = createFileRoute('/_chat')({
 function RoomsLayout() {
   useChatListSync();
   useRoomsNotify();
-  usePush();
+  const { canNotify } = usePush();
   useDesktopUpdateToast();
-  useRoomsPresence();
+  useRoomsPresence({ canNotify });
   useLayoutShortcuts();
   const { sidebars, connection } = Route.useLoaderData();
   const room = useMatch({ from: '/_chat/rooms/direct/$handle', shouldThrow: false });

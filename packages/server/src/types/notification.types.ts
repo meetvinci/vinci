@@ -17,6 +17,10 @@ export interface NotificationServiceParams {
 
 export const notificationWebPushStored = notificationWebPush.extend({ subscription: notificationWebPushSubscription });
 
+export const notificationExpoTickets = z.object({
+  data: z.array(z.object({ status: z.string(), details: z.object({ error: z.string().optional() }).optional() })),
+});
+
 export const notificationVapidKeys = z.object({ publicKey: z.string(), privateKey: z.string() });
 
 export type NotificationWebPushStored = z.infer<typeof notificationWebPushStored>;
@@ -87,6 +91,7 @@ export interface NotificationTargetParams {
 }
 
 export interface NotificationSendParams {
+  deviceId: string;
   token: string;
   url: string | null;
   items: UniversalTypes.NotificationItem[];

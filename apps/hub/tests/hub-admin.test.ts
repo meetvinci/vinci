@@ -1,3 +1,4 @@
+import { makeHttpClient } from '@repo/client/client';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect } from 'vitest';
 import { z } from 'zod';
@@ -6,7 +7,15 @@ import { hubFixtureXsrf } from './support/hub-api.fixture';
 import { HUB_ADMIN_FIXTURE, hubFixtureCookie } from './support/hub.fixture';
 
 const { hub, publicOrigin, byHand, emails, admin, accountsToken } = HUB_ADMIN_FIXTURE;
-const { it, get: hubAdminTestGet, read: hubAdminTestRead, write: hubAdminTestWrite } = hubAdminTestKit(HUB_ADMIN_FIXTURE);
+
+const {
+  it,
+  get: hubAdminTestGet,
+  read: hubAdminTestRead,
+  write: hubAdminTestWrite,
+  pair: hubAdminTestPair,
+  person: hubAdminTestPerson,
+} = hubAdminTestKit(HUB_ADMIN_FIXTURE);
 
 const webEcho = z.object({ path: z.string(), headers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) });
 
@@ -184,6 +193,16 @@ describe('admin users', () => {
     expect(fixture.api.daemons().find((row) => row.slug === 'carol-doe')).toMatchObject({ removed: true, email: null });
   });
 
+  it("revokes a user's devices when an admin resets their password, so their notifications stop", async ({ tokens }) => {
+    const device = await hubAdminTestPerson(tokens.bob);
+    const before = await device.devices.list();
+    const reset = await hubAdminTestWrite(tokens.root, '/admin/api/users/bob/password');
+
+    expect(before.length).toBeGreaterThan(0);
+    expect(reset.json).toEqual({ password: 'hub-test-new-password' });
+    await expect(device.devices.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
   it('answers 501 to user changes without a provisioner and lists the people without their state', async ({ tokens }) => {
     const created = await hubAdminTestWrite(tokens.root, '/admin/api/users', { body: { name: 'Carol', email: 'carol@team.example' }, base: byHand });
     const listed = await hubAdminTestRead(tokens.root, '/admin/api/users', byHand);
@@ -344,5 +363,19 @@ describe('data relay to the API', () => {
     expect(second.headers).toMatchObject({ 'cookie': hubFixtureCookie(login), 'x-xsrf-token': hubFixtureXsrf(login) });
     expect([first.headers['x-xsrf-token'], first.headers.authorization, second.headers['sec-fetch-site']]).toEqual([undefined, undefined, undefined]);
     expect(fixture.api.tables).toEqual([table, person]);
+  });
+});
+
+describe('user removal', () => {
+  it("revokes the user's devices before the user is removed", async ({ fixture, tokens }) => {
+    const { device, client } = await hubAdminTestPair(tokens.bob);
+    const daemon = makeHttpClient(() => ({ url: `${HUB_ADMIN_FIXTURE.daemons.bob}/rpc`, serverId: device.serverId, token: () => device.token }));
+    const before = [...await client.devices.list(), ...await daemon.devices.list()];
+    const removed = await hubAdminTestWrite(tokens.root, '/admin/api/users/bob', { method: 'DELETE' });
+
+    expect(before.some((row) => row.id === device.device.id)).toBe(true);
+    expect(removed.json).toEqual({ removed: true });
+    await expect(daemon.devices.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(fixture.api.daemons().find((row) => row.slug === 'bob')).toMatchObject({ removed: true });
   });
 });

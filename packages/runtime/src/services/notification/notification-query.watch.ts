@@ -4,6 +4,7 @@ import { match, P } from 'ts-pattern';
 import {
   notificationCommitAttention,
   notificationCommitIsRelevant,
+  notificationIsSubagent,
   notificationPendingItems,
   notificationRecentAppend,
   notificationReplyIsForOwner,
@@ -75,10 +76,12 @@ export async function notificationQueryWatch(deps: NotificationTypes.Notificatio
 
         const ownerFlags = await Promise.all(attention.replies.map((entry) => notificationReplyIsForOwner(deps, entry, context)));
         const replies = attention.replies.filter((_entry, index) => ownerFlags[index]);
+        const subagentFlags = await Promise.all(attention.failures.map((task) => notificationIsSubagent(deps, task.conversationId, context)));
+        const failures = attention.failures.filter((_task, index) => !subagentFlags[index]);
 
         const items: NotificationTypes.NotificationItem[] = [
           ...replies.map((entry) => ({ kind: 'reply' as const, botId, conversationId: entry.conversationId, entryId: entry.id })),
-          ...attention.failures.map((task) => ({ kind: 'failure' as const, botId, conversationId: task.conversationId, taskId: task.id })),
+          ...failures.map((task) => ({ kind: 'failure' as const, botId, conversationId: task.conversationId, taskId: task.id })),
         ];
 
         match(items)

@@ -49,10 +49,7 @@ export async function conversationQueryWatchNotifications(
       closed,
       stop: watch.stop,
     }, lifetime, async (value): Promise<NotificationState> => {
-      const preferences = await bots.queries.preferences();
-      const conversationIsAudible = (item: NotificationItem) => preferences.get(item.botId)?.isMuted === false;
-
-      const conversationDeliver = (items: NotificationItem[]) => Promise.all(items.filter(conversationIsAudible).map(async (item) => ({
+      const conversationDeliver = async (items: NotificationItem[]) => Promise.all((await notifications.queries.audible({ items })).map(async (item) => ({
         ...item,
         deliverHere: await notifications.queries.target({ item }) === deviceId,
       })));

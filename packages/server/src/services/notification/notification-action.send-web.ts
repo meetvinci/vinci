@@ -3,11 +3,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { generateRequestDetails } from 'web-push';
 import { notificationQueryWebPushKey } from './notification-query.web-push-key';
 import { NOTIFICATION } from './notification.constants';
-import { notificationBody } from './notification.utils';
+import { notificationBody, notificationTtlSeconds } from './notification.utils';
 import type { NotificationSendWebParams, NotificationServiceDeps } from '../../types/notification.types';
 import type { NotificationWebPushPayload } from '@repo/contracts/universal';
 
-export async function notificationActionSendWeb(deps: NotificationServiceDeps, { device, items }: NotificationSendWebParams): Promise<void> {
+export async function notificationActionSendWeb(deps: NotificationServiceDeps, { device, items }: NotificationSendWebParams): Promise<boolean> {
   const vapid = await notificationQueryWebPushKey(deps);
   const byId = new Map((await deps.bots.queries.list()).map((bot) => [bot.id, bot]));
   const { subscription, url } = device.webPush;
@@ -35,7 +35,7 @@ export async function notificationActionSendWeb(deps: NotificationServiceDeps, {
       try {
         const request = generateRequestDetails(subscription, JSON.stringify(payload), {
           vapidDetails: { subject, ...vapid },
-          TTL: NOTIFICATION.webPushTtlSeconds,
+          TTL: notificationTtlSeconds(item, Date.now()),
           urgency: 'high',
         });
 
@@ -78,7 +78,9 @@ export async function notificationActionSendWeb(deps: NotificationServiceDeps, {
     return notificationSendAttempt(0);
   }));
 
-  if (statuses.some((status) => NOTIFICATION.webPushGoneStatuses.some((gone) => gone === status))) {
+  const isGone = statuses.some((status) => NOTIFICATION.webPushGoneStatuses.some((gone) => gone === status));
+
+  if (isGone) {
     await deps.store.devices.setWebPush({
       id: device.id,
       webPush: null,
@@ -86,4 +88,6 @@ export async function notificationActionSendWeb(deps: NotificationServiceDeps, {
     });
     log.info({ tag: 'notification', message: `Removed the expired Web Push subscription of device ${device.id}` });
   }
+
+  return isGone;
 }

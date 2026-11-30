@@ -48,25 +48,40 @@ export async function notificationActionDeliver(deps: NotificationServiceDeps, {
       }
     }
 
-    await Promise.all(devices.map(async (device) => {
+    const lost = await Promise.all(devices.map(async (device) => {
       const mine = audible.filter((_, index) => targets[index] === device.id);
 
       if (mine.length === 0) {
-        return;
+        return [];
       }
 
-      if (device.pushToken) {
-        await notificationActionSend(deps, {
-          token: device.pushToken,
-          url: device.pushUrl,
-          items: mine,
-        });
-      }
+      const sends = [
+        ...device.pushToken
+          ? [notificationActionSend(deps, {
+            deviceId: device.id,
+            token: device.pushToken,
+            url: device.pushUrl,
+            items: mine,
+          })]
+          : [],
+        ...device.webPush && !openIds.has(device.id) ? [notificationActionSendWeb(deps, { device: { ...device, webPush: device.webPush }, items: mine })] : [],
+      ];
 
-      if (device.webPush && !openIds.has(device.id)) {
-        await notificationActionSendWeb(deps, { device: { ...device, webPush: device.webPush }, items: mine });
-      }
+      const gone = await Promise.all(sends);
+
+      return gone.length > 0 && gone.every(Boolean) ? mine : [];
     }));
+
+    const again = lost.flat();
+
+    for (const item of again) {
+      deps.targets.delete(notificationItemKey(item));
+    }
+
+    if (again.length > 0) {
+      log.debug({ tag: 'notification', message: `Delivering ${again.length} item(s) again after a dead address` });
+      await notificationActionDeliver(deps, { items: again, at: Date.now() });
+    }
   } catch (error) {
     log.warn({
       tag: 'notification',

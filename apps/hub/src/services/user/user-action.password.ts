@@ -1,6 +1,6 @@
 import { Errors } from '@repo/errors/universal';
 import { log } from '@repo/logger/server';
-import { userDaemons, userIsPerson } from './user.utils';
+import { userDaemons, userIsPerson, userRevokeDevices } from './user.utils';
 import type * as UserTypes from '../../types/user.types';
 
 export async function userActionPassword(deps: UserTypes.UserServiceDeps, { id, by }: UserTypes.UserPasswordParams): Promise<UserTypes.UserPassword> {
@@ -19,6 +19,8 @@ export async function userActionPassword(deps: UserTypes.UserServiceDeps, { id, 
     userId: id,
     by,
   });
+
+  await userRevokeDevices(deps, id);
 
   log.info({
     tag: 'hub',

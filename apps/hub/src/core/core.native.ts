@@ -51,6 +51,7 @@ export async function coreNativeRun(): Promise<void> {
   const users = makeUserService({
     provisioner,
     accounts,
+    daemons,
     addresses: env.HUB_DAEMONS ?? null,
   });
 
