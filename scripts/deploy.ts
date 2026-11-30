@@ -51,6 +51,9 @@ const internalRanges = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8
 // No leading zeros: iptables reads 010.0.0.1 as octal, 8.0.0.1.
 const internalAllowPattern = /^(?<address>(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)):(?<port>\d{1,5})$/u;
 const backupsFolder = 'backups';
+// Next to each volume archive (`<id>.tar.gz`, `<id>-<time>.tar.gz`): that daemon's rows in the API, as
+// `php artisan vinci:daemon-export` writes them, gzipped.
+const rowsSuffix = '.rows.jsonl.gz';
 // One nightly run: backups/<UTC time>/ with each volume, the API's database, the deployment files and manifest.json.
 const nightlyFolder = /^\d{4}-\d{2}-\d{2}T\d{6}Z$/u;
 const nightlyStatusFile = path.join(backupsFolder, 'nightly.json');
@@ -791,16 +794,17 @@ async function copyVolume(id: string, file: string) {
   });
 }
 
-// Stops the daemon for the copy and starts it again even when the stop or the copy failed (a `compose stop` killed
-// midway still stops the container). A failed copy fails. A good copy whose person then does not come back healthy (a
-// daemon that cannot start, for example) returns the start's error instead, so the nightly still backs up everyone
-// after them. Returns how long they were down.
+// Stops the daemon for the copy of its volume and of its rows (rowsFile(file)) and starts it again even when the stop
+// or the copy failed (a `compose stop` killed midway still stops the container). A failed copy fails. A good copy whose
+// person then does not come back healthy (a daemon that cannot start, for example) returns the start's error instead,
+// so the nightly still backs up everyone after them. Returns how long they were down.
 async function backupVolume(id: string, person: Person, file: string): Promise<{ downtimeMs: number; startError: Error | null }> {
   const stopped = Date.now();
 
   try {
     await stopDaemon(id, person);
     await copyVolume(id, file);
+    await exportRows(id, rowsFile(file));
   } catch (error) {
     await startDaemon(id, person).catch(() => undefined);
     throw error;
@@ -809,6 +813,27 @@ async function backupVolume(id: string, person: Person, file: string): Promise<{
   const startError = await startDaemon(id, person).then(() => null, (error: unknown) => (error instanceof Error ? error : new Error(String(error))));
 
   return { downtimeMs: Date.now() - stopped, startError };
+}
+
+// The rows file that goes with a volume archive.
+function rowsFile(archive: string): string {
+  return archive.replace(/\.tar\.gz$/u, rowsSuffix);
+}
+
+// One daemon's rows in the API (bots and their preferences, sidebar sections, settings, devices, pairing grants,
+// credentials, telemetry), gzipped in the API's container. Its daemon must be stopped: it caches them. Credentials stay
+// encrypted with API_APP_KEY.
+async function exportRows(id: string, file: string) {
+  await docker(['compose', 'exec', '-T', 'api', 'bash', '-c', 'set -o pipefail; php artisan vinci:daemon-export "$1" | gzip', 'bash', id], { output: file });
+}
+
+// Replaces all of a stopped daemon's rows with the file's in one transaction, or changes nothing: the API refuses a
+// file of another id, a cut-off one, and credentials that do not decrypt with this install's API_APP_KEY. Returns
+// whether the hub's pin changed (the restored daemon answers with the restored server ID).
+async function importRows(id: string, file: string): Promise<{ pin: 'kept' | 'changed' | 'cleared' }> {
+  const output = await docker(['compose', 'exec', '-T', 'api', 'bash', '-c', 'set -o pipefail; gunzip | php artisan vinci:daemon-import "$1"', 'bash', id], { input: file });
+
+  return JSON.parse(output.split('\n').at(-1) ?? '');
 }
 
 function backupNotBack(id: string, error: Error) {
@@ -825,7 +850,7 @@ async function backup() {
 
   backupsRoot();
   const { startError } = await locked(() => backupVolume(id, person, file));
-  console.log(`Backed up ${id} to ${file}. It contains their keys: keep it secret.`);
+  console.log(`Backed up ${id} to ${file} and ${rowsFile(file)}. They contain their keys: keep them secret. The credentials in ${rowsFile(file)} are encrypted with this install's API_APP_KEY: they restore only onto an install with the same key.`);
 
   if (startError) {
     fail(backupNotBack(id, startError));
@@ -849,6 +874,16 @@ async function fillVolume(id: string, file: string) {
   });
 }
 
+// The rows file of a volume archive: in a run folder once its checksum matches, else next to the file. An archive made
+// before backups held the daemon's rows has none, and its volume comes back alone.
+async function rowsBackup(id: string, file: string, folder: string | undefined): Promise<string | undefined> {
+  if (folder) {
+    return `${id}${rowsSuffix}` in nightlyManifestRead(folder).files ? nightlyVerified(folder, `${id}${rowsSuffix}`) : undefined;
+  }
+
+  return existsSync(rowsFile(file)) ? rowsFile(file) : undefined;
+}
+
 // `restore <id> <file or nightly folder>` replaces one person's volume; `restore <nightly folder>` rebuilds a whole
 // install on a fresh server.
 async function restore() {
@@ -865,7 +900,8 @@ async function restore() {
     fail('Usage: bun deploy.ts restore <id> <backup file or nightly folder>, or restore <nightly folder> on a fresh server');
   }
 
-  const file = statSync(second).isDirectory() ? await nightlyVerified(second, `${id}.tar.gz`) : second;
+  const folder = statSync(second).isDirectory() ? second : undefined;
+  const file = folder ? await nightlyVerified(folder, `${id}.tar.gz`) : second;
   const safety = path.join(backupsFolder, `${id}-${backupStamp()}.tar.gz`);
 
   // A file must be named for this person (backup's <id>-<time>.tar.gz or a run's <id>.tar.gz), so a mistyped id or
@@ -874,18 +910,45 @@ async function restore() {
     fail(`${file} is not a backup of ${id}: its name must be ${id}.tar.gz or ${id}-<time>.tar.gz.`);
   }
 
+  const rows = await rowsBackup(id, file, folder);
+
   // The volume is emptied before the unpack: refuse a file that does not unpack while the person is still running.
   await tools('tar -tzf - > /dev/null', [], { input: file }).catch(() => fail(`${file} does not unpack: it is damaged. Use another backup.`));
+
+  if (!rows) {
+    console.log(`${file} has no rows file (${path.basename(rowsFile(file))}): it was made before backups held each person's rows in the API. Only the volume and sandbox disk are restored; ${id}'s bots, settings, devices and credentials stay as they are now and may not match the restored bot folders.`);
+  }
+
   backupsRoot();
+
   // Locked like the nightly run, which would otherwise stop and start the same daemon in between.
-  await locked(async () => {
+  const pin = await locked(async () => {
     await stopDaemon(id, person);
     await copyVolume(id, safety);
-    console.log(`Saved the current data of ${id} to ${safety}.`);
+    await exportRows(id, rowsFile(safety));
+    console.log(`Saved the current data of ${id} to ${safety} and ${rowsFile(safety)}.`);
+
+    // First, while nothing has changed: a refused file leaves the person as they were.
+    const imported = rows
+      ? await importRows(id, rows).catch(async () => {
+        await startDaemon(id, person);
+        fail(`The API refused the rows in ${rows} (the reason is above), so nothing of ${id} was restored and their Vinci runs on as before.`);
+      })
+      : undefined;
+
     await fillVolume(id, file);
     await startDaemon(id, person);
+
+    return imported?.pin;
   });
-  console.log(`Restored ${id} from ${file}.`);
+
+  // The hub keeps pins in memory and refuses a daemon that answers with another server ID.
+  if (pin === 'changed' || pin === 'cleared') {
+    await docker(['compose', 'restart', 'hub']);
+    console.log(`The restored Vinci of ${id} answers with the server ID it had at backup time; its pin in the API now matches it, and the hub restarted to read it.`);
+  }
+
+  console.log(rows ? `Restored ${id} from ${file} and ${rows}.` : `Restored the volume and sandbox disk of ${id} from ${file}, without their rows.`);
 }
 
 interface NightlyFile {
@@ -1015,9 +1078,10 @@ async function nightlyBackup(folder: string, startedAt: Date, signal: AbortSigna
   }
 }
 
-// Everyone one at a time (each person's daemon is down only for their own copy), then the API's database (the people,
-// logins, the hub's pins, global settings modes and audit trail), then the deployment files. manifest.json is written last and
-// whole: a folder without it is an unfinished run. A signal stops the run before the next stop.
+// Everyone one at a time (each person's daemon is down only for their own copy of volume and rows), then the API's
+// database (the people, logins, the hub's pins, global settings modes and audit trail), then the deployment files.
+// manifest.json is written last and whole: a folder without it is an unfinished run. A signal stops the run before the
+// next stop.
 async function nightlyCopy(folder: string, startedAt: Date, signal: AbortSignal): Promise<NightlyManifest> {
   const volumes = await [...await people()].reduce<Promise<NightlyManifest['people']>>(async (previous, [id, person]) => {
     const done = await previous;
