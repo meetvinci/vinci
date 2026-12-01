@@ -16,6 +16,18 @@ final readonly class Overview
         return $this->tables[$key] ?? null;
     }
 
+    // The relation whose foreign key column (or row) is this field.
+    public function relation(string $table, string $field): ?array
+    {
+        foreach ($this->relations as $relation) {
+            if ($relation['table'] === $table && $relation['field'] === $field) {
+                return $relation;
+            }
+        }
+
+        return null;
+    }
+
     // The relations whose foreign key or metadata row sits on this table's field, or points at this table.
     public function relationsOf(string $table): array
     {

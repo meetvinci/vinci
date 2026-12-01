@@ -12,11 +12,6 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
-    // Include per-table entry storage when Laravel enumerates tables for schema maintenance.
-    ->registered(fn () => config([
-        'database.connections.pgsql.search_path' => 'public,data',
-        'database.connections.pgsql.dont_drop' => ['public.spatial_ref_sys'],
-    ]))
     ->withRouting(using: function () {
         require __DIR__.'/../routes/web.php';
         Route::prefix('api')->group(__DIR__.'/../routes/api.php');

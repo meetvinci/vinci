@@ -1,6 +1,7 @@
 <?php
 
 use App\DataModel\FieldsController;
+use App\DataModel\RelationsController;
 use App\DataModel\SchemaController;
 use App\DataModel\TablesController;
 use App\Files;
@@ -47,5 +48,12 @@ Route::middleware(['web', 'auth', 'can:user'])->where(['table' => '[a-z][a-z0-9_
         Route::patch('/', [FieldsController::class, 'reorder']);
         Route::patch('{field}', [FieldsController::class, 'update']);
         Route::delete('{field}', [FieldsController::class, 'destroy']);
+    });
+    Route::prefix('relations')->group(function () {
+        Route::get('/', [RelationsController::class, 'index']);
+        Route::post('/', [RelationsController::class, 'store']);
+        Route::get('{table}', [RelationsController::class, 'ofTable']);
+        Route::get('{table}/{field}', [RelationsController::class, 'show']);
+        Route::patch('{table}/{field}', [RelationsController::class, 'update']);
     });
 });

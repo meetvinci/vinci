@@ -114,26 +114,35 @@ class SchemaReader
         $fieldRows = DB::table('data_fields')->orderBy('id')->get()->groupBy('table_key');
         $relationRows = DB::table('data_relations')->orderBy('id')->get();
 
-        $tables = [];
-        foreach (collect($columns)->groupBy('table_name') as $physical => $tableColumns) {
-            if (! isset($keys[$physical])) {
-                continue;
+        // The columns each table shows, by API key: a declared table only its declared ones.
+        $columns = collect($columns)->groupBy('table_name')->filter(fn ($tableColumns, $physical) => isset($keys[$physical]));
+        $shown = [];
+        foreach ($columns as $physical => $tableColumns) {
+            $declared = DeclaredTables::find($keys[$physical]);
+            foreach ($tableColumns as $column) {
+                if (! $declared || in_array($column->name, $declared['columns'], true)) {
+                    $shown[$keys[$physical]][$column->name] = $column;
+                }
             }
-            $key = $keys[$physical];
+        }
+        $relations = $this->relations($shown, $foreignKeys, $keys, $relationRows);
+        [$columnLinks, $aliasLinks] = $this->links($relations);
+
+        $tables = [];
+        foreach ($shown as $key => $tableColumns) {
+            $physical = Names::physical($key);
             $declared = DeclaredTables::find($key);
             $rows = collect($fieldRows->get($key, []))->keyBy('field_key');
             $fields = [];
             foreach ($tableColumns as $column) {
-                if ($declared && ! in_array($column->name, $declared['columns'], true)) {
-                    continue;
-                }
                 $row = $rows->pull($column->name);
                 $fields[$column->name] = $this->column($key, $column, $byColumn[$physical][$column->name] ?? [],
-                    $links[$physical][$column->name] ?? null, $keys, $primaryKeys[$physical] === $column->name, $row ? $this->meta($row) : null);
+                    $links[$physical][$column->name] ?? null, $keys, $primaryKeys[$physical] === $column->name, $row ? $this->meta($row) : null,
+                    $columnLinks[$key][$column->name] ?? null);
             }
             // Alias fields: a metadata row with no column. A declared table has only its declared columns.
             foreach ($declared ? [] : $rows as $row) {
-                $fields[$row->field_key] = new Field($key, $row->field_key, 'alias', null, $this->meta($row));
+                $fields[$row->field_key] = new Field($key, $row->field_key, 'alias', null, $this->meta($row), link: $aliasLinks[$key][$row->field_key] ?? null);
             }
             uasort($fields, fn (Field $a, Field $b) => ($a->meta['sort'] ?? PHP_INT_MAX) <=> ($b->meta['sort'] ?? PHP_INT_MAX));
 
@@ -142,10 +151,10 @@ class SchemaReader
         }
         uasort($tables, fn (Table $a, Table $b) => [$a->meta['sort'] ?? PHP_INT_MAX, $a->table] <=> [$b->meta['sort'] ?? PHP_INT_MAX, $b->table]);
 
-        return new Overview($tables, $this->relations($tables, $foreignKeys, $keys, $relationRows));
+        return new Overview($tables, $relations);
     }
 
-    private function column(string $table, object $column, array $indexes, ?object $link, array $keys, bool $isPrimary, ?array $meta): Field
+    private function column(string $table, object $column, array $indexes, ?object $link, array $keys, bool $isPrimary, ?array $meta, ?Link $relation): Field
     {
         $autoIncrement = $column->is_identity || str_starts_with((string) $column->default_value, 'nextval(');
         $type = self::TYPES[$column->data_type] ?? 'unknown';
@@ -177,7 +186,7 @@ class SchemaReader
         };
 
         return new Field($table, $column->name, $type, $schema, $meta, $uniques, $plain, $linked ? $link->name : null, $column->time_precision,
-            $autoIncrement || $column->is_generated ? null : $column->default_value);
+            $autoIncrement || $column->is_generated ? null : $column->default_value, $relation);
     }
 
     // A column default as PostgreSQL prints it (`'text'::character varying`, `42`, `now()`), as a value of the field's type.
@@ -211,16 +220,16 @@ class SchemaReader
         return array_diff_key($meta, array_flip(['table_key', 'field_key']));
     }
 
-    // Foreign keys between tables of the overview, each with its relation row if it has one, then the relation rows
-    // with no foreign key, as Directus stitches them.
-    private function relations(array $tables, array $foreignKeys, array $keys, $rows): array
+    // Foreign keys between columns of the overview's tables, each with its relation row if it has one, then the
+    // relation rows with no foreign key whose column and table exist, as Directus stitches them.
+    private function relations(array $shown, array $foreignKeys, array $keys, $rows): array
     {
         $rows = $rows->keyBy(fn ($row) => $row->many_table.'.'.$row->many_field);
         $relations = [];
         foreach ($foreignKeys as $foreignKey) {
             $table = $keys[$foreignKey->table_name] ?? null;
             $related = $keys[$foreignKey->foreign_table] ?? null;
-            if ($table === null || $related === null || ! isset($tables[$table]->fields[$foreignKey->column_name])) {
+            if ($table === null || $related === null || ! isset($shown[$table][$foreignKey->column_name])) {
                 continue;
             }
             $row = $rows->pull("$table.$foreignKey->column_name");
@@ -231,11 +240,34 @@ class SchemaReader
                 'meta' => $row ? (array) $row : null];
         }
         foreach ($rows as $row) {
-            if (isset($tables[$row->many_table])) {
+            if (isset($shown[$row->many_table][$row->many_field], $shown[$row->one_table])) {
                 $relations[] = ['table' => $row->many_table, 'field' => $row->many_field, 'related_table' => $row->one_table, 'schema' => null, 'meta' => (array) $row];
             }
         }
 
         return $relations;
+    }
+
+    // Each relation makes its column a link to one, and the alias its row names on the related table a list: through
+    // a junction when the row names the junction's other column, whose own relation says the table at the far side.
+    private function links(array $relations): array
+    {
+        $byField = [];
+        foreach ($relations as $relation) {
+            $byField[$relation['table']][$relation['field']] = $relation;
+        }
+        $columns = $aliases = [];
+        foreach ($relations as $relation) {
+            $columns[$relation['table']][$relation['field']] = new Link('m2o', $relation['related_table'], $relation['table'], $relation['field']);
+            $meta = $relation['meta'];
+            if ($meta === null || $meta['one_field'] === null) {
+                continue;
+            }
+            $far = $meta['junction_field'] === null ? null : ($byField[$relation['table']][$meta['junction_field']] ?? null);
+            $aliases[$relation['related_table']][$meta['one_field']] = new Link($far === null ? 'o2m' : 'm2m', $far['related_table'] ?? $relation['table'],
+                $relation['table'], $relation['field'], $far === null ? null : $meta['junction_field'], $meta['sort_field'], $meta['one_deselect_action']);
+        }
+
+        return [$columns, $aliases];
     }
 }

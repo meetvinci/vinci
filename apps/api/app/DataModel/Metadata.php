@@ -15,7 +15,7 @@ final class Metadata
 
     private const FIELD_JSON = ['special', 'options', 'display_options', 'translations'];
 
-    // The `special` values a field of each type may carry now; relation and user values arrive with relations.
+    // The `special` values a field of each type may carry; a relation field also carries its kind's (see fieldRules).
     private const SPECIALS = [
         'uuid' => ['uuid'], 'json' => ['cast-json'], 'boolean' => ['cast-boolean'],
         'date' => ['date-created', 'date-updated'], 'dateTime' => ['date-created', 'date-updated'], 'timestamp' => ['date-created', 'date-updated'],
@@ -50,12 +50,20 @@ final class Metadata
         ];
     }
 
-    public static function fieldRules(string $prefix, mixed $type): array
+    // A relation field may also carry its kind as Directus marks it, and a link to `users` the user it records.
+    public static function fieldRules(string $prefix, mixed $type, ?Link $link = null): array
     {
+        $specials = [...self::SPECIALS[$type] ?? [], ...match (true) {
+            $link === null => [],
+            $link->kind !== 'm2o' => [$link->kind],
+            $link->table === 'users' => ['m2o', 'user-created', 'user-updated'],
+            default => ['m2o'],
+        }];
+
         return [
             rtrim($prefix, '.') => ['sometimes', 'array:special,interface,options,display,display_options,readonly,hidden,sort,width,note,translations'],
             $prefix.'special' => ['nullable', 'array', 'list'],
-            $prefix.'special.*' => ['string', Rule::in(self::SPECIALS[$type] ?? [])],
+            $prefix.'special.*' => ['string', Rule::in($specials)],
             $prefix.'interface' => ['nullable', 'string', 'max:64'],
             $prefix.'options' => ['nullable', 'array'],
             $prefix.'display' => ['nullable', 'string', 'max:64'],
@@ -81,6 +89,14 @@ final class Metadata
     public static function saveField(string $table, string $field, array $meta): void
     {
         self::save('data_fields', ['table_key' => $table, 'field_key' => $field], self::encode($meta, self::FIELD_JSON));
+    }
+
+    // The rows of a table that is gone, or that was dropped outside the API and left them behind.
+    public static function forgetTable(string $table): void
+    {
+        DB::table('data_fields')->where('table_key', $table)->delete();
+        DB::table('data_relations')->where('many_table', $table)->delete();
+        DB::table('data_tables')->where('table_key', $table)->delete();
     }
 
     // A reorder's body: a list, validated item by item (`0.table`); an object or more than 1,000 items is refused.

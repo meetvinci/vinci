@@ -7,18 +7,18 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 // Tables of the data model: real `_<key>` tables with their metadata rows. Creating one makes its primary key, the
-// fields sent with it and the optional fields of Directus's new-table wizard in one transaction.
+// fields sent with it and the optional fields of Directus's new-table wizard in one transaction; the created-by and
+// updated-by fields link to `users`.
 class TablesController extends Controller
 {
     private const PRIMARY_KEYS = ['integer', 'bigInteger', 'uuid', 'string'];
 
-    private const OPTIONAL_FIELDS = ['archive', 'sort', 'date_created', 'date_updated'];
+    private const OPTIONAL_FIELDS = ['archive', 'sort', 'date_created', 'date_updated', 'user_created', 'user_updated'];
 
     public function __construct(private readonly Structure $structure) {}
 
@@ -43,19 +43,14 @@ class TablesController extends Controller
             'primary_key.field' => Names::fieldRules(),
             'primary_key.type' => [Rule::in(self::PRIMARY_KEYS)],
             'fields' => ['sometimes', 'array', 'list', 'max:200'],
-            'optional_fields' => ['sometimes', 'array:'.implode(',', [...self::OPTIONAL_FIELDS, 'user_created', 'user_updated'])],
+            'optional_fields' => ['sometimes', 'array:'.implode(',', self::OPTIONAL_FIELDS)],
             ...array_fill_keys(array_map(fn ($name) => "optional_fields.$name", self::OPTIONAL_FIELDS), Names::fieldRules()),
-            'optional_fields.user_created' => ['prohibited'],
-            'optional_fields.user_updated' => ['prohibited'],
             ...Metadata::tableRules('meta.', array_values($names)),
         ];
         foreach ($fields as $index => $field) {
             $rules += NewFields::rules("fields.$index.", is_array($field) ? $field : []);
         }
-        $input = $request->validate($rules, [
-            'table.not_in' => 'This table key is reserved.',
-            'optional_fields.*.prohibited' => 'Created and updated user fields arrive with relations.',
-        ]);
+        $input = $request->validate($rules, ['table.not_in' => 'This table key is reserved.']);
 
         $key = $input['table'];
         [$definitions, $meta] = $this->definitions($input);
@@ -66,13 +61,11 @@ class TablesController extends Controller
             if ($overview->table($key) !== null || Schema::hasTable($physical)) {
                 Structure::conflict('A table with this key already exists.');
             }
-            // Rows a table dropped outside the API left behind.
-            DB::table('data_fields')->where('table_key', $key)->delete();
-            DB::table('data_relations')->where('many_table', $key)->delete();
-            DB::table('data_tables')->where('table_key', $key)->delete();
+            Metadata::forgetTable($key);
 
             [$primary, $rest] = [$definitions[0], array_slice($definitions, 1)];
-            Schema::create($physical, function (Blueprint $blueprint) use ($physical, $primary, $rest) {
+            $users = $overview->table('users');
+            Schema::create($physical, function (Blueprint $blueprint) use ($physical, $primary, $rest, $users) {
                 match ($primary['type']) {
                     'integer' => $blueprint->increments($primary['field']),
                     'bigInteger' => $blueprint->bigIncrements($primary['field']),
@@ -80,11 +73,18 @@ class TablesController extends Controller
                     'string' => $blueprint->string($primary['field'], 255)->primary(),
                 };
                 foreach ($rest as $definition) {
-                    NewFields::add($blueprint, $physical, $definition);
+                    isset($definition['type']) ? NewFields::add($blueprint, $physical, $definition)
+                        : Relations::addColumn($blueprint, $physical, $definition['field'], $users, true, 'SET NULL');
                 }
             });
             foreach ($definitions as $index => $definition) {
-                NewFields::saveMeta($key, $definition, $index + 1);
+                if (isset($definition['type'])) {
+                    NewFields::saveMeta($key, $definition, $index + 1);
+
+                    continue;
+                }
+                Metadata::saveField($key, $definition['field'], ['sort' => $index + 1, ...$definition['meta']]);
+                Relations::save(['many_table' => $key, 'many_field' => $definition['field'], 'one_table' => 'users']);
             }
             Metadata::saveTable($key, $meta);
         });
@@ -124,25 +124,45 @@ class TablesController extends Controller
         return ['data' => array_values(array_map(fn (Table $table) => $table->toArray(), $overview->tables))];
     }
 
-    // Refused while another table links to this one: those fields go first. Junction tables go with it (relations).
+    // Refused while another table links to this one: those fields go first. The junction tables of its many to many
+    // fields go with it, with the aliases on the other tables that list entries through them, and so do the reverse
+    // aliases other tables hold for its links. A junction deleted directly takes the aliases that go through it.
     public function destroy(string $table): Response
     {
         $this->structure->change(function (Overview $overview) use ($table) {
             $found = $this->find($overview, $table);
             abort_if($found->declared, 403, 'This table belongs to the app and its structure cannot change.');
-            $links = array_values(array_map(fn (array $relation) => ['table' => $relation['table'], 'field' => $relation['field']],
-                array_filter($overview->relationsOf($table), fn (array $relation) => $relation['schema'] !== null && $relation['table'] !== $table)));
+            $junctions = array_diff(array_unique(array_map(fn (Field $field) => $field->link->manyTable,
+                array_filter($found->fields, fn (Field $field) => $field->link?->kind === 'm2m'))), [$table]);
+            $links = [];
+            foreach ($overview->relations as $relation) {
+                if ($relation['schema'] !== null && $relation['related_table'] === $table && $relation['table'] !== $table && ! in_array($relation['table'], $junctions, true)) {
+                    $links[] = $this->linkingField($overview, $relation);
+                }
+            }
             if ($links !== []) {
-                Structure::conflict('Other tables link to this table. Delete these fields first.', ['fields' => $links]);
+                Structure::conflict('Other tables link to this table. Delete these fields first.', ['fields' => array_values(array_unique($links, SORT_REGULAR))]);
             }
 
-            Schema::drop($found->physical);
-            DB::table('data_fields')->where('table_key', $table)->delete();
-            DB::table('data_relations')->where('many_table', $table)->orWhere('one_table', $table)->delete();
-            DB::table('data_tables')->where('table_key', $table)->delete();
+            foreach ($junctions as $junction) {
+                Relations::dropJunction($overview, $overview->table($junction));
+            }
+            Relations::dropAliases($overview, $table);
+            Relations::dropTable($found);
         });
 
         return response()->noContent();
+    }
+
+    // The field to delete for a foreign key: a junction's is the many to many field that goes through it.
+    private function linkingField(Overview $overview, array $relation): array
+    {
+        $junctionField = $relation['meta']['junction_field'] ?? null;
+        $sibling = $junctionField === null ? null : $overview->relation($relation['table'], $junctionField);
+
+        return ($sibling['meta']['one_field'] ?? null) !== null
+            ? ['table' => $sibling['related_table'], 'field' => $sibling['meta']['one_field']]
+            : ['table' => $relation['table'], 'field' => $relation['field']];
     }
 
     private function find(Overview $overview, string $table): Table
@@ -176,6 +196,13 @@ class TablesController extends Controller
             if (isset($optional[$name])) {
                 $definitions[] = ['field' => $optional[$name], 'type' => 'timestamp', 'meta' => ['special' => [$special], 'interface' => 'datetime',
                     'readonly' => true, 'hidden' => true, 'width' => 'half', 'display' => 'datetime', 'display_options' => ['relative' => true]]];
+            }
+        }
+        // A link to `users`, with no type: the column takes the type of its primary key.
+        foreach (['user_created' => 'user-created', 'user_updated' => 'user-updated'] as $name => $special) {
+            if (isset($optional[$name])) {
+                $definitions[] = ['field' => $optional[$name], 'meta' => ['special' => [$special], 'interface' => 'select-dropdown-m2o',
+                    'readonly' => true, 'hidden' => true, 'width' => 'half']];
             }
         }
 

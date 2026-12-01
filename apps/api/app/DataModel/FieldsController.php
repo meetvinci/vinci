@@ -81,7 +81,7 @@ class FieldsController extends Controller
                 'schema.max_length' => $current->type === 'string' ? ['integer', 'between:1,10485760'] : ['prohibited'],
                 'schema.is_unique' => ['boolean'],
                 'schema.is_indexed' => ['boolean'],
-                ...Metadata::fieldRules('meta.', $current->type),
+                ...Metadata::fieldRules('meta.', $current->type, $current->link),
             ], ['field.in' => 'The key of a field cannot change.', 'type.in' => 'The type of a field cannot change.']);
 
             if (isset($input['schema'])) {
@@ -115,8 +115,9 @@ class FieldsController extends Controller
         return ['data' => array_values(array_map(fn (Field $field) => $field->toArray(), $overview->table($table)->fields))];
     }
 
-    // In Directus's order, which relations extend: the foreign key and its relation row, the column, the table's
-    // references to the field, its row.
+    // In Directus's order: the foreign key, the reverse alias and the relation row; the column; the table's references
+    // to the field; its row. A linked list's alias leaves the column on the other table; a many to many's takes its
+    // junction table and the alias on the other side with it.
     public function destroy(string $table, string $field): Response
     {
         $this->structure->change(function (Overview $overview) use ($table, $field) {
@@ -125,9 +126,22 @@ class FieldsController extends Controller
             if ($current->isPrimaryKey()) {
                 Structure::conflict('The primary key cannot be deleted.');
             }
+            $relation = $current->schema === null ? null : $overview->relation($table, $field);
+            if (($relation['meta']['junction_field'] ?? null) !== null) {
+                Structure::conflict('This field is half of a many to many: delete the many to many field instead.');
+            }
 
+            $link = $current->link;
+            match ($link?->kind) {
+                'm2m' => Relations::dropJunction($overview, $overview->table($link->manyTable)),
+                'o2m' => DB::table('data_relations')->where('many_table', $link->manyTable)->where('many_field', $link->manyField)->update(['one_field' => null]),
+                default => null,
+            };
             if ($current->foreignKey !== null) {
                 Schema::table($found->physical, fn (Blueprint $blueprint) => $blueprint->dropForeign($current->foreignKey));
+            }
+            if (($relation['meta']['one_field'] ?? null) !== null) {
+                DB::table('data_fields')->where('table_key', $relation['related_table'])->where('field_key', $relation['meta']['one_field'])->delete();
             }
             DB::table('data_relations')->where('many_table', $table)->where('many_field', $field)->delete();
             if ($current->schema !== null) {
@@ -135,6 +149,7 @@ class FieldsController extends Controller
             }
             DB::table('data_tables')->where('table_key', $table)->where('sort_field', $field)->update(['sort_field' => null]);
             DB::table('data_tables')->where('table_key', $table)->where('archive_field', $field)->update(['archive_field' => null]);
+            DB::table('data_relations')->where('many_table', $table)->where('sort_field', $field)->update(['sort_field' => null]);
             DB::table('data_fields')->where('table_key', $table)->where('field_key', $field)->delete();
         });
 
