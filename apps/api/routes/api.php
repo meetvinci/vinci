@@ -6,8 +6,8 @@ use App\Fields;
 use App\FileLinks;
 use App\Files;
 use App\FileSearch;
-use App\Tables;
 use App\Relations;
+use App\Tables;
 use Illuminate\Support\Facades\Route;
 
 // The upload ticket is its own bearer credential: no session.

@@ -1,8 +1,8 @@
 <?php
 
-use App\Mcp\DataServer;
 use App\Http\Controllers\ConnectedAppsController;
 use App\Http\Middleware\UsersOnly;
+use App\Mcp\DataServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Registrar;

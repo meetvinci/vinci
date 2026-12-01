@@ -4,14 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Filesystem\FilesystemAdapter;
 
 class LibraryFile extends Model
 {
+    use HasFactory;
     use HasUuids;
 
     public const READABLE = ['ready', 'partial'];
@@ -44,9 +45,13 @@ class LibraryFile extends Model
     ];
 
     protected $table = 'files';
+
     public $timestamps = false;
+
     protected $guarded = [];
+
     protected $hidden = ['owner'];
+
     protected function casts(): array
     {
         return ['tags' => 'array', 'notes' => 'array', 'source' => 'array', 'trashed_at' => 'datetime', 'created_at' => 'datetime'];
@@ -75,6 +80,7 @@ class LibraryFile extends Model
                 return $kind;
             }
         }
+
         return self::MIME_TYPES[$mime] ?? match (explode('/', $mime)[0]) {
             'image' => 'image', 'audio' => 'audio', 'video' => 'video', 'text' => 'text', default => 'other',
         };
@@ -87,6 +93,7 @@ class LibraryFile extends Model
         $entries = DB::query()->fromSub(self::entries($ids)->selectRaw('row_number() OVER (PARTITION BY l.file_id ORDER BY l.created_at, e.id) AS position'), 'l')
             ->where('position', '<=', 3)->orderBy('position')->get()->groupBy('file_id');
         $covers = DB::table('file_pages')->distinct('file_id')->whereIn('file_id', $ids)->orderBy('file_id')->orderBy('number')->get()->keyBy('file_id');
+
         return $files->map(fn (self $file) => $file->toArray() + [
             'entries' => $entries->get($file->id, collect())->map(fn ($row) => ['entry_id' => $row->entry_id, 'name' => $row->name, 'table_label' => $row->table_label])->all(),
             'cover' => ($cover = $covers->get($file->id)) ? ['page' => $cover->number, 'width' => $cover->width, 'height' => $cover->height] : null,

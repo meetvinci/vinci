@@ -234,7 +234,8 @@ apps/api/
 ├── app/Mcp/                            the data MCP server and its tools
 ├── app/Models/                         Eloquent models: User, Daemon, DaemonSection, AuditEntry, StartSync, LibraryFile
 ├── app/Jobs/  app/Console/Commands/    the indexing job; vinci:* commands the provisioner and dev scripts run
-└── database/migrations/                the schema
+├── database/migrations/                the schema
+└── tests/Feature/                       Pest tests of behaviour through HTTP (`bun run test:api`)
 ```
 
 ### apps/indexer

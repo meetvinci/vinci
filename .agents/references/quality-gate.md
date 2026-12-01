@@ -10,7 +10,7 @@ bun run lint
 bun run lint:dead
 ```
 
-`check` and `lint` must finish without warnings or errors. `lint:dead` must exit cleanly; its remaining warnings are exported service types kept by the architecture convention. Run existing tests when affected: the hub's end-to-end suites (`bun run test` in `apps/hub`; how they run and what their fixture guarantees is in the team workspace reference, Design) and the `apps/api` Pest suite; an empty test task is not coverage. Before adding tests, ask the user which kind the change needs.
+`check` and `lint` must finish without warnings or errors. `lint:dead` must exit cleanly; its remaining warnings are exported service types kept by the architecture convention. Run existing tests when affected: the hub's end-to-end suites (`bun run test` in `apps/hub`; how they run and what their fixture guarantees is in the team workspace reference, Design) and, for `apps/api`, `bun run lint:api` (Pint) and `bun run test:api` (Pest, described in `apps/api/README.md`). An empty test task is not coverage. Before adding tests, ask the user which kind the change needs.
 
 ## Review
 

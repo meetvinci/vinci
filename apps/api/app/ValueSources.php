@@ -34,6 +34,7 @@ class ValueSources
                 }
             }
             krsort($presented);
+
             return array_values($presented);
         });
     }
@@ -72,6 +73,7 @@ class ValueSources
     private static function present(object $source, object $field): array
     {
         $value = json_decode($source->value);
+
         return ['id' => $source->id, 'entry_id' => $source->entry_id, 'entry_name' => $source->entry_name, 'table_key' => $source->table_key,
             'field_key' => $source->field_key, 'field_label' => $field->label, 'value' => $value, 'value_label' => self::label($field, $value),
             'file_id' => $source->file_id, 'passage_id' => $source->chunk_id === null ? null : (string) $source->chunk_id, 'page' => $source->page,
@@ -81,6 +83,7 @@ class ValueSources
     private static function label(object $field, mixed $value): string
     {
         $options = array_column($field->settings->options ?? [], 'label', 'value');
+
         return implode(', ', array_map(fn ($item) => match (true) {
             is_string($item) => $options[$item] ?? $item, is_bool($item) => $item ? 'true' : 'false', default => (string) $item,
         }, is_array($value) ? $value : [$value]));
@@ -96,6 +99,7 @@ class ValueSources
         // Cut at words.
         $quote = $start > 0 ? preg_replace('/^\S*\s+/u', '', $quote) : $quote;
         $quote = $end < mb_strlen($text) ? preg_replace('/\s+\S*$/u', '', $quote) : $quote;
+
         return trim($quote);
     }
 }

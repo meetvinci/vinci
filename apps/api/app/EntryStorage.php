@@ -11,9 +11,10 @@ class EntryStorage
 {
     private static function identifier(string $key): string
     {
-        if (!preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $key)) {
+        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $key)) {
             throw new \InvalidArgumentException('Invalid entry storage key');
         }
+
         return strlen($key) <= 63 ? $key : '_'.substr(hash('sha256', $key), 0, 62);
     }
 
@@ -28,6 +29,7 @@ class EntryStorage
         if (in_array($key, ['entry_id', 'table_key', 'api_format', 'tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid'], true)) {
             return '_'.$key;
         }
+
         return self::identifier($key);
     }
 
@@ -57,6 +59,7 @@ class EntryStorage
         if ($field->kind === 'datetime') {
             $value = "CASE WHEN (d.api_format ->> '$field->field_key')::timestamptz = $column THEN $format ELSE $value END";
         }
+
         return "CASE WHEN $column IS NOT NULL THEN $value WHEN $format = 'null'::jsonb THEN 'null'::jsonb END";
     }
 
@@ -68,11 +71,12 @@ class EntryStorage
         foreach ($fields->where('kind', '!=', 'relation') as $field) {
             $pairs[] = "('$field->field_key', ".self::jsonValue($field).')';
         }
-        if (!$pairs) {
+        if (! $pairs) {
             return $query->addSelect('e.values');
         }
         // Filtering SQL NULL here retains explicit JSON null and omits absent fields.
         $values = implode(', ', $pairs);
+
         return $query->selectRaw("e.values || COALESCE((SELECT jsonb_object_agg(k, v)
             FROM (VALUES $values) AS p(k, v) WHERE v IS NOT NULL), '{}'::jsonb) AS values");
     }
@@ -167,7 +171,7 @@ class EntryStorage
         $format = [];
         $keys = [];
         foreach ($fields->where('kind', '!=', 'relation') as $field) {
-            if (!$create && !property_exists($patch, $field->field_key)) {
+            if (! $create && ! property_exists($patch, $field->field_key)) {
                 continue;
             }
             $value = $patch->{$field->field_key} ?? null;

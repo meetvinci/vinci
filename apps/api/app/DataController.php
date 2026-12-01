@@ -2,8 +2,10 @@
 
 namespace App;
 
-use Illuminate\Routing\Controller;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 
 abstract class DataController extends Controller
@@ -31,7 +33,7 @@ abstract class DataController extends Controller
 
                 return parent::callAction($method, $parameters);
             });
-        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             abort(409, 'Value conflicts with an existing unique key.');
         }
     }
@@ -42,15 +44,17 @@ abstract class DataController extends Controller
             'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null];
     }
 
-    protected function objectInput(\Illuminate\Http\Request $request, string $key): object
+    protected function objectInput(Request $request, string $key): object
     {
         // Decode objects as objects, preserving empty objects and numeric keys inside free-form JSON.
         $body = json_decode($request->getContent());
-        if (!is_object($body) || !property_exists($body, $key)) {
+        if (! is_object($body) || ! property_exists($body, $key)) {
             abort_if($request->has($key), 422, "Send $key in a JSON object.");
+
             return (object) [];
         }
         abort_unless(is_object($body->$key), 422, "$key must be an object.");
+
         return $body->$key;
     }
 

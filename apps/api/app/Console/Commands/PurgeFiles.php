@@ -11,13 +11,15 @@ use Illuminate\Support\Facades\DB;
 class PurgeFiles extends Command
 {
     protected $signature = 'vinci:purge-files {workspace}';
+
     protected $description = 'Purge the private library of a removed workspace';
 
     public function handle(FileIndex $index): int
     {
         $owner = $this->argument('workspace');
-        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/D', $owner) || $owner === 'template') {
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/D', $owner) || $owner === 'template') {
             $this->error('Supply a removed workspace ID.');
+
             return self::FAILURE;
         }
         DB::transaction(function () use ($owner, $index) {
@@ -29,6 +31,7 @@ class PurgeFiles extends Command
             LibraryFile::disk()->deleteDirectory($owner);
             LibraryFile::where('owner', $owner)->delete();
         });
+
         return self::SUCCESS;
     }
 }

@@ -8,6 +8,7 @@ use App\Files;
 use App\FileSearch;
 use App\Models\LibraryFile;
 use Illuminate\Database\RecordsNotFoundException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -18,7 +19,7 @@ class DataTool extends Tool
     public function __construct(private array $operation)
     {
         $this->name = $operation[0];
-        $this->title = \Illuminate\Support\Str::headline($this->name);
+        $this->title = Str::headline($this->name);
         $this->description = $operation[5];
     }
 
@@ -71,10 +72,8 @@ class DataTool extends Tool
             'delete_table', 'delete_field', 'delete_relation', 'archive_entry', 'link_file', 'unlink_file' => ['type' => 'null'],
             'list_relations', 'query_entries' => ['type' => 'object', 'required' => ['data', 'page', 'next_page'],
                 'properties' => ['data' => ['type' => 'array', 'items' => $this->name === 'query_entries' ? $entry : $link], 'page' => ['type' => 'integer'], 'next_page' => ['type' => ['integer', 'null']]]],
-            'upsert_entry' => ['type' => 'object', 'required' => ['entry', 'outcome'], 'properties' =>
-                ['entry' => $entry, 'outcome' => ['enum' => ['created', 'updated']]]],
-            'batch_read', 'batch_write' => ['type' => 'object', 'required' => ['results'], 'properties' =>
-                ['results' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['ref']]]]],
+            'upsert_entry' => ['type' => 'object', 'required' => ['entry', 'outcome'], 'properties' => ['entry' => $entry, 'outcome' => ['enum' => ['created', 'updated']]]],
+            'batch_read', 'batch_write' => ['type' => 'object', 'required' => ['results'], 'properties' => ['results' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['ref']]]]],
         };
         $tool['outputSchema'] = ['type' => 'object', 'required' => ['result'], 'properties' => ['result' => $result]];
         if ($this->name === 'batch_write') {
@@ -85,9 +84,10 @@ class DataTool extends Tool
             ]]];
         }
         $tool['annotations'] = ['readOnlyHint' => $read, 'openWorldHint' => false];
-        if (!$read) {
-            $tool['annotations']['destructiveHint'] = !in_array($this->name, ['create_entry', 'create_table', 'create_field', 'upload_file', 'link_file', 'restore_files'], true);
+        if (! $read) {
+            $tool['annotations']['destructiveHint'] = ! in_array($this->name, ['create_entry', 'create_table', 'create_field', 'upload_file', 'link_file', 'restore_files'], true);
         }
+
         return $tool;
     }
 
@@ -99,6 +99,7 @@ class DataTool extends Tool
         $object = ['type' => 'object'];
         $file = in_array($this->name, ['list_files', 'search_files', 'rename_file'], true);
         $direction = $string + ['enum' => ['incoming', 'outgoing'], 'description' => 'Direction relative to the result entry.'];
+
         return match ($key) {
             'entry_id', 'from_entry_id', 'to_entry_id' => $id + ['description' => 'Entry ID from a query or entry write.'],
             'relation_id' => $id + ['description' => 'Relation ID from list_relations or create_relation.'],
@@ -150,6 +151,7 @@ class DataTool extends Tool
     {
         $read = $this->name === 'batch_read';
         $names = array_column(array_filter(DataOperations::CATALOG, fn ($op) => $op[1] !== Batches::class && DataOperations::readOnly($op[0]) === $read), 0);
+
         return ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'description' => 'Request and response limit 1 MiB.',
             'items' => ['type' => 'object', 'required' => ['op', 'ref', 'args'], 'additionalProperties' => false,
                 'properties' => ['op' => ['type' => 'string', 'enum' => $names],
@@ -161,12 +163,13 @@ class DataTool extends Tool
     public function handle()
     {
         $arguments = json_decode(request()->getContent())->params->arguments ?? (object) [];
-        if (!is_object($arguments)) {
+        if (! is_object($arguments)) {
             return Response::error('Send tool arguments as a JSON object.');
         }
         try {
             $result = DataOperations::run($this->operation, $arguments);
             $text = $result === null ? Response::text('Done.') : Response::json($result);
+
             return Response::make($text)->withStructuredContent(['result' => $result]);
         } catch (ValidationException|RecordsNotFoundException|HttpExceptionInterface $error) {
             return Response::error(Batches::message($error));

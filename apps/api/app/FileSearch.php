@@ -19,12 +19,19 @@ class FileSearch extends Controller
 
     // Where Granite's cosine scores sit: unrelated text still reaches 0.78.
     public const CLOSENESS = ['very_close' => 0.86, 'close' => 0.835, 'less_close' => 0.795];
+
     private const LESS_CLOSE_SPAN = 0.11;
+
     private const NEAREST = 3;
+
     private const WORD_SHARE = 0.05;
+
     private const LIMIT = 40;
+
     private const WORD_CANDIDATES = 500;
+
     private const CONTEXT = ['sheet' => 3, 'text' => 1, 'data' => 1, 'email' => 0];
+
     // Their first passage names the columns or the sender.
     private const HEADED = ['sheet', 'email'];
 
@@ -52,6 +59,7 @@ class FileSearch extends Controller
         $order = $byWords->concat($named)->concat($hits->keys())->unique()->values();
         $files = collect(LibraryFile::present($scope()->whereIn('files.id', $order)->get()))->keyBy('id');
         $passages = $this->present($hits->flatten(1), $files);
+
         return ['files' => $order->filter(fn ($id) => $files->has($id))->map(fn ($id) => ['file' => $files[$id], 'name_match' => $named->contains($id),
             'hits' => $hits->get($id, collect())->map(fn ($hit) => $passages[$hit->id])->values()->all()])->values()->all(),
             'searched' => $searched, 'reading' => $reading, 'unreadable' => $states->sum() - $searched - $reading, 'total' => $states->sum()];
@@ -70,6 +78,7 @@ class FileSearch extends Controller
                     'heading' => $hit['heading'] ?? null, 'page' => $hit['page'] ?? null] + array_intersect_key($location, array_flip(['slide', 'sheet', 'row', 'time_start_ms']));
             }
         }
+
         return ['results' => $results] + array_diff_key($result, ['files' => true]);
     }
 
@@ -81,13 +90,15 @@ class FileSearch extends Controller
         $words = $phrases ?: array_map(fn ($word) => preg_replace('~^[.,;:!?…()\[\]{}"\'“”„«»]+|[.,;:!?…()\[\]{}"\'“”„«»]+$~u', '', $word), preg_split('~\s+~u', $query));
         // A dash or asterisk alone is no word. A sign such as € is.
         $terms = array_values(array_unique(array_filter(array_map(mb_strtolower(...), $words), fn ($word) => preg_match('~[\p{L}\p{N}\p{S}]~u', $word))));
+
         return [$terms, $phrases !== []];
     }
 
     // One regular expression for PostgreSQL and PHP: the term where a word starts. Scripts without spaces have no such place.
     private static function pattern(string $term, string $letter): string
     {
-        $start = preg_match('~^[\p{L}\p{N}]~u', $term) && !preg_match('~^[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]~u', $term) ? "(?<!$letter)" : '';
+        $start = preg_match('~^[\p{L}\p{N}]~u', $term) && ! preg_match('~^[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]~u', $term) ? "(?<!$letter)" : '';
+
         return $start.implode('\s+', array_map(fn ($part) => preg_replace('~[!-/:-@[-`{-\~]~', '\\\\$0', $part), preg_split('~\s+~u', $term, -1, PREG_SPLIT_NO_EMPTY)));
     }
 
@@ -96,12 +107,14 @@ class FileSearch extends Controller
         foreach ($terms as $term) {
             $query->whereRaw("($column) COLLATE pg_c_utf8 ~* ?", [self::pattern($term, '[[:alnum:]]')]);
         }
+
         return $query;
     }
 
     private static function found(string $term, string $text): array
     {
         preg_match_all('~'.self::pattern($term, '[\p{L}\p{N}]').'~iu', $text, $matches, PREG_OFFSET_CAPTURE);
+
         return array_map(fn ($match) => [$start = mb_strlen(substr($text, 0, $match[1])), $start + mb_strlen($match[0])], $matches[0]);
     }
 
@@ -109,19 +122,19 @@ class FileSearch extends Controller
     {
         $chunks = fn () => $scope()->join('file_chunks as c', 'c.file_id', '=', 'files.id')->whereIn('files.status', LibraryFile::READABLE)
             ->select('c.*', 'files.kind as file_kind', 'files.created_at as added')->toBase();
-        $words = !$terms ? collect() : self::matching($chunks(), "concat_ws(E'\\n', c.heading, c.text)", $terms)
+        $words = ! $terms ? collect() : self::matching($chunks(), "concat_ws(E'\\n', c.heading, c.text)", $terms)
             ->orderByDesc('files.created_at')->orderBy('c.file_id')->orderBy('c.ordinal')->limit(self::WORD_CANDIDATES)->get()->keyBy('id');
         $eligible = $scope()->whereIn('status', LibraryFile::READABLE)->pluck('id')->all();
-        if (!$eligible || ($exact && $words->isEmpty())) {
+        if (! $eligible || ($exact && $words->isEmpty())) {
             return collect();
         }
         $index = app(FileIndex::class);
         try {
             $vector = $index->queryVector($query);
-            $near = $vector && !$exact ? $index->nearest($owner, $vector, $eligible, self::LIMIT * 2) : [];
+            $near = $vector && ! $exact ? $index->nearest($owner, $vector, $eligible, self::LIMIT * 2) : [];
             $scores = ($vector && $words->isNotEmpty() ? $index->passageScores($vector, $words->keys()->all()) : []) + $near;
             $least = max(self::CLOSENESS['less_close'], ($near ? max($near) : 0) - self::LESS_CLOSE_SPAN);
-            $close = array_filter($near, fn ($score, $id) => $score >= $least && !$words->has($id), ARRAY_FILTER_USE_BOTH);
+            $close = array_filter($near, fn ($score, $id) => $score >= $least && ! $words->has($id), ARRAY_FILTER_USE_BOTH);
             $close = $close || $words->isNotEmpty() ? $close : array_slice($near, 0, self::NEAREST, true);
             $hits = $words->union($chunks()->whereIn('c.id', array_keys($close))->get()->keyBy('id'));
             foreach ($hits as $hit) {
@@ -140,9 +153,10 @@ class FileSearch extends Controller
         foreach ($hits as $hit) {
             $ranges = $hit->words ? array_filter(array_map(fn ($term) => self::found($term, $hit->text), array_combine($terms, $terms))) : [];
             // Beside a longer word, "in" or "the" is not worth marking.
-            $telling = array_filter($ranges, fn ($term) => !preg_match('~^\p{Ll}{1,3}$~u', $term), ARRAY_FILTER_USE_KEY);
+            $telling = array_filter($ranges, fn ($term) => ! preg_match('~^\p{Ll}{1,3}$~u', $term), ARRAY_FILTER_USE_KEY);
             $hit->ranges = self::merged(array_merge([], ...array_values($telling ?: $ranges)) ?: [$sentences[$hit->id] ?? [0, mb_strlen($hit->text)]]);
         }
+
         return $hits;
     }
 
@@ -158,6 +172,7 @@ class FileSearch extends Controller
                 $merged[] = [$start, $end];
             }
         }
+
         return $merged;
     }
 
@@ -165,6 +180,7 @@ class FileSearch extends Controller
     {
         $sources = collect($hits->isEmpty() ? [] : ValueSources::current(fn ($q) => $q->whereIn('s.chunk_id', $hits->pluck('id'))))->groupBy('passage_id');
         $around = $this->around($hits);
+
         return $hits->keyBy('id')->map(fn ($hit) => Files::passage($hit) + ['closeness' => $hit->closeness, 'score' => round($hit->score, 4), 'ranges' => $hit->ranges,
             'marks' => self::marks(json_decode($hit->boxes), $hit->ranges), 'context' => self::context($hit, $around),
             'value_source' => $sources->get($hit->id)[0] ?? null])->all();
@@ -194,6 +210,7 @@ class FileSearch extends Controller
             }
             unset($line);
         }
+
         return array_map(fn ($mark) => array_map(fn ($value) => is_float($value) ? round($value, 5) : $value, $mark), $marks);
     }
 
@@ -213,6 +230,7 @@ class FileSearch extends Controller
         });
         $heads = DB::table('file_chunks')->select($columns)->distinct('file_id', DB::raw("location->>'sheet'"))
             ->whereIn('file_id', $hits->whereIn('file_kind', self::HEADED)->pluck('file_id')->unique())->orderBy('file_id')->orderByRaw("location->>'sheet'")->orderBy('ordinal');
+
         return $near->get()->concat($heads->get())->unique('id')->sortBy('ordinal')->groupBy('file_id');
     }
 
@@ -222,6 +240,7 @@ class FileSearch extends Controller
         $sheet = fn ($row) => json_decode($row->location)->sheet ?? null;
         $rows = $span === null ? collect() : $around->get($hit->file_id, collect())->filter(fn ($row) => $sheet($row) === $sheet($hit));
         $head = in_array($hit->file_kind, self::HEADED, true) ? $rows->first()?->id : null;
+
         return $rows->filter(fn ($row) => $row->id !== $hit->id && ($row->id === $head || abs($row->ordinal - $hit->ordinal) <= $span))
             ->map(Files::passage(...))->values()->all();
     }

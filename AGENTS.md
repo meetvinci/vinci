@@ -37,7 +37,7 @@ A bot backend. Vinci installs one way: Docker, with a hub (`apps/hub`) that take
   Each checkout runs its own stack, with its state in its own `.local/` and its ports from `VINCI_DEV_PORT` in its `.env`: the main checkout keeps 47190 to 47197; `./scripts/workspace.sh setup` (Orca's setup) gives each worktree its own block and starts nothing, and `./scripts/workspace.sh archive` stops that worktree's stack and removes its containers. `.agents/state.md` lists the checkout's ports.
 - A new native dependency on mobile needs a rebuild of the iOS dev app before its JavaScript can load; say so when you add one.
 - Pending work goes in `.agents/docs/todos.md`, which git ignores. In a worktree that file is temporary: it goes when the worktree is removed. Write what must last in the main checkout's copy (the first path `git worktree list` prints).
-- Before writing tests, ask the user which kind the change needs. Aim for high-level behaviour (a feature through its HTTP route or public operation), not small unit tests of internals, which add little and break on every change. `apps/api` has a Pest suite; the hub has Vitest end-to-end tests.
+- Before writing tests, ask the user which kind the change needs. Aim for high-level behaviour (a feature through its HTTP route or public operation), not small unit tests of internals, which add little and break on every change. `apps/api` has a Pest suite (`bun run test:api`, Pint with `bun run lint:api`); the hub has Vitest end-to-end tests.
 - After a substantial set of code changes, run the `vinci-review` skill in full (simplify, code, blast), fix its findings within the task, and rerun the affected checks before reporting completion.
 
 ## Validation

@@ -14,23 +14,38 @@ use Ramsey\Uuid\Uuid;
 class FileIndex
 {
     private const COLLECTION = '/collections/vinci_files_granite_v2';
+
     private const STATUSES = ['ready', 'partial', 'failed', 'unsupported', 'encrypted', 'empty'];
+
     // Seconds. Transcribing a recording takes the indexer up to 45 minutes.
     private const PREPARE_TIMEOUT = 2820;
+
     private const RENDER_TIMEOUT = 600;
+
     private const EMBED_TIMEOUT = 125;
+
     private const QUERY_TIMEOUT = 30;
+
     private const BUSY_WAITS = [2000, 10000, 30000, 60000];
+
     private const EMBED_BATCH = 8;
+
     private const CHUNK_BATCH = 32;
+
     // Qdrant takes 32 MB a request, and a vector is 8 KB of JSON.
     private const POINT_BATCH = 256;
+
     // A passage of more is a list of short lines, where a hit marks the whole passage.
     private const SENTENCES = 64;
+
     private const RENDERED = ['pdf', 'document', 'slides', 'image', 'video'];
+
     private const FRAMES = 40;
+
     private const PAGES_BYTES = 64 * 1024 * 1024;
+
     private const SIMILAR_FILES = 4;
+
     private const SIMILAR_PASSAGES = 16;
 
     private function indexer(int $timeout)
@@ -47,16 +62,18 @@ class FileIndex
     private function query(string $path, array $body): array
     {
         $response = $this->vectors()->post(self::COLLECTION.$path, $body);
+
         return $response->notFound() ? [] : $response->throw()->json('result');
     }
 
     private function embed(array $texts, string $kind): array
     {
         $result = $this->indexer($kind === 'query' ? self::QUERY_TIMEOUT : self::EMBED_TIMEOUT)->retry($kind === 'query' ? [500] : self::BUSY_WAITS,
-            when: fn ($error) => !$error instanceof RequestException || $error->response->serverError())
+            when: fn ($error) => ! $error instanceof RequestException || $error->response->serverError())
             ->post('/v1/embed', ['profile' => 'granite', 'kind' => $kind, 'texts' => $texts])->throw()->json();
         throw_unless($result['fingerprint'] === '7e00ce68a592ecd522f0e342ef7657cbe94084162ed61d32d9162e5d48274212'
             && $result['dimensions'] === 384 && count($result['vectors']) === count($texts), \RuntimeException::class, 'Embedding profile mismatch.');
+
         return $result['vectors'];
     }
 
@@ -77,10 +94,11 @@ class FileIndex
     private function whileKept(LibraryFile $file, Closure $write): bool
     {
         return DB::transaction(function () use ($file, $write) {
-            if (!LibraryFile::whereKey($file->id)->lock('for key share')->first('id')) {
+            if (! LibraryFile::whereKey($file->id)->lock('for key share')->first('id')) {
                 return false;
             }
             $write();
+
             return true;
         });
     }
@@ -88,7 +106,7 @@ class FileIndex
     private function delete(array $must): void
     {
         $response = $this->vectors()->post(self::COLLECTION.'/points/delete?wait=true', ['filter' => ['must' => $must]]);
-        if (!$response->notFound()) {
+        if (! $response->notFound()) {
             $response->throw();
         }
     }
@@ -105,7 +123,7 @@ class FileIndex
 
     private function createCollection(): void
     {
-        if (!$this->vectors()->get(self::COLLECTION)->notFound()) {
+        if (! $this->vectors()->get(self::COLLECTION)->notFound()) {
             return;
         }
         $create = $this->vectors()->put(self::COLLECTION, ['vectors' => ['size' => 384, 'distance' => 'Cosine']]);
@@ -151,6 +169,7 @@ class FileIndex
             }
         }
         $vectors = array_merge(...array_map(fn ($batch) => $this->embed(array_column($batch, 3), 'document'), array_chunk($points, self::EMBED_BATCH)));
+
         return $this->whileKept($file, function () use ($file, $chunks, $points, $vectors) {
             // Keep the same IDs if delivery is retried after a worker restart.
             DB::table('file_chunks')->upsert(array_map(fn ($chunk) => ['file_id' => $file->id, 'ordinal' => $chunk['ordinal'], 'text' => $chunk['text'],
@@ -160,6 +179,7 @@ class FileIndex
             $points = array_map(function ($point, $vector) use ($file, $chunks, $ids) {
                 [$i, $type, [$start, $end]] = $point;
                 $chunk = $ids[$chunks[$i]['ordinal']];
+
                 return ['id' => $type === 'passage' ? $chunk : Uuid::uuid5(Uuid::NAMESPACE_OID, "$chunk:$start")->toString(), 'vector' => $vector,
                     'payload' => ['owner' => $file->owner, 'file_id' => $file->id, 'type' => $type, 'chunk_id' => $chunk, 'start' => $start, 'end' => $end]];
             }, $points, $vectors);
@@ -172,7 +192,7 @@ class FileIndex
     // Page images. Without them the file is still searchable, so a page that cannot be drawn fails nothing.
     private function render(LibraryFile $file, array $result): bool
     {
-        if (!in_array($file->kind, self::RENDERED, true) || in_array($result['status'], ['encrypted', 'unsupported'], true)) {
+        if (! in_array($file->kind, self::RENDERED, true) || in_array($result['status'], ['encrypted', 'unsupported'], true)) {
             return $this->savePages($file);
         }
         $times = array_values(array_unique(array_filter(array_map(fn ($chunk) => $chunk['location']['time_start_ms'] ?? null, $result['chunks']), is_int(...))));
@@ -198,9 +218,11 @@ class FileIndex
             foreach ($pages as $page) {
                 throw_unless(is_int($page['number']) && isset($zip[$page['number'].'.webp']), \UnexpectedValueException::class, 'A page image is missing.');
             }
+
             return [$pages, $zip];
         } catch (HttpClientException|\UnexpectedValueException|\BadMethodCallException|\JsonException $error) {
             report($error);
+
             return [[]];
         }
     }
@@ -256,6 +278,7 @@ class FileIndex
         $groups = $this->query('/points/query/groups', ['query' => $vector, 'limit' => count($chunkIds), 'group_by' => 'chunk_id', 'group_size' => 1,
             'with_payload' => ['start', 'end'],
             'filter' => ['must' => [['key' => 'type', 'match' => ['value' => 'sentence']], ['key' => 'chunk_id', 'match' => ['any' => $chunkIds]]]]])['groups'] ?? [];
+
         return array_column(array_map(fn ($group) => [$group['id'], [$group['hits'][0]['payload']['start'], $group['hits'][0]['payload']['end']]], $groups), 1, 0);
     }
 
@@ -264,7 +287,7 @@ class FileIndex
     {
         $passages = DB::table('file_chunks')->where('file_id', $file->id)->orderBy('ordinal')->limit(self::SIMILAR_PASSAGES)->pluck('id');
         $others = LibraryFile::active()->whereIn('status', LibraryFile::READABLE)->whereKeyNot($file->id)->pluck('id');
-        if (!in_array($file->status, LibraryFile::READABLE, true) || $passages->isEmpty() || $others->isEmpty()) {
+        if (! in_array($file->status, LibraryFile::READABLE, true) || $passages->isEmpty() || $others->isEmpty()) {
             return [];
         }
         try {
@@ -273,8 +296,10 @@ class FileIndex
                 'filter' => ['must' => [['key' => 'type', 'match' => ['value' => 'passage']], ['key' => 'file_id', 'match' => ['any' => $others]]]]])['groups'] ?? [];
         } catch (HttpClientException $error) {
             report($error);
+
             return [];
         }
+
         return array_column($groups, 'id');
     }
 }
