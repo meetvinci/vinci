@@ -53,7 +53,7 @@ who is refused, what is revoked), never the code's internals, so it holds while 
 
 Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the Files routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof.
 
-### Data model: tables and fields
+### Data model: tables, fields and relations
 
 Every table is a real PostgreSQL table in `public` named `_<key>`, read from the catalog; `data_tables`,
 `data_fields` and `data_relations` add only presentation and behaviour (`app/DataModel/`). A table made by hand as
@@ -61,19 +61,24 @@ Every table is a real PostgreSQL table in `public` named `_<key>`, read from the
 refuses structure changes. Every route needs a signed-in user with an active personal space (the `user` Gate) and
 answers `{"data": …}`. Names: table key `^[a-z][a-z0-9_]{0,61}$`, field key `^[a-z][a-z0-9_]{0,62}$`, not a
 PostgreSQL system column. A change of structure is all or nothing; existing entries that refuse it are a 409.
+A relation is a real foreign key (link to one, `m2o`), with an alias field for the list on the other side (`o2m`), or
+a hidden junction table with two foreign keys (`m2m`); each field says which in `relation`.
 
 | Method and path (under `/api`) | Input or result |
 |---|---|
 | GET /schema | Every table with its fields, and the relations. |
 | GET /tables, GET /tables/{table} | The tables; one table with its fields. |
-| POST /tables | `table`, `meta`, `primary_key` (`{field, type}`: `integer` (default), `bigInteger`, `uuid`, `string`), `fields`, `optional_fields` (`archive`, `sort`, `date_created`, `date_updated`, each the field's key). 201. |
+| POST /tables | `table`, `meta`, `primary_key` (`{field, type}`: `integer` (default), `bigInteger`, `uuid`, `string`), `fields`, `optional_fields` (`archive`, `sort`, `date_created`, `date_updated`, `user_created`, `user_updated`, each the field's key; the last two link to `users`). 201. |
 | PATCH /tables/{table} | `meta`. The key never changes. |
 | PATCH /tables | `[{table, meta: {sort}}]`: the sidebar order. |
-| DELETE /tables/{table} | 204. 409 with `fields` while another table links to it. |
+| DELETE /tables/{table} | 204, with the junctions of its many to many fields and the aliases other tables hold for it. 409 with `fields` while another table links to it. |
 | POST /fields/{table} | One field or a list: `{field, type, schema?, meta?}`. 201. |
 | PATCH /fields/{table}/{field} | `meta`, and `schema`: `is_nullable`, `default_value`, `max_length`, `is_unique`, `is_indexed`. Key and type never change. |
 | PATCH /fields/{table} | `[{field, meta: {sort}}]`. |
-| DELETE /fields/{table}/{field} | 204. Not the primary key. |
+| DELETE /fields/{table}/{field} | 204, with its foreign key, relation row and reverse field; a many to many's junction table. Not the primary key or a junction column. |
+| GET /relations, GET /relations/{table}, GET /relations/{table}/{field} | Every relation; those whose foreign key column is on the table; one, by that column. |
+| POST /relations | `kind` `m2o` (`table, field, related_table, reverse_field?, on_delete?, schema?: {is_nullable}, meta?`), `o2m` (`table, field, related_table, related_field, on_delete?, sort_field?, one_deselect_action?, meta?`) or `m2m` (`table, field, related_table, reverse_field?, junction_table?, sort_field?, meta?`). 201 with the relations made. |
+| PATCH /relations/{table}/{field} | `schema: {on_delete}`, `meta: {one_field, sort_field, one_deselect_action}`; `one_field` adds or removes the reverse field. |
 
 ## MCP
 
