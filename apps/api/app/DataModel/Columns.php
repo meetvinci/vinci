@@ -23,7 +23,7 @@ final class Columns
     private const NOW = ['now()', 'CURRENT_TIMESTAMP'];
 
     // A column definition, new or restated for a change (Laravel rewrites the whole column, so nullability and the
-    // default must always be given). `$default` is a value of the field's type, or an Expression kept as it was read.
+    // default must always be given). The default is a value of the field's type, or an Expression kept as it was read.
     public static function define(Blueprint $blueprint, string $field, string $type, array $schema, ?int $timePrecision = null): ColumnDefinition
     {
         $parameters = match ($type) {

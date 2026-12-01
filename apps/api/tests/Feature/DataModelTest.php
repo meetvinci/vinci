@@ -129,11 +129,11 @@ it('changes a column\'s default, nullability, length, unique constraint and inde
         ->assertJsonPath('data.schema.max_length', 300)->assertJsonPath('data.schema.default_value', 'Untitled')->assertJsonPath('data.schema.is_nullable', false);
     expect(column('_articles', 'title'))->toMatchArray(['type' => 'character varying(300)', 'nullable' => false, 'default' => "'Untitled'::character varying"]);
 
-    $this->patchJson('/api/fields/articles/title', ['schema' => ['is_unique' => true, 'is_indexed' => true]])->assertOk()
+    $this->patchJson('/api/fields/articles/title', ['schema' => ['is_unique' => 1, 'is_indexed' => '1']])->assertOk()
         ->assertJsonPath('data.schema.is_unique', true)->assertJsonPath('data.schema.is_indexed', true);
     expect(indexesOn('_articles', 'title'))->toBe(['index', 'unique']);
 
-    $this->patchJson('/api/fields/articles/title', ['schema' => ['is_unique' => false, 'is_indexed' => false]])->assertOk();
+    $this->patchJson('/api/fields/articles/title', ['schema' => ['is_unique' => 0, 'is_indexed' => false]])->assertOk();
     expect(indexesOn('_articles', 'title'))->toBe([]);
 
     // A change that leaves the default out keeps it; a null one drops it.

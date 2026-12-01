@@ -159,6 +159,9 @@ class FieldsController extends Controller
             default => null,
         };
 
+        // Laravel's boolean rule lets 1, 0, "1" and "0" through as they are.
+        $changes = array_map(fn ($value) => is_bool($value) || in_array($value, [0, 1, '0', '1'], true) ? (bool) $value : $value,
+            array_intersect_key($changes, array_flip(['is_nullable', 'is_unique', 'is_indexed']))) + $changes;
         $restate = array_intersect_key($changes, array_flip(['is_nullable', 'default_value', 'max_length'])) !== [];
         $type = array_search($field->schema['data_type'], self::COLUMN_TYPES, true);
         if ($restate && ($type === false || $field->schema['has_auto_increment'])) {
