@@ -5,11 +5,14 @@ namespace App\Mcp;
 use App\Files;
 use App\FileSearch;
 use App\Models\LibraryFile;
+use Closure;
 use Illuminate\Database\RecordsNotFoundException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -88,22 +91,49 @@ class DataTool extends Tool
 
     public function handle()
     {
+        return self::answer(fn (object $arguments) => $this->run($arguments));
+    }
+
+    // Runs a tool on its arguments as sent (objects stay objects) and answers with the result as JSON text and as
+    // structured content. A refusal is a tool error whose text is JSON: the status, the message and, for a value, the
+    // path it was found at (`errors`) or the fields to change first (`fields`), so the model can correct its call.
+    public static function answer(Closure $run): Response|ResponseFactory
+    {
         $arguments = json_decode(request()->getContent())->params->arguments ?? (object) [];
         if (! is_object($arguments)) {
             return Response::error('Send tool arguments as a JSON object.');
         }
         try {
-            $result = $this->run($arguments);
+            $result = $run($arguments);
             $text = $result === null ? Response::text('Done.') : Response::json($result);
 
             return Response::make($text)->withStructuredContent(['result' => $result]);
         } catch (ValidationException $error) {
-            return Response::error(json_encode($error->errors(), JSON_THROW_ON_ERROR));
+            return self::refusal(422, ['message' => $error->getMessage(), 'errors' => $error->errors()]);
+        } catch (HttpResponseException $error) {
+            $response = $error->getResponse();
+
+            return self::refusal($response->getStatusCode(), json_decode($response->getContent(), true) ?? ['message' => 'Request failed.']);
         } catch (RecordsNotFoundException) {
-            return Response::error('Requested item not found.');
+            return self::refusal(404, ['message' => 'Requested item not found.']);
         } catch (HttpExceptionInterface $error) {
-            return Response::error($error->getMessage() ?: 'Request failed.');
+            return self::refusal($error->getStatusCode(), ['message' => $error->getMessage() ?: 'Request failed.']);
         }
+    }
+
+    // A request as the acting user's HTTP request would carry it: query parameters, and a JSON body when there is one.
+    public static function request(array $query = [], mixed $body = null): Request
+    {
+        $request = Request::create('/?'.http_build_query($query), $body === null ? 'GET' : 'POST', server: ['CONTENT_TYPE' => 'application/json'],
+            content: $body === null ? null : json_encode($body, JSON_THROW_ON_ERROR));
+        $request->setUserResolver(request()->getUserResolver());
+
+        return $request;
+    }
+
+    private static function refusal(int $status, array $body): Response
+    {
+        return Response::error(json_encode(['status' => $status, ...$body], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     // Calls the operation's controller method as its HTTP route would, with the path argument and a JSON body.
@@ -126,10 +156,7 @@ class DataTool extends Tool
         $unknown = array_diff(array_keys((array) $arguments), $allowed);
         abort_if($unknown, 422, 'Unknown arguments: '.implode(', ', $unknown));
         if ($body !== '') {
-            $request = Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/json'],
-                content: json_encode($arguments, JSON_THROW_ON_ERROR));
-            $request->setUserResolver(request()->getUserResolver());
-            array_unshift($parameters, $request);
+            array_unshift($parameters, self::request(body: $arguments));
         }
         $result = app($controller)->callAction($method, $parameters);
         if ($result instanceof HttpResponse) {

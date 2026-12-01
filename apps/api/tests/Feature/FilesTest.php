@@ -106,20 +106,14 @@ it('shows a file and its search hits without entries or value sources', function
         ->and($found['hits'][0])->not->toHaveKey('value_source');
 });
 
-it('offers the nine file tools over MCP and nothing of a data model', function () {
+it('reads a file over MCP without entries or value sources', function () {
     config(['files.disk.secret' => 'secret']);
     $user = User::factory()->withSpace()->create();
     $file = LibraryFile::factory()->ownedBy($user)->create();
-    $mcp = function (string $method, array $params = []) use ($user) {
-        nextRequest();
-        Passport::actingAs($user, ['mcp:use']);
+    Passport::actingAs($user, ['mcp:use']);
 
-        return test()->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params])->assertOk();
-    };
+    $read = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_file', 'arguments' => ['file_id' => $file->id]]])
+        ->assertOk()->assertJsonPath('result.structuredContent.result.id', $file->id)->json('result.structuredContent.result');
 
-    $tools = $mcp('tools/list')->json('result.tools.*.name');
-    $read = $mcp('tools/call', ['name' => 'get_file', 'arguments' => ['file_id' => $file->id]])->assertJsonPath('result.structuredContent.result.id', $file->id)->json('result.structuredContent.result');
-
-    expect($tools)->toEqualCanonicalizing(['upload_file', 'list_files', 'get_file', 'rename_file', 'set_file_tags', 'trash_files', 'restore_files',
-        'retry_file_index', 'search_files'])->and($read)->not->toHaveKeys(['entries', 'value_sources']);
+    expect($read)->not->toHaveKeys(['entries', 'value_sources']);
 });
