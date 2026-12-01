@@ -22,11 +22,9 @@ A bot backend. Vinci installs one way: Docker, with a hub (`apps/hub`) that take
 - A daemon reaches only its own rows: over HTTP with its own daemon token, never PostgreSQL, and the API scopes every `/internal/daemon/*` query to that token's daemon. Laravel migrations change the schema.
 - Pi owns conversation state: transcripts, execution, approvals, tasks and waits. No message mirror, approval table, job table, second queue or waiter registry outside Pi.
 - Pi stores names: never rename a shipped Pi extension, a Vinci tool (`bot_` prefix) or another persisted Pi identifier. The permission extension stays the last one installed, so every tool goes through approval; only trusted registrations skip it, and a failed judge asks. Commands are never retried on their own; a resubmission reuses its Pi request ID.
-- Dependencies point one way: packages never import apps; `packages/runtime` (the only package that talks to Pi) never imports server or client; apps never import server or runtime code or server env.
 - The daemon checks `Origin` on WebSocket upgrades and HTTP RPC and authenticates every call except pairing redemption and the MCP OAuth callback page. Web keeps its device token in a cookie, mobile in `expo-secure-store`, never in page JavaScript storage. The service worker caches nothing.
-- `apps/docs` is a static site: no login, no calls to an app instance.
 - Build no product feature for a native install. The native daemon exists for `bun run dev`; keep it working, nothing more.
-- `apps/daemon` is startup, composition, transport and shutdown only. Product logic belongs in server, Pi integration in runtime, and native implementations in their owning package behind `/native`, so server and runtime can still run on another host.
+- `apps/daemon` is startup, composition, transport and shutdown only. Product logic belongs in server, Pi integration in runtime, and native implementations in their owning package.
 - The architecture reference describes how the code is laid out today; it is not a rule. When it and the code disagree, say so and ask which one changes. In `apps/api`, do it the way Laravel does by default unless a rule here says otherwise.
 - Services own one concrete domain and receive whole service dependencies. A combined response does not justify a catchall service.
 - User-facing copy uses English keys in `packages/i18n/messages/en/`. Add each new or changed key to every other locale folder (`pt-PT`, `de`, `es`, `fr`) with a translation in the same change.

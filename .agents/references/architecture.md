@@ -81,6 +81,10 @@ flowchart TB
 
 The daemon uses `@repo/ui/native` only to serve the artifact embed page at `/embed/*`. `apps/desktop` depends only on env and i18n.
 
+Dependencies point one way: packages do not import apps; `packages/runtime`, the only package that talks to Pi, imports neither server nor client; apps import no server or runtime code and no server env, which keeps server code and secrets out of app bundles. Lint checks part of it: `arch/boundaries-deny` refuses imports into `apps/`, `arch/boundaries-imports` keeps the web app off backend entries, and Fallow refuses import cycles; the rest holds through each package's `package.json` dependencies.
+
+Server and runtime keep their native implementations behind `/native` entries (`entry.native.ts`), injected by the daemon, so their portable `entry.server.ts` can still run on another host such as Workers and Durable Objects. Today the Bun daemon is the only host.
+
 ### A turn
 
 ```mermaid
@@ -287,7 +291,7 @@ Shared primitives live in `packages/ui`. Screens a link can target are routes (`
 
 ### apps/docs
 
-The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages.
+The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages. It has no login and makes no calls to an app instance.
 
 ```
 apps/docs/
