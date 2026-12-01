@@ -3,6 +3,7 @@ import { Button } from '@repo/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { match } from 'ts-pattern';
+import { FilesEntrySource } from '@/components/files/files-entry-source';
 import { dataModelEntryQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelValueLinks } from '@/services/data-model/data-model.utils';
@@ -112,6 +113,7 @@ export function DataModelRecordFields({ entry, fields, view, isReadOnly, hasFiel
                     />
                   )}
                 </div>
+                {entry.id === DATA_MODEL.draftId ? null : <FilesEntrySource entry={entry} field={field} />}
                 {field.kind === 'relation' && linkedId !== undefined && entry.id !== DATA_MODEL.draftId ? (
                   <DataModelRecordFieldsOpen
                     entryId={linkedId}

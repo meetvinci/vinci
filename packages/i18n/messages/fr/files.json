@@ -1,0 +1,442 @@
+{
+  "files_title": "Fichiers",
+  "files_undo": "Annuler",
+  "files_retry": "Réessayer",
+  "files_retry_name": "Réessayer : {name}",
+  "files_retry_failed": "Le fichier n’a pas pu être relu.",
+  "files_name": "Nom du fichier",
+  "files_rename_failed": "Le fichier n’a pas pu être renommé.",
+  "files_open": "Ouvrir {name}",
+  "files_search": "Rechercher des fichiers",
+  "files_search_placeholder": "Décrivez ce que vous cherchez",
+  "files_search_clear": "Effacer la recherche",
+  "files_recents": "Recherches récentes",
+  "files_recents_clear": "Effacer les recherches récentes",
+  "files_load_failed": "Les fichiers n’ont pas pu être chargés.",
+  "files_load_one_failed": "Le fichier n’a pas pu être chargé.",
+  "files_missing": "Ce fichier n’existe plus ou se trouve dans la corbeille.",
+  "files_empty_title": "Pas encore de fichiers",
+  "files_empty_description": "Importez des fichiers ou déposez-les sur cette page. Vous et vos bots pouvez chercher dans leur contenu.",
+  "files_group": "Grouper les fichiers",
+  "files_group_kind": "Type",
+  "files_group_month": "Mois",
+  "files_group_tag": "Étiquette",
+  "files_untagged": "Sans étiquette",
+  "files_cover_size": "Taille des aperçus",
+  "files_kind_pdf": "PDF",
+  "files_kind_document": "Document",
+  "files_kind_slides": "Présentation",
+  "files_kind_sheet": "Feuille de calcul",
+  "files_kind_image": "Image",
+  "files_kind_audio": "Enregistrement",
+  "files_kind_video": "Vidéo",
+  "files_kind_email": "E-mail",
+  "files_kind_web": "Page web",
+  "files_kind_text": "Texte",
+  "files_kind_data": "Données",
+  "files_kind_archive": "Archive",
+  "files_kind_other": "Autre fichier",
+  "files_kinds_pdf": "PDF",
+  "files_kinds_document": "Documents",
+  "files_kinds_slides": "Présentations",
+  "files_kinds_sheet": "Feuilles de calcul",
+  "files_kinds_image": "Images",
+  "files_kinds_audio": "Enregistrements",
+  "files_kinds_video": "Vidéos",
+  "files_kinds_email": "E-mails",
+  "files_kinds_web": "Pages web",
+  "files_kinds_text": "Textes",
+  "files_kinds_data": "Données",
+  "files_kinds_archive": "Archives",
+  "files_kinds_other": "Autres fichiers",
+  "files_pages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} page",
+        "countPlural=other": "{count} pages"
+      }
+    }
+  ],
+  "files_slides": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} diapositive",
+        "countPlural=other": "{count} diapositives"
+      }
+    }
+  ],
+  "files_place_page": "Page {page}",
+  "files_place_slide": "Diapositive {slide}",
+  "files_place_sheet_row": "{sheet}, ligne {row}",
+  "files_place_row": "Ligne {row}",
+  "files_place_line": "Ligne {line}",
+  "files_place_caption": "Ce qu’on y voit",
+  "files_place_image": "Texte dans l’image",
+  "files_row": "Ligne",
+  "files_page_alt": "{name}, page {page}",
+  "files_frame_alt": "Une image de {name}",
+  "files_mail_to": "à {to}",
+  "files_mail_attachments": "Pièces jointes : {names}",
+  "files_pages_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Seule la première page est affichée.",
+        "countPlural=other": "Seules les {count} premières pages sont affichées."
+      }
+    }
+  ],
+  "files_transcript": "Transcription",
+  "files_no_preview": "Ce fichier n’a pas d’aperçu.",
+  "files_status_pending": "Lecture…",
+  "files_status_partial": "Recherche partielle.",
+  "files_status_failed": "Recherche impossible.",
+  "files_status_unsupported": "Seuls le nom et les étiquettes sont trouvables. Ce type de fichier ne peut pas être lu.",
+  "files_status_encrypted": "Seuls le nom et les étiquettes sont trouvables. Le fichier est protégé par un mot de passe.",
+  "files_status_empty": "Seuls le nom et les étiquettes sont trouvables. Il n’y a rien à lire.",
+  "files_status_unsupported_short": "Illisible",
+  "files_status_encrypted_short": "Protégé par mot de passe",
+  "files_status_empty_short": "Rien à lire",
+  "files_tags_more": "+{count}",
+  "files_note_encrypted": "Le fichier est protégé par un mot de passe.",
+  "files_note_too_many_pages": "Il a trop de pages pour toutes les lire.",
+  "files_note_too_large": "Il est trop volumineux pour être lu en entier.",
+  "files_note_time_limit": "La lecture a pris trop de temps et s’est arrêtée.",
+  "files_note_damaged": "Le fichier est endommagé.",
+  "files_note_ocr_failed": "Le texte de ses images n’a pas pu être lu.",
+  "files_note_pages": [
+    {
+      "declarations": [
+        "input count",
+        "input pages",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "La page {pages} n’a pas pu être lue.",
+        "countPlural=other": "{count} pages n’ont pas pu être lues : {pages}."
+      }
+    }
+  ],
+  "files_note_pages_some": "Certaines pages n’ont pas pu être lues.",
+  "files_note_attachments": "Les pièces jointes n’ont pas été lues.",
+  "files_note_text_limit": "Il contient plus de texte que la recherche n’en accepte.",
+  "files_note_archive": "Certains fichiers qu’il contient n’ont pas été lus.",
+  "files_note_first_frame": "Seule la première image a été lue.",
+  "files_note_unsupported": "Ce type de fichier ne peut pas être lu.",
+  "files_tag": "Étiquette",
+  "files_tags": "Étiquettes",
+  "files_tag_placeholder": "Ajouter une étiquette",
+  "files_tag_create": "Créer « {tag} »",
+  "files_tag_none": "Pas encore d’étiquette. Saisissez du texte pour en créer une.",
+  "files_tag_full": "Un fichier peut avoir {count} étiquettes.",
+  "files_tag_remove": "Retirer {tag}",
+  "files_tag_search": "Trouver les fichiers avec l’étiquette {tag}",
+  "files_tag_failed": "Les étiquettes n’ont pas pu être modifiées.",
+  "files_select": "Sélectionner {name}",
+  "files_select_all": "Tout sélectionner",
+  "files_selection": "Fichiers sélectionnés",
+  "files_selection_clear": "Effacer la sélection",
+  "files_selected": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} sélectionné",
+        "countPlural=other": "{count} sélectionnés"
+      }
+    }
+  ],
+  "files_selected_max": "Jusqu’à {count} fichiers à la fois.",
+  "files_download": "Télécharger",
+  "files_download_max": "Vous pouvez télécharger jusqu’à {count} fichiers à la fois.",
+  "files_download_failed": "Les fichiers n’ont pas pu être téléchargés.",
+  "files_copy_link": "Copier le lien",
+  "files_copied": "Copié",
+  "files_upload": "Importer",
+  "files_uploads": "Importations",
+  "files_drop": "Déposez pour ajouter à vos fichiers",
+  "files_percent": "{percent} %",
+  "files_upload_progress": "Importation, {done} sur {total} terminés",
+  "files_upload_done": "Importé",
+  "files_upload_failed": "Le fichier n’a pas pu être importé.",
+  "files_upload_failed_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier n’a pas été importé",
+        "countPlural=other": "{count} fichiers n’ont pas été importés"
+      }
+    }
+  ],
+  "files_upload_empty": "Ce fichier est vide et n’a pas été importé.",
+  "files_upload_too_large": "Ce fichier dépasse {size} et n’a pas été importé.",
+  "files_back": "Retour à {place}",
+  "files_previous": "Fichier précédent",
+  "files_next": "Fichier suivant",
+  "files_position": "{position} sur {total}",
+  "files_details": "Détails",
+  "files_about": "À propos",
+  "files_added_by": "Ajouté par",
+  "files_added_you": "Vous",
+  "files_added_bot": "{bot}",
+  "files_added_bot_chat": "{bot} dans « {chat} »",
+  "files_filled_in": "A rempli",
+  "files_filled_by": "{place}, rempli par {bot}",
+  "files_value": "{field} : {value}",
+  "files_value_entry": "{entry}, {field}",
+  "files_value_on": "{entry} : « {quote} »",
+  "files_value_source": "De {file} : « {quote} »",
+  "files_value_source_open": "Afficher la source de {field}",
+  "files_quote": "« {quote} »",
+  "files_used_in": "Utilisé dans",
+  "files_used_in_none": "Aucune entrée ne l’utilise encore.",
+  "files_link_entry": "Lier une entrée",
+  "files_link_table": "Choisissez une table",
+  "files_link_back": "Retour aux tables",
+  "files_link_none": "Aucun résultat.",
+  "files_link_failed": "L’entrée n’a pas pu être liée.",
+  "files_unlink": "Délier {name}",
+  "files_unlink_failed": "Le lien n’a pas pu être retiré.",
+  "files_similar": "Fichiers similaires",
+  "files_trash": "Corbeille",
+  "files_trash_open": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Corbeille, {count} fichier",
+        "countPlural=other": "Corbeille, {count} fichiers"
+      }
+    }
+  ],
+  "files_trash_move": "Mettre à la corbeille",
+  "files_trash_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Mettre « {name} » à la corbeille ?",
+        "countPlural=other": "Mettre {count} fichiers à la corbeille ?"
+      }
+    }
+  ],
+  "files_trash_used": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Ces entrées l’utilisent. Les liens reviennent si vous le restaurez.",
+        "countPlural=other": "Ces entrées les utilisent. Les liens reviennent si vous les restaurez."
+      }
+    }
+  ],
+  "files_trashed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "« {name} » est dans la corbeille.",
+        "countPlural=other": "{count} fichiers sont dans la corbeille."
+      }
+    }
+  ],
+  "files_trash_failed": "Les fichiers n’ont pas pu être mis à la corbeille.",
+  "files_trash_description": "Les fichiers restent ici jusqu’à ce que vous les restauriez ou les supprimiez.",
+  "files_trash_empty": "La corbeille est vide",
+  "files_trash_back": "Retour aux fichiers",
+  "files_trashed_on": "dans la corbeille depuis le {day}",
+  "files_restore": "Restaurer",
+  "files_restore_name": "Restaurer {name}",
+  "files_restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "« {name} » a été restauré.",
+        "countPlural=other": "{count} fichiers ont été restaurés."
+      }
+    }
+  ],
+  "files_restore_failed": "Les fichiers n’ont pas pu être restaurés.",
+  "files_delete": "Supprimer",
+  "files_delete_name": "Supprimer {name}",
+  "files_delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Supprimer « {name} » définitivement ?",
+        "countPlural=other": "Supprimer {count} fichiers définitivement ?"
+      }
+    }
+  ],
+  "files_delete_description": "L’original, ses pages et sa place dans la recherche sont supprimés. Cette action est irréversible.",
+  "files_delete_failed": "Les fichiers n’ont pas pu être supprimés.",
+  "files_entry_link": "Lier un fichier",
+  "files_entry_search": "Rechercher des fichiers par nom",
+  "files_entry_none": "Pas encore de fichier lié.",
+  "files_entry_failed": "Les fichiers de l’entrée n’ont pas pu être chargés.",
+  "files_search_title": "Recherche",
+  "files_search_hint": "Décrivez ce que vous cherchez, ou mettez des mots entre guillemets pour trouver exactement ceux-là.",
+  "files_search_failed": "La recherche dans les fichiers a échoué.",
+  "files_search_busy": "Recherche en cours…",
+  "files_search_unquoted": "Rechercher sans guillemets",
+  "files_results": "Résultats",
+  "files_layout": "Affichage",
+  "files_layout_list": "Liste",
+  "files_layout_wall": "Mur",
+  "files_layout_key": "{layout} (v)",
+  "files_closeness_words": "Vos mots",
+  "files_closeness_very_close": "Très proche",
+  "files_closeness_close": "Proche",
+  "files_closeness_less_close": "Moins proche",
+  "files_closeness_words_about": "Contient vos mots",
+  "files_closeness_about": "Dit quelque chose de proche de votre demande, en d’autres mots",
+  "files_found": "Trouvé",
+  "files_added": "Ajouté",
+  "files_by_you": "par vous",
+  "files_by_bot": "par {bot}",
+  "files_by_bot_chat": "par {bot} dans « {chat} »",
+  "files_filled_on": "dans {entry}",
+  "files_place_heading": "{place}, {heading}",
+  "files_open_at": "Ouvrir {name}, {place}",
+  "files_others": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Une autre correspondance dans ce fichier",
+        "countPlural=other": "{count} autres correspondances dans ce fichier"
+      }
+    }
+  ],
+  "files_others_show": "En afficher {count} de plus",
+  "files_others_hide": "En afficher moins",
+  "files_tile_more": "{count} de plus dans ce fichier",
+  "files_nothing_close": "Rien n’est vraiment proche de cela. Voici le plus proche.",
+  "files_found_passages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} passage",
+        "countPlural=other": "{count} passages"
+      }
+    }
+  ],
+  "files_found_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier",
+        "countPlural=other": "{count} fichiers"
+      }
+    }
+  ],
+  "files_found_in": "{passages} dans {files}",
+  "files_coverage": "Recherche dans {searched} sur {total}",
+  "files_coverage_reading": "{count} en cours de lecture",
+  "files_coverage_unreadable": "{count} sans contenu à rechercher",
+  "files_coverage_reading_title": "En cours de lecture",
+  "files_coverage_unreadable_title": "Sans contenu à rechercher",
+  "files_filter": "Filtrer",
+  "files_filters": "Filtres",
+  "files_filter_any": "Tous",
+  "files_filter_after": "Ajouté à partir du",
+  "files_filter_before": "Ajouté jusqu’au",
+  "files_filter_tag": "#{tag}",
+  "files_filter_since": "Depuis le {day}",
+  "files_filter_until": "Jusqu’au {day}",
+  "files_filter_remove": "Retirer le filtre : {label}",
+  "files_filter_clear": "Effacer les filtres",
+  "files_none_title": "Rien ne correspond à « {query} »",
+  "files_none_filtered": "Rien ne correspond à ces filtres",
+  "files_none_exact": "Aucun fichier ne contient exactement ces mots.",
+  "files_none_close": "Aucun fichier ne dit quelque chose de proche.",
+  "files_previous_match": "Correspondance précédente",
+  "files_next_match": "Correspondance suivante"
+}
