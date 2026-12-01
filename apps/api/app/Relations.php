@@ -10,6 +10,7 @@ class Relations extends DataController
     private function present(object $relation): object
     {
         $relation->values = json_decode($relation->values);
+
         return $relation;
     }
 
@@ -25,6 +26,7 @@ class Relations extends DataController
             $links->where('r.label', $data['label']);
         }
         $page = $links->orderBy('r.id')->simplePaginate(50, page: (int) ($data['page'] ?? 1))->through($this->present(...));
+
         return $this->page($page);
     }
 
@@ -44,6 +46,7 @@ class Relations extends DataController
         $id = $existing->id ?? DB::table('relations')->insertGetId($data);
         $this->patchValues($request, $id);
         RelationValues::checkEntries($ends);
+
         return response()->json($this->show($id), $existing ? 200 : 201);
     }
 
@@ -51,7 +54,7 @@ class Relations extends DataController
     {
         $request->validate(['properties' => 'missing']);
         $patch = $this->objectInput($request, 'values');
-        if (!(array) $patch) {
+        if (! (array) $patch) {
             return;
         }
         DB::update('UPDATE relations SET values = values || ?::jsonb WHERE id = ?', [json_encode($patch, JSON_THROW_ON_ERROR), $id]);
@@ -62,6 +65,7 @@ class Relations extends DataController
         $request->validate(['from_entry_id' => 'missing', 'to_entry_id' => 'missing', 'label' => 'missing']);
         $this->show($relation);
         $this->patchValues($request, $relation);
+
         return $this->show($relation);
     }
 
@@ -70,6 +74,7 @@ class Relations extends DataController
         $row = $this->show($relation);
         DB::table('relations')->where('id', $relation)->delete();
         RelationValues::checkEntries([$row->from_entry_id, $row->to_entry_id]);
+
         return response()->noContent();
     }
 }

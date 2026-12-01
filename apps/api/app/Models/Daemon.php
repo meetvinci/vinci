@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // One daemon and everything stored for it. The template daemon has no user.
 class Daemon extends Model
 {
+    use HasFactory;
     use HasUuids;
 
     public const TEMPLATE = 'template';

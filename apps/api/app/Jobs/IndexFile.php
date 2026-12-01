@@ -13,9 +13,12 @@ class IndexFile implements ShouldQueue
     use Queueable;
 
     public $tries = 4;
+
     public $backoff = [10, 60, 300];
+
     // Transcribing takes up to 45 minutes. The worker's --timeout and DB_QUEUE_RETRY_AFTER in compose.yaml are longer.
     public $timeout = 7200;
+
     public $failOnTimeout = true;
 
     public function __construct(public string $fileId)

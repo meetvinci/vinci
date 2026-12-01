@@ -12,7 +12,9 @@ class Fields extends DataController
     public static function definitions(string $tableKey): Collection
     {
         return DB::table('fields')->where('table_key', $tableKey)->orderBy('position')->orderBy('field_key')->get()
-            ->each(function ($field) { $field->settings = json_decode($field->settings); })->keyBy('field_key');
+            ->each(function ($field) {
+                $field->settings = json_decode($field->settings);
+            })->keyBy('field_key');
     }
 
     public function store(Request $request, string $tableKey)
@@ -26,6 +28,7 @@ class Fields extends DataController
         abort_if($fields->has($data['field_key']), 409, 'Field already exists.');
         $field = (object) ($data + ['table_key' => $tableKey, 'label' => $data['field_key'], 'required' => false, 'unique' => false,
             'settings' => (object) [], 'position' => 1 + ($fields->max('position') ?? 0)]);
+
         return response()->json($this->save($request, $field, true), 201);
     }
 
@@ -34,6 +37,7 @@ class Fields extends DataController
         $request->validate(['field_key' => 'missing', 'kind' => 'missing']);
         $definition = self::definitions($tableKey)->get($field);
         abort_unless($definition, 404);
+
         return $this->save($request, $definition);
     }
 
@@ -68,7 +72,7 @@ class Fields extends DataController
         }
 
         // Redefining a removed field must account for retained values and links, including archived entries.
-        $columns = !$create && $field->kind !== 'relation' ? collect([$field]) : collect();
+        $columns = ! $create && $field->kind !== 'relation' ? collect([$field]) : collect();
         $rows = DB::query()->fromSub(EntryStorage::rows($field->table_key, $columns), 'records');
         foreach ($rows->lazyById() as $entry) {
             $values = json_decode($entry->values);
@@ -100,6 +104,7 @@ class Fields extends DataController
         DB::table('fields')->updateOrInsert(['table_key' => $field->table_key, 'field_key' => $field->field_key],
             ['unique' => $field->unique, 'label' => $field->label, 'required' => $field->required, 'kind' => $field->kind,
                 'settings' => json_encode($field->settings, JSON_THROW_ON_ERROR), 'position' => $field->position]);
+
         return $field;
     }
 
@@ -107,7 +112,7 @@ class Fields extends DataController
     {
         $options = array_column($field->settings->options ?? [], 'value');
         abort_if($field->required && ($value === '' || $value === []), 422, "A value is required for {$field->field_key}.");
-        $valid = $value === null ? !$field->required : match ($field->kind) {
+        $valid = $value === null ? ! $field->required : match ($field->kind) {
             'text' => is_string($value),
             'boolean' => is_bool($value),
             'number' => is_int($value) || is_float($value),
@@ -128,10 +133,11 @@ class Fields extends DataController
         $this->table($tableKey);
         $keys = $request->validate(['field_keys' => 'present|array|list', 'field_keys.*' => 'required|string|distinct:strict'])['field_keys'];
         $fields = self::definitions($tableKey);
-        abort_unless(count($keys) === $fields->count() && !array_diff($keys, $fields->keys()->all()), 422, 'Supply every field key once.');
+        abort_unless(count($keys) === $fields->count() && ! array_diff($keys, $fields->keys()->all()), 422, 'Supply every field key once.');
         foreach ($keys as $index => $key) {
             DB::table('fields')->where(['table_key' => $tableKey, 'field_key' => $key])->update(['position' => $index + 1]);
         }
+
         return self::definitions($tableKey)->values();
     }
 
@@ -143,6 +149,7 @@ class Fields extends DataController
             EntryStorage::demote($definition);
         }
         DB::table('fields')->where(['table_key' => $tableKey, 'field_key' => $field])->delete();
+
         return response()->noContent();
     }
 }

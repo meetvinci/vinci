@@ -27,6 +27,8 @@ const API = {
   // The seventh port of this checkout's dev block (scripts/hub.ts), and its data folder.
   port: Number(process.env.VINCI_DEV_PORT ?? 47190) + 6,
   database: 'vinci',
+  // The suite's own database beside it, which every run wipes (apps/api/tests/TestCase.php).
+  testDatabase: 'vinci_test',
   readyMs: 180_000,
   indexerReadyMs: 300_000,
   pollMs: 250,
@@ -37,6 +39,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const source = path.join(root, 'apps/api');
 const label = ['--label', `vinci.dev.checkout=${root}`];
 const dataDefault = path.join(root, '.local/api');
+// The developer's own uid, so what a container writes in the source or the data folder stays theirs.
+const hostUser = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
 
 interface ApiSecrets {
   appKey: string;
@@ -249,7 +253,7 @@ async function apiFilesStart(names: ReturnType<typeof apiNames>, { data, user, s
 // the Files library needs.
 export async function apiStart({ port, data, build = false, files = false }: ApiStartOptions): Promise<ApiStack> {
   const names = apiNames(port);
-  const user = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
+  const user = hostUser;
   const folders = { postgres: path.join(data, 'postgres'), storage: path.join(data, 'storage') };
 
   await Promise.all(Object.values(folders).map((folder) => mkdir(folder, { recursive: true, mode: 0o700 })));
@@ -346,6 +350,23 @@ export async function apiStart({ port, data, build = false, files = false }: Api
   };
 }
 
+// PHP of the API image on the source, placed beside the i18n messages as in the repo, with the output on this terminal:
+// the host needs no PHP.
+async function apiPhp(args: string[], options: string[] = [], env: Record<string, string> = {}): Promise<number> {
+  const run = ['run', '--rm', ...label, '--user', hostUser, '--volume', `${source}:/src/apps/api`,
+    '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`, '--workdir', '/src/apps/api', ...options, API.image, 'php', ...args];
+
+  await Promise.all([
+    apiImage('api', false),
+    apiVendor(hostUser),
+  ]);
+
+  return new Promise<number>((done) => {
+    spawn('docker', run, { env: { ...process.env, ...env }, stdio: 'inherit' })
+      .on('close', (code) => done(code ?? 1));
+  });
+}
+
 function apiOptions(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
@@ -364,6 +385,40 @@ function apiOptions(args: string[]) {
   }
 
   return { port, data: path.resolve(values.data.replace(/^~(?=\/|$)/u, homedir())), files: values.files, positionals };
+}
+
+// Pest on the vinci_test database of this checkout's PostgreSQL, which the suite wipes; the stack it needs is started for
+// the run and stopped after, unless it was already running.
+async function apiTest(): Promise<number> {
+  // Every argument but --port and --data goes to Pest, with or without a `--` before it (`bun run` drops one).
+  const args = process.argv.slice(3);
+  const isOwn = (index: number) => ['--port', '--data'].includes(args[index] ?? '') || ['--port', '--data'].includes(args[index - 1] ?? '');
+  const own = args.filter((_arg, index) => isOwn(index));
+  const pest = args.filter((arg, index) => arg !== '--' && !isOwn(index));
+  const { port, data } = apiOptions(own);
+  const names = apiNames(port);
+  const psql = (statement: string) => apiDocker(['exec', names.postgres, 'psql', '--username', 'postgres', '--no-psqlrc', '--tuples-only', '--no-align', '--command', statement]);
+  const isRunning = (await apiRun('docker', ['container', 'inspect', '--format', '{{.State.Running}}', names.postgres])).stdout.trim() === 'true';
+
+  if (!isRunning) {
+    await mkdir(data, { recursive: true, mode: 0o700 });
+    await apiStart({ port, data: await realpath(data) });
+  }
+
+  try {
+    if ((await psql(`SELECT 1 FROM pg_database WHERE datname = '${API.testDatabase}'`)).trim() === '') {
+      await psql(`CREATE DATABASE ${API.testDatabase}`);
+    }
+
+    // The image's environment holds an install's values (APP_ENV production, the database cache, logs on stderr), which would win over
+    // phpunit.xml's.
+    return await apiPhp(['vendor/bin/pest', ...pest], ['--network', names.network, '--env', 'APP_ENV=testing', '--env', 'CACHE_STORE=array', '--env', 'LOG_CHANNEL=null',
+      '--env', `DB_HOST=${names.postgres}`, '--env', `DB_DATABASE=${API.testDatabase}`, '--env', 'DB_PASSWORD'], { DB_PASSWORD: (await apiSecrets(await realpath(data))).databasePassword });
+  } finally {
+    if (!isRunning) {
+      await apiStop(port);
+    }
+  }
 }
 
 async function apiStartCommand(build: boolean): Promise<void> {
@@ -386,6 +441,14 @@ const commands = {
   build: () => apiStartCommand(true),
   start: () => apiStartCommand(false),
   stop: () => apiStop(apiOptions(process.argv.slice(3)).port),
+  // Laravel Pint, Laravel's preset: bun scripts/api.ts pint [-- --test]
+  pint: async () => {
+    process.exitCode = await apiPhp(['vendor/bin/pint', ...apiOptions(process.argv.slice(3)).positionals]);
+  },
+  // bun scripts/api.ts test [--port <port>] [-- <Pest options>]
+  test: async () => {
+    process.exitCode = await apiTest();
+  },
   // bun scripts/api.ts artisan [--port <port>] -- <command> [arguments]
   artisan: async () => {
     const { port, positionals } = apiOptions(process.argv.slice(3));
@@ -403,6 +466,8 @@ if (import.meta.main) {
   if (!(command in commands)) {
     console.error('Usage: bun scripts/api.ts start|build|stop [--port <API port>] [--data <directory>] [--files]\n'
       + '       bun scripts/api.ts artisan [--port <API port>] -- <artisan command> [arguments]\n'
+      + '       bun scripts/api.ts pint [-- --test]\n'
+      + '       bun scripts/api.ts test [--port <API port>] [-- <Pest options>]\n'
       + `  PostgreSQL takes the port after the API's. Defaults: --port ${API.port} --data ${dataDefault}\n`
       + '  --files  also start the object store, Qdrant, the indexer and the queue worker of the Files library');
     process.exit(1);

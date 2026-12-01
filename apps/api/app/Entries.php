@@ -28,18 +28,21 @@ class Entries extends DataController
                 }
             }
         }
+
         return $rows;
     }
 
     public function show(string $entry, bool $includeArchived = false)
     {
-        $row = DB::table('entries')->where('id', $entry)->when(!$includeArchived, fn ($q) => $q->whereNull('deleted_at'))->firstOrFail();
+        $row = DB::table('entries')->where('id', $entry)->when(! $includeArchived, fn ($q) => $q->whereNull('deleted_at'))->firstOrFail();
+
         return $this->present(collect([$row]))->first();
     }
 
     public function readEntry(Request $request, string $entry)
     {
         $request->validate(['include_archived' => 'sometimes|boolean']);
+
         return $this->show($entry, $request->boolean('include_archived'));
     }
 
@@ -55,7 +58,7 @@ class Entries extends DataController
         abort_unless($field && $field->unique && $value !== null, 422, 'Match requires a non-null, declared unique field.');
         Fields::checkValue($field, $value);
         $props = $this->objectInput($request, 'values');
-        abort_if(property_exists($props, $key) && $props->$key !== $value, 422, 'Match and values disagree.');
+        abort_if(property_exists($props, $key) && $value !== $props->$key, 422, 'Match and values disagree.');
         $props->$key = $value;
         $columns = DB::table(EntryStorage::table($tableKey))->where(EntryStorage::column($key), '=', is_bool($value) ? (int) $value : $value);
         $id = $columns->value('entry_id');
@@ -70,6 +73,7 @@ class Entries extends DataController
         if ($id !== null) {
             return ['outcome' => 'updated', 'entry' => $this->update($body, $id)];
         }
+
         return ['outcome' => 'created', 'entry' => $this->store($body)->getData()];
     }
 
@@ -104,14 +108,14 @@ class Entries extends DataController
             $query->join(EntryStorage::table($tableKey).' as d', 'd.entry_id', '=', 'e.id');
             foreach ($filter as $key => $value) {
                 $field = $fields->get($key);
-                if (!$field || $field->kind === 'relation') {
+                if (! $field || $field->kind === 'relation') {
                     $query->whereRaw('(e.values -> ?::text) = ?::jsonb', [$key, json_encode($value, JSON_THROW_ON_ERROR)]);
                 } else {
                     EntryStorage::filter($query, $field, $value);
                 }
             }
             $sortField = $fields->get($sort);
-        } elseif ((array) $filter || !$systemSort) {
+        } elseif ((array) $filter || ! $systemSort) {
             // A field key may have different kinds, or be an extra, across tables.
             $branches = null;
             $keys = [...array_keys((array) $filter), $sort];
@@ -154,7 +158,7 @@ class Entries extends DataController
             }
             $links->where(function ($pairs) use ($related) {
                 foreach (['outgoing' => ['from_entry_id', 'to_entry_id'], 'incoming' => ['to_entry_id', 'from_entry_id']] as $direction => [$own, $other]) {
-                    if (!isset($related['direction']) || $related['direction'] === $direction) {
+                    if (! isset($related['direction']) || $related['direction'] === $direction) {
                         $pairs->orWhere(fn ($pair) => $pair->whereColumn("r.$own", 'e.id')->where("r.$other", $related['entry_id']));
                     }
                 }
@@ -171,6 +175,7 @@ class Entries extends DataController
         }
         $page = $query->orderBy('e.id')->simplePaginate(50, page: (int) ($data['page'] ?? 1));
         $page->setCollection($this->present($page->getCollection()));
+
         return $this->page($page);
     }
 
@@ -179,12 +184,14 @@ class Entries extends DataController
         $data = $request->validate(['table_key' => ['required', self::KEY], 'name' => 'required|string|max:255']);
         $this->table($data['table_key']);
         $id = DB::table('entries')->insertGetId($data + ['values' => '{}']);
+
         return response()->json($this->patch($request, $id, true), 201);
     }
 
     public function update(Request $request, string $entry)
     {
         $request->validate(['table_key' => 'missing']);
+
         return $this->patch($request, $entry);
     }
 
@@ -213,18 +220,21 @@ class Entries extends DataController
             $affected = array_merge($affected, RelationValues::replace($id, $field, $value));
         }
         RelationValues::checkEntries($affected);
+
         return $this->show($id);
     }
 
     public function destroy(string $entry)
     {
         abort_unless(DB::table('entries')->where('id', $entry)->whereNull('deleted_at')->update(['deleted_at' => now()]), 404);
+
         return response()->noContent();
     }
 
     public function restore(string $entry)
     {
         abort_unless(DB::table('entries')->where('id', $entry)->update(['deleted_at' => null]), 404);
+
         return $this->show($entry);
     }
 }

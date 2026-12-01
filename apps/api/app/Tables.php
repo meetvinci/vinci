@@ -16,6 +16,7 @@ class Tables extends DataController
     {
         $row = $this->table($tableKey);
         $row->fields = Fields::definitions($tableKey)->values();
+
         return $row;
     }
 
@@ -33,6 +34,7 @@ class Tables extends DataController
         $values = $this->metadata($request) + ['table_key' => $key, 'label' => $key, 'plural_label' => $key];
         abort_unless(DB::table('tables')->insertOrIgnore($values), 409, 'Table already exists.');
         EntryStorage::create($key);
+
         return response()->json($this->show($key), 201);
     }
 
@@ -43,6 +45,7 @@ class Tables extends DataController
         if ($values) {
             DB::table('tables')->where('table_key', $tableKey)->update($values);
         }
+
         return $this->show($tableKey);
     }
 
@@ -55,6 +58,7 @@ class Tables extends DataController
         DB::statement('DROP TABLE '.EntryStorage::sqlTable($tableKey));
         DB::table('fields')->where('table_key', $tableKey)->delete();
         DB::table('tables')->where('table_key', $tableKey)->delete();
+
         return response()->noContent();
     }
 }

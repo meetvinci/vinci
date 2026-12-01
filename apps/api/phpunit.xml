@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <!-- A key for the tests alone. -->
+        <env name="APP_KEY" value="base64:dmluY2ktYXBpLXRlc3RzLW9ubHktbm8tc2VjcmV0ISE="/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="API_INTERNAL_TOKEN" value="internal-token-for-tests"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <!-- PostgreSQL, as in an install: the API uses schemas, advisory locks and jsonb. The suite wipes this
+             database, so it runs only on one named vinci_test (tests/TestCase.php). -->
+        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="DB_DATABASE" value="vinci_test"/>
+        <env name="DB_USERNAME" value="postgres"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- The login's session as in the image: rows in PostgreSQL behind the vinci_session cookie. -->
+        <env name="SESSION_DRIVER" value="database"/>
+        <env name="SESSION_COOKIE" value="vinci_session"/>
+    </php>
+</phpunit>

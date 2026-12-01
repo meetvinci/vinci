@@ -16,6 +16,7 @@ class RelationValues
     public static function links(int $id, object $field): Builder
     {
         [$own, $other] = self::ends($field);
+
         return DB::table('relations as r')->join('entries as target', 'target.id', '=', "r.$other")
             ->where("r.$own", $id)->where('r.label', $field->settings->label);
     }
@@ -26,7 +27,7 @@ class RelationValues
         abort_if((clone $links)->where('target.table_key', '!=', $field->settings->target_table_key)->exists(),
             422, "Incorrect target table for {$field->field_key}.");
         $count = $links->count();
-        abort_if((!$field->settings->many && $count > 1) || ($field->required && $count === 0),
+        abort_if((! $field->settings->many && $count > 1) || ($field->required && $count === 0),
             422, "Incorrect number of links for {$field->field_key}.");
     }
 
@@ -37,6 +38,7 @@ class RelationValues
             foreach ($ids as $id) {
                 $deferred[$id] = request()->attributes->get('batch_operation');
             }
+
             return;
         }
         foreach (DB::table('entries')->whereIntegerInRaw('id', array_unique($ids))->get() as $entry) {
@@ -61,6 +63,7 @@ class RelationValues
         foreach ($ids as $target) {
             DB::table('relations')->insertOrIgnore([$own => $id, $other => $target, 'label' => $field->settings->label]);
         }
+
         return array_merge($previous, $ids);
     }
 

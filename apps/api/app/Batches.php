@@ -28,6 +28,7 @@ class Batches extends DataController
             abort_if($size + 16 > self::BYTES, 413, 'Batch result exceeds 1 MiB. Request fewer reads.');
             $results[] = $item;
         }
+
         return ['results' => $results];
     }
 
@@ -41,12 +42,13 @@ class Batches extends DataController
         $receipt = DB::table('batch_receipts')->where(['user_id' => $owner, 'key' => $key])->first();
         if ($receipt) {
             abort_unless(hash_equals($receipt->digest, $digest), 409, 'This idempotency key belongs to another payload.');
+
             return ['results' => json_decode($receipt->result, flags: JSON_THROW_ON_ERROR)];
         }
 
         $results = [];
         $ids = [];
-        $affected = new ArrayObject();
+        $affected = new ArrayObject;
         request()->attributes->set('batch_relation_checks', $affected);
         try {
             // Allocate all entry IDs before applying links, including links between new required peers.
@@ -56,7 +58,7 @@ class Batches extends DataController
                     $args = clone $op->args;
                     $producer = in_array($op->op, ['create_entry', 'upsert_entry'], true);
                     $schema = in_array($definition[1], [Tables::class, Fields::class], true);
-                    if ($phase === 'schema' && !$schema || $phase === 'entry' && !$producer || $phase === 'links' && $schema) {
+                    if ($phase === 'schema' && ! $schema || $phase === 'entry' && ! $producer || $phase === 'links' && $schema) {
                         continue;
                     }
                     request()->attributes->set('batch_operation', $where);
@@ -64,7 +66,7 @@ class Batches extends DataController
                         unset($args->related);
                     } elseif ($phase === 'links') {
                         if ($producer) {
-                            if (!isset($op->args->related)) {
+                            if (! isset($op->args->related)) {
                                 continue;
                             }
                             $definition = $this->catalog()['update_entry'];
@@ -118,6 +120,7 @@ class Batches extends DataController
         $results = array_values($results);
         DB::table('batch_receipts')->insert(['user_id' => $owner, 'key' => $key, 'digest' => $digest,
             'result' => json_encode($results, JSON_THROW_ON_ERROR), 'expires_at' => now()->addDay()]);
+
         return ['results' => $results];
     }
 
@@ -135,26 +138,28 @@ class Batches extends DataController
         $items = [];
         $refs = [];
         foreach ($ops as $i => $op) {
-            abort_unless(is_object($op) && !array_diff(array_keys((array) $op), ['op', 'ref', 'args']), 422, "Invalid operations.$i. Supply op, ref and args.");
+            abort_unless(is_object($op) && ! array_diff(array_keys((array) $op), ['op', 'ref', 'args']), 422, "Invalid operations.$i. Supply op, ref and args.");
             $name = $op->op ?? null;
             abort_unless(is_string($name) && isset($catalog[$name]) && $catalog[$name][1] !== self::class
                 && DataOperations::readOnly($name) === $read, 422, "Invalid operations.$i.op for this batch.");
             abort_unless(is_string($op->ref ?? null) && preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/D', $op->ref)
-                && !isset($refs[$op->ref]), 422, "Supply a unique operations.$i.ref.");
+                && ! isset($refs[$op->ref]), 422, "Supply a unique operations.$i.ref.");
             $refs[$op->ref] = true;
             abort_unless(is_object($op->args ?? null), 422, "Supply an object for operations.$i.args.");
             $items[] = [$catalog[$name], $op];
         }
+
         return $items;
     }
 
     private function resolve(mixed $value, array $ids, string $path): mixed
     {
-        if (!is_object($value)) {
+        if (! is_object($value)) {
             return $value;
         }
         abort_unless(count((array) $value) === 1 && is_string($value->ref ?? null) && isset($ids[$value->ref]),
             422, "Unknown entry reference at $path.");
+
         return $ids[$value->ref];
     }
 
