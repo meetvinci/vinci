@@ -77,16 +77,9 @@ class DataModelTool extends Tool
 
     public function toArray(): array
     {
-        $properties = $required = [];
-        foreach ($this->arguments() as $place => $specs) {
-            foreach ($specs as $spec) {
-                $key = rtrim($spec, '!');
-                $properties[$key] = $this->argument($key);
-                if ($place === 'path' || str_ends_with($spec, '!')) {
-                    $required[] = $key;
-                }
-            }
-        }
+        $specs = $this->specs();
+        $properties = array_map(fn (string $key) => $this->argument($key), array_combine(array_keys($specs), array_keys($specs)));
+        $required = array_keys(array_filter($specs, fn (array $spec) => $spec[1]));
         $read = in_array($this->name, self::READ_ONLY, true);
         $tool = parent::toArray();
         $tool['inputSchema'] = ['type' => 'object', 'properties' => (object) $properties, 'additionalProperties' => false];
@@ -103,47 +96,45 @@ class DataModelTool extends Tool
         return $tool;
     }
 
-    /** @return array{path: list<string>, query: list<string>, body: list<string>} */
-    private function arguments(): array
+    /** @return array<string, array{'path'|'query'|'body', bool}> each argument's place, and whether it is required */
+    private function specs(): array
     {
-        return array_map(fn (string $place) => array_values(array_filter(explode(' ', $this->tool[$place] ?? ''))), ['path' => 'path', 'query' => 'query', 'body' => 'body']);
+        $specs = [];
+        foreach (['path', 'query', 'body'] as $place) {
+            foreach (array_filter(explode(' ', $this->tool[$place] ?? '')) as $spec) {
+                $specs[rtrim($spec, '!')] = [$place, $place === 'path' || str_ends_with($spec, '!')];
+            }
+        }
+
+        return $specs;
     }
 
     private function run(object $input): mixed
     {
-        $arguments = $this->arguments();
-        $names = array_map(fn (string $spec) => rtrim($spec, '!'), array_merge(...array_values($arguments)));
-        $unknown = array_diff(array_keys((array) $input), $names);
+        $specs = $this->specs();
+        $unknown = array_diff(array_keys((array) $input), array_keys($specs));
         abort_if($unknown !== [], 422, 'Unknown arguments: '.implode(', ', $unknown));
-        foreach ([...$arguments['path'], ...$arguments['query'], ...$arguments['body']] as $spec) {
-            $key = rtrim($spec, '!');
-            abort_if((in_array($spec, $arguments['path'], true) || str_ends_with($spec, '!')) && ! isset($input->$key), 422, "Supply $key.");
+        $in = fn (string $place) => array_keys(array_filter($specs, fn (array $spec) => $spec[0] === $place));
+        foreach ($specs as $key => [, $required]) {
+            abort_if($required && ! isset($input->$key), 422, "Supply $key.");
         }
 
         $parameters = [];
-        foreach ($arguments['path'] as $key) {
-            $value = $input->$key;
-            abort_unless(is_string($value) || is_int($value), 422, "Send $key as text.");
-            $parameters[] = (string) $value;
+        foreach ($in('path') as $key) {
+            abort_unless(is_string($input->$key) || is_int($input->$key), 422, "Send $key as text.");
+            $parameters[] = (string) $input->$key;
         }
         if ($this->name === 'get_schema') {
             return $this->tables($input->tables ?? null);
         }
-        $query = [];
-        foreach ($arguments['query'] as $key) {
+        $query = ($input->counts ?? false) === true ? ['meta' => '*'] : [];
+        foreach (array_diff($in('query'), ['counts']) as $key) {
             if (isset($input->$key)) {
-                $query[$key] = match ($key) {
-                    'filter' => json_encode($input->filter, JSON_THROW_ON_ERROR),
-                    'counts' => null,
-                    default => $input->$key,
-                };
+                $query[$key] = $key === 'filter' ? json_encode($input->filter, JSON_THROW_ON_ERROR) : $input->$key;
             }
         }
-        if (($input->counts ?? false) === true) {
-            $query['meta'] = '*';
-        }
-        if ($arguments['body'] !== [] || $arguments['query'] !== []) {
-            array_unshift($parameters, DataTool::request(array_filter($query, fn ($value) => $value !== null), $this->body($input, $arguments['body'])));
+        if ($in('body') !== [] || $in('query') !== []) {
+            array_unshift($parameters, DataTool::request($query, $this->body($input, $in('body'))));
         }
 
         [$controller, $method] = $this->tool['call'];
@@ -156,17 +147,18 @@ class DataModelTool extends Tool
     }
 
     // The route's body: the argument named `whole` when it is sent, else an object of the body arguments sent.
-    private function body(object $input, array $specs): mixed
+    private function body(object $input, array $keys): mixed
     {
-        if ($specs === []) {
+        if ($keys === []) {
             return null;
         }
         $whole = $this->tool['whole'] ?? null;
-        $sent = array_intersect_key((array) $input, array_flip(array_map(fn (string $spec) => rtrim($spec, '!'), $specs)));
+        $sent = array_intersect_key((array) $input, array_flip($keys));
         if ($whole !== null && isset($input->$whole)) {
             abort_if(count($sent) > 1, 422, 'Send '.implode(' and ', array_keys(array_diff_key($sent, [$whole => true]))).", or $whole, not both.");
+            abort_unless(is_array($input->$whole), 422, "Send $whole as a list.");
 
-            return $this->name === 'reorder_fields' && is_array($input->fields)
+            return $this->name === 'reorder_fields'
                 ? array_map(fn ($field, int $index) => ['field' => $field, 'meta' => ['sort' => $index + 1]], $input->fields, array_keys($input->fields))
                 : $input->$whole;
         }
@@ -214,7 +206,7 @@ class DataModelTool extends Tool
             'names' => $meta['translations'] ?? null,
             'note' => $meta['note'] ?? null,
             'hidden' => ($meta['hidden'] ?? false) ?: null,
-            'read_only' => DeclaredTables::find($table['table']) !== null && ! DeclaredTables::find($table['table'])['writable'] ? true : null,
+            'read_only' => (DeclaredTables::find($table['table'])['writable'] ?? true) ? null : true,
         ], fn ($value) => $value !== null);
         if (! $withFields) {
             return $answer;

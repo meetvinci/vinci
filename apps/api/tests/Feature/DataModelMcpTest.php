@@ -134,6 +134,8 @@ it('answers each refusal of the API as a tool error with its message and where i
         ->toMatchArray(['status' => 422, 'errors' => ['1.employer.nmae' => ['There is no field nmae in companies.']]])
         ->and(toolRefusal($user, 'update_entries', ['table' => 'contacts', 'keys' => [1], 'entries' => [['id' => 1]]]))
         ->toBe(['status' => 422, 'message' => 'Send keys, or entries, not both.'])
+        ->and(toolRefusal($user, 'create_fields', ['table' => 'contacts', 'fields' => ['field' => 'city', 'type' => 'string']]))
+        ->toBe(['status' => 422, 'message' => 'Send fields as a list.'])
         ->and(DB::table('_companies')->count())->toBe(0);
 });
 
