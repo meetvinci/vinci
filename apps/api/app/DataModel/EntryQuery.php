@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 // `t0`; a filter through a relation opens an `EXISTS` on `t1`, and so on down.
 final class EntryQuery
 {
-    public const MAX_DEPTH = 10;
+    private const MAX_DEPTH = 10;
 
     private const MAX_VALUES = 1000;
 
@@ -155,7 +155,7 @@ final class EntryQuery
 
     // The table a relation field's values are entries of: the linked table, or for a list the table that holds its
     // links (a many to many is a list of junction entries, each with a link to one).
-    public function target(Link $link): Table
+    private function target(Link $link): Table
     {
         return $this->overview->table($link->kind === 'm2o' ? $link->table : $link->manyTable);
     }
@@ -271,7 +271,7 @@ final class EntryQuery
         return new Field($field->table, $field->field, 'text', ['is_nullable' => true], null);
     }
 
-    public static function escapeLike(string $value): string
+    private static function escapeLike(string $value): string
     {
         return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }

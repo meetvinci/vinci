@@ -47,9 +47,11 @@ final class EntryWriter
             return $query->getConnection()->selectFromWriteConnection($query->getGrammar()->compileInsertGetId($query, $row, $primaryKey),
                 $query->cleanBindings(array_values($row)))[0]->{$primaryKey};
         });
-        // A key written by hand to an auto-increment column moves its sequence past it, so the next entry's is free.
+        // A key written by hand to an auto-increment column moves its sequence past it, so the next entry's is free;
+        // the sequence never moves back.
         if (isset($row[$primaryKey]) && $table->field($primaryKey)->schema['has_auto_increment']) {
-            DB::select('SELECT setval(pg_get_serial_sequence(?, ?), ?)', [$table->physical, $primaryKey, DB::table($table->physical)->max($primaryKey)]);
+            DB::select('SELECT setval(s.sequence, GREATEST(?, COALESCE(pg_sequence_last_value(s.sequence), 1))) FROM (SELECT pg_get_serial_sequence(?, ?)::regclass AS sequence) s WHERE s.sequence IS NOT NULL',
+                [$key, $table->physical, $primaryKey]);
         }
         foreach ($lists as $field => $value) {
             $this->list($table->field($field)->link, $key, $value, self::at($path, $field));

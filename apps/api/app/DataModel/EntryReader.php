@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 // key is always fetched and returned only when asked for. A nested list holds at most 100 entries per parent.
 final class EntryReader
 {
-    public const PER_PARENT = 100;
+    private const PER_PARENT = 100;
 
     // Keys per `IN` list, well within PostgreSQL's 65,535 bindings per statement.
     private const CHUNK = 5000;

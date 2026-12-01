@@ -420,7 +420,10 @@ it('answers what only the database refuses: an empty required column, a value to
 it('moves the sequence past a key written by hand', function () {
     addTable('notes', [['field' => 'text', 'type' => 'text']]);
 
+    // A key below the sequence's start, then one ahead of it, then one behind it: the sequence only moves forward.
+    createEntry('notes', ['id' => -5, 'text' => 'below']);
     createEntry('notes', ['id' => 10, 'text' => 'by hand']);
+    createEntry('notes', ['id' => 3, 'text' => 'behind']);
     expect(createEntry('notes', ['text' => 'next'])['id'])->toBe(11);
     $this->postJson('/api/entries/notes', ['id' => 11])->assertConflict()->assertJsonPath('errors', ['id' => ['This value is taken.']]);
 });
