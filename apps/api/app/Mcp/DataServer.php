@@ -2,8 +2,6 @@
 
 namespace App\Mcp;
 
-use App\DataOperations;
-use App\FileLinks;
 use App\Files;
 use App\FileSearch;
 use Laravel\Mcp\Server;
@@ -14,12 +12,14 @@ class DataServer extends Server
 
     protected string $name = 'Vinci Data';
 
-    protected string $instructions = 'The data model contains tables, fields, entries and relations. Discover table keys with list_tables and field definitions with get_table. Entry and relation IDs are numeric. Use batch_read for independent reads and batch_write for linked mutations.';
+    protected string $instructions = 'Your private Files library: saved originals with tags, indexing status and download links. Find what files say with search_files, browse them with list_files and read one with get_file. File IDs are UUIDs. Files in the trash are left out until restore_files takes them back.';
 
     protected function boot(): void
     {
-        $files = config('files.disk.secret') ? [...Files::OPERATIONS, ...FileSearch::OPERATIONS, ...FileLinks::OPERATIONS] : [];
-        foreach ([...DataOperations::CATALOG, ...$files] as $operation) {
+        if (! config('files.disk.secret')) {
+            return;
+        }
+        foreach ([...Files::OPERATIONS, ...FileSearch::OPERATIONS] as $operation) {
             $this->tools[] = new DataTool($operation);
         }
     }

@@ -25,11 +25,11 @@ class Files extends Controller
     public const OPERATIONS = [
         ['upload_file', self::class, 'upload', '', 'filename! size! tags source', 'Save an original in the private Files library only when the user explicitly asks to upload or save it there. Chat attachments remain conversation-local until requested. PUT the original bytes as application/octet-stream to the returned upload_url with the upload_token as a Bearer token. The transfer returns the saved file and queues indexing.'],
         ['list_files', self::class, 'index', '', 'tag kind page', 'List your saved files, newest first, with tags, indexing status and download links. Files in the trash are left out. Follow next_page until null.'],
-        ['get_file', self::class, 'show', 'file_id', '', 'Read one saved file by ID: its status, the entries it is linked to, the entry values that came from it and similar files.'],
+        ['get_file', self::class, 'show', 'file_id', '', 'Read one saved file by ID: its status, tags, notes and similar files.'],
         ['rename_file', self::class, 'update', 'file_id', 'name!', 'Rename one saved file. Keep its extension.'],
         ['set_file_tags', self::class, 'update', 'file_id', 'tags!', 'Replace the tags on one of your saved files.'],
-        ['trash_files', self::class, 'trash', '', 'file_ids!', 'Move saved files to the trash, where lists, search and entries no longer show them. Only the user can delete them for good. Returns the files, whose IDs restore_files takes.'],
-        ['restore_files', self::class, 'restore', '', 'file_ids!', 'Take files out of the trash with their tags and links.'],
+        ['trash_files', self::class, 'trash', '', 'file_ids!', 'Move saved files to the trash, where lists and search no longer show them. Only the user can delete them for good. Returns the files, whose IDs restore_files takes.'],
+        ['restore_files', self::class, 'restore', '', 'file_ids!', 'Take files out of the trash with their tags.'],
         ['retry_file_index', self::class, 'retry', '', 'file_id!', 'Retry indexing a file whose indexing failed.'],
     ];
 
@@ -47,7 +47,7 @@ class Files extends Controller
 
     private const PASSAGES = 50;
 
-    // Which bot and chat a file or value came from: only the user's daemon may say so, never the model or a browser.
+    // Which bot and chat a file came from: only the user's daemon may say so, never the model or a browser.
     public static function sourceRules(): array
     {
         if (Auth::getDefaultDriver() !== 'daemon') {
@@ -160,12 +160,9 @@ class Files extends Controller
     public function show(string $id): array
     {
         $file = LibraryFile::active()->findOrFail($id);
-        $entries = LibraryFile::entries([$id])->orderBy('l.created_at')->orderBy('e.id')->get()
-            ->map(fn ($row) => collect($row)->except('file_id', 'created_at'));
         $similar = app(FileIndex::class)->similar($file);
 
-        return ['entries' => $entries] + LibraryFile::present([$file])[0] + [
-            'value_sources' => ValueSources::current(fn ($q) => $q->where('s.file_id', $id)),
+        return LibraryFile::present([$file])[0] + [
             'similar' => LibraryFile::present(LibraryFile::active()->whereKey($similar)->get()->sortBy(fn ($row) => array_search($row->id, $similar, true))),
         ];
     }
