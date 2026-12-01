@@ -3,7 +3,9 @@
 namespace App\Mcp;
 
 use App\DataOperations;
+use App\FileLinks;
 use App\Files;
+use App\FileSearch;
 use Laravel\Mcp\Server;
 
 class DataServer extends Server
@@ -14,7 +16,7 @@ class DataServer extends Server
 
     protected function boot(): void
     {
-        $files = config('files.disk.secret') ? Files::OPERATIONS : [];
+        $files = config('files.disk.secret') ? [...Files::OPERATIONS, ...FileSearch::OPERATIONS, ...FileLinks::OPERATIONS] : [];
         foreach ([...DataOperations::CATALOG, ...$files] as $operation) {
             $this->tools[] = new DataTool($operation);
         }

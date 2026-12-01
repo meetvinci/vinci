@@ -23,6 +23,8 @@ class PurgeFiles extends Command
         DB::transaction(function () use ($owner, $index) {
             DB::statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 1))', [$owner]);
             abort_if(Daemon::query()->where('slug', $owner)->whereNull('removed_at')->exists(), 409, 'Remove the workspace before purging it.');
+            // An index job's next write waits for this, then finds the file gone.
+            LibraryFile::where('owner', $owner)->orderBy('id')->lockForUpdate()->pluck('id');
             $index->purge($owner);
             LibraryFile::disk()->deleteDirectory($owner);
             LibraryFile::where('owner', $owner)->delete();

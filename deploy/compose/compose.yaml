@@ -220,7 +220,9 @@ services:
     stop_signal: SIGTERM
     stop_grace_period: 2m
     image: ${VINCI_REGISTRY:-}vinci-api:${VINCI_TAG}
-    command: [php, artisan, queue:work, database, --queue=files, --timeout=3600, --sleep=2]
+    # The only worker of this queue: a file whose job a stop cut off is read again at once, not after the retry below. A
+    # job outlives a 45-minute transcription and holds the word boxes of 100 pages.
+    command: [sh, -c, 'php artisan vinci:resume-indexing && exec php -d memory_limit=512M artisan queue:work database --queue=files --timeout=7200 --memory=256 --sleep=2']
     depends_on:
       api:
         condition: service_healthy
@@ -236,7 +238,7 @@ services:
       DB_DATABASE: vinci
       DB_USERNAME: vinci
       DB_PASSWORD: ${VINCI_DB_PASSWORD}
-      DB_QUEUE_RETRY_AFTER: 3660
+      DB_QUEUE_RETRY_AFTER: 7260
       QUEUE_FAILED_DRIVER: 'null'
       FILES_S3_SECRET: ${FILES_S3_SECRET}
     networks: [api, objects, file-search]
