@@ -199,7 +199,9 @@ services:
     init: true
     restart: unless-stopped
     logging: *logging
-    mem_limit: 2g
+    # The embedding model stays loaded; the one file being read adds up to 2.6 GB for a 100-page layout, or about 2 GB
+    # for a photo's caption, until its process ends.
+    mem_limit: 4g
     cpus: 2
     pids_limit: 128
     cap_drop: [ALL]

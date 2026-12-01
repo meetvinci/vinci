@@ -1,7 +1,9 @@
-"""Private file preparation and embedding endpoints."""
+"""Private file preparation, rendering and embedding endpoints."""
 
 import json
 import os
+import select
+import socket
 import threading
 from urllib.parse import unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,13 +23,22 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def send_json(self, code, body):
-        encoded = json.dumps(body, allow_nan=False, ensure_ascii=False).encode()
+        self.send_body(code, "application/json", json.dumps(body, allow_nan=False, ensure_ascii=False).encode())
+
+    def send_body(self, code, content_type, encoded):
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(encoded)
+
+    def abandoned(self):
+        """Whether the caller is gone: it sends nothing after its file, so its connection is only readable at its end."""
+        try:
+            return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def do_GET(self):
         if self.path != "/health":
@@ -37,20 +48,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.connection.settimeout(125)
-        if self.path not in {"/v1/prepare", "/v1/embed"}:
+        if self.path not in {"/v1/prepare", "/v1/render", "/v1/embed"}:
             return self.send_json(404, {"message": "Unknown endpoint."})
         if not self.requests.acquire(blocking=False):
             return self.send_json(503, {"message": "Runtime request limit reached. Retry shortly."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            prepare = self.path == "/v1/prepare"
-            if not 0 < length <= (MAX_INPUT if prepare else MAX_EMBED_REQUEST):
+            embed = self.path == "/v1/embed"
+            if not 0 < length <= (MAX_EMBED_REQUEST if embed else MAX_INPUT):
                 raise RequestError("Request exceeds its size bound.", 413)
-            if prepare:
+            if not embed:
                 raw = self.rfile.read(length)
                 if len(raw) != length:
                     raise RequestError("Incomplete file.")
-                result = self.runtime.prepare(raw, unquote(self.headers.get("X-File-Name", "")), self.headers.get_content_type())
+                file = (raw, unquote(self.headers.get("X-File-Name", "")), self.headers.get_content_type(), self.abandoned)
+                if self.path == "/v1/render":
+                    return self.send_body(200, "application/zip", self.runtime.render(*file, self.headers.get("X-Frame-Times", "")))
+                result = self.runtime.prepare(*file)
             else:
                 if self.headers.get_content_type() != "application/json":
                     raise RequestError("Expected application/json.", 415)
