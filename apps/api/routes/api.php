@@ -1,5 +1,6 @@
 <?php
 
+use App\DataModel\EntriesController;
 use App\DataModel\FieldsController;
 use App\DataModel\RelationsController;
 use App\DataModel\SchemaController;
@@ -55,5 +56,15 @@ Route::middleware(['web', 'auth', 'can:user'])->where(['table' => '[a-z][a-z0-9_
         Route::get('{table}', [RelationsController::class, 'ofTable']);
         Route::get('{table}/{field}', [RelationsController::class, 'show']);
         Route::patch('{table}/{field}', [RelationsController::class, 'update']);
+    });
+    // `{id}` is any primary key value: the controller reads it as the table's key type, and binds it.
+    Route::prefix('entries/{table}')->group(function () {
+        Route::get('/', [EntriesController::class, 'index']);
+        Route::post('/', [EntriesController::class, 'store']);
+        Route::patch('/', [EntriesController::class, 'updateMany']);
+        Route::delete('/', [EntriesController::class, 'destroyMany']);
+        Route::get('{id}', [EntriesController::class, 'show']);
+        Route::patch('{id}', [EntriesController::class, 'update']);
+        Route::delete('{id}', [EntriesController::class, 'destroy']);
     });
 });
