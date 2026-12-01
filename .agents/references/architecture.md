@@ -228,19 +228,22 @@ The Laravel API. A `daemons` row is the unit: one per user's daemon, plus `templ
 ```
 apps/api/
 ├── routes/web.php                      login (/auth/*) and every /internal/* route for the hub and daemons
-├── routes/api.php                      files for the signed-in browser (/api/*)
+├── routes/api.php                      files and the data model's tables and fields for the signed-in browser (/api/*)
 ├── routes/ai.php                       the data MCP server: /mcp (OAuth) and /internal/mcp (daemon)
 ├── app/Http/Controllers/               login, session, users, admins, hub state, audit, OAuth apps
 ├── app/Http/Middleware/                InternalToken, DaemonToken, ReadSession, UsersOnly
 ├── app/DaemonStore/                    one controller per daemon table, on DB::table, plus GlobalSettings
 ├── app/Accounts/                       users, admins, daemons, sessions and tokens
 ├── app/*.php                           files: the library, its index and search
+├── app/DataModel/                      tables and fields: names, declared tables, the schema reader, the structure lock, controllers
 ├── app/Mcp/                            the data MCP server and its tools
 ├── app/Models/                         Eloquent models: User, Daemon, DaemonSection, AuditEntry, StartSync, LibraryFile
 ├── app/Jobs/  app/Console/Commands/    the indexing job; vinci:* commands the provisioner and dev scripts run
 ├── database/migrations/                the schema
 └── tests/Feature/                       Pest tests of behaviour through HTTP (`bun run test:api`)
 ```
+
+The data model's tables are real PostgreSQL tables in `public`, named `_<table key>`, with real columns, keys and foreign keys. `SchemaReader` reads them from the catalog in three queries for every table at once (columns, single-column indexes, single-column foreign keys), and overlays the metadata rows of `data_tables`, `data_fields` and `data_relations`, which hold only presentation and behaviour: a `_` table or column with no row still appears, with `meta: null`. It is built once per request. `Structure` runs every structure change in one transaction under an exclusive PostgreSQL advisory lock, with its DDL and metadata rows together; reads take the shared lock. `Names` is the only place that builds a physical table, constraint or index name. `DeclaredTables` maps API keys to application tables: `users` (`id`, `name`, read-only), whose structure never changes. On the wire every table name is the API key.
 
 ### apps/indexer
 

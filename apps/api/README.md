@@ -53,6 +53,28 @@ who is refused, what is revoked), never the code's internals, so it holds while 
 
 Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the Files routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof.
 
+### Data model: tables and fields
+
+Every table is a real PostgreSQL table in `public` named `_<key>`, read from the catalog; `data_tables`,
+`data_fields` and `data_relations` add only presentation and behaviour (`app/DataModel/`). A table made by hand as
+`_<key>` with a single-column primary key appears too. `users` is declared in code with `id` and `name`, read-only, and
+refuses structure changes. Every route needs a signed-in user with an active personal space (the `user` Gate) and
+answers `{"data": …}`. Names: table key `^[a-z][a-z0-9_]{0,61}$`, field key `^[a-z][a-z0-9_]{0,62}$`, not a
+PostgreSQL system column. A change of structure is all or nothing; existing entries that refuse it are a 409.
+
+| Method and path (under `/api`) | Input or result |
+|---|---|
+| GET /schema | Every table with its fields, and the relations. |
+| GET /tables, GET /tables/{table} | The tables; one table with its fields. |
+| POST /tables | `table`, `meta`, `primary_key` (`{field, type}`: `integer` (default), `bigInteger`, `uuid`, `string`), `fields`, `optional_fields` (`archive`, `sort`, `date_created`, `date_updated`, each the field's key). 201. |
+| PATCH /tables/{table} | `meta`. The key never changes. |
+| PATCH /tables | `[{table, meta: {sort}}]`: the sidebar order. |
+| DELETE /tables/{table} | 204. 409 with `fields` while another table links to it. |
+| POST /fields/{table} | One field or a list: `{field, type, schema?, meta?}`. 201. |
+| PATCH /fields/{table}/{field} | `meta`, and `schema`: `is_nullable`, `default_value`, `max_length`, `is_unique`, `is_indexed`. Key and type never change. |
+| PATCH /fields/{table} | `[{field, meta: {sort}}]`. |
+| DELETE /fields/{table}/{field} | 204. Not the primary key. |
+
 ## MCP
 
 Connect an external client to `https://<install-host>/mcp`. Approve access in the browser and disconnect individual clients at `/oauth/apps`. The server offers the nine Files tools below; the same tools run behind the private bot endpoint.
