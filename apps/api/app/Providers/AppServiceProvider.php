@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\DataModel\SchemaReader;
 use App\Models\Daemon;
 use Carbon\CarbonInterval;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
         // Nothing uses the device-code grant. Passport registers its /oauth/device routes when it boots, before this
         // provider does, so it is turned off here.
         Passport::$deviceCodeGrantEnabled = false;
+        // The data model's overview is read once per request, and again after a structure change.
+        $this->app->scoped(SchemaReader::class);
     }
 
     public function boot(): void
