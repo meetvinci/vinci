@@ -46,7 +46,7 @@ class DataModelTool extends Tool
         'get_entry' => ['call' => [EntriesController::class, 'show'], 'path' => 'table key', 'query' => 'fields',
             'description' => 'Read one entry by its primary key.'],
         'create_entries' => ['call' => [EntriesController::class, 'store'], 'path' => 'table', 'query' => 'fields', 'body' => 'entries!', 'whole' => 'entries',
-            'description' => 'Create entries, all or none, with the entries they link to, and answer them in the order sent. Leave out the primary key unless the table\'s is written by hand. Example: {"table": "contacts", "entries": [{"name": "Ada", "employer": 3}, {"name": "Bo", "employer": {"name": "Initech"}}]}'],
+            'description' => 'Create entries, all or none, with the entries they link to, and answer them in the order sent. Leave out the primary key unless the table\'s is written by hand; such a key cannot contain a slash or be a dot or two dots. Example: {"table": "contacts", "entries": [{"name": "Ada", "employer": 3}, {"name": "Bo", "employer": {"name": "Initech"}}]}'],
         'update_entries' => ['call' => [EntriesController::class, 'updateMany'], 'path' => 'table', 'query' => 'fields', 'body' => 'keys data entries', 'whole' => 'entries',
             'description' => 'Change entries, all or none: keys with data applies the same changes to each ({"keys": [1, 2], "data": {"city": "Paris"}}); entries is a list where each carries its primary key with its own changes. Only the fields sent change. Answers the entries.'],
         'delete_entries' => ['call' => [EntriesController::class, 'destroyMany'], 'path' => 'table', 'body' => 'keys!', 'whole' => 'keys',

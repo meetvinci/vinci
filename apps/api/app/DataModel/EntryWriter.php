@@ -41,6 +41,10 @@ final class EntryWriter
         }
 
         $primaryKey = $table->primaryKey;
+        // A text key is a segment of the entry's URL: one with `/`, or `.` or `..`, could never be addressed.
+        if (is_string($row[$primaryKey] ?? null) && (str_contains($row[$primaryKey], '/') || in_array($row[$primaryKey], ['.', '..'], true))) {
+            Values::refuse(self::at($path, $primaryKey), 'A key cannot contain / or be . or ..: the entry could not be addressed.');
+        }
         $key = $this->guard($table, $path, function () use ($table, $row, $primaryKey) {
             $query = DB::table($table->physical);
 

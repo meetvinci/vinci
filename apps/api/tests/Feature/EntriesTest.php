@@ -477,16 +477,28 @@ it('changes and deletes several entries at once, and a failure on the last leave
 it('reads and writes a table made by hand, with a text key', function () {
     DB::statement('CREATE TABLE _codes (code varchar(10) PRIMARY KEY, label text, made timestamp with time zone DEFAULT now())');
 
-    $made = createEntry('codes', ['code' => 'ab/1', 'label' => 'One']);
-    expect($made)->toMatchArray(['code' => 'ab/1', 'label' => 'One'])->and($made['made'])->not->toBeNull();
+    $made = createEntry('codes', ['code' => 'ab-1', 'label' => 'One']);
+    expect($made)->toMatchArray(['code' => 'ab-1', 'label' => 'One'])->and($made['made'])->not->toBeNull();
     createEntry('codes', ['code' => '42', 'label' => 'Two']);
     $this->getJson('/api/entries/codes/42')->assertOk()->assertJsonPath('data.label', 'Two');
     $this->patchJson('/api/entries/codes/42', ['label' => 'Changed'])->assertOk()->assertJsonPath('data.label', 'Changed');
     $this->getJson('/api/entries/codes/'.str_repeat('x', 11))->assertNotFound();
     $this->postJson('/api/entries/codes', ['label' => 'no key'])->assertUnprocessable()->assertJsonValidationErrors(['code']);
     $this->deleteJson('/api/entries/codes/42')->assertNoContent();
-    expect(DB::table('_codes')->pluck('code')->all())->toBe(['ab/1']);
+    expect(DB::table('_codes')->pluck('code')->all())->toBe(['ab-1']);
 });
+
+it('refuses a text key that its URL could not address: one with a slash, or a dot or two', function (string $code) {
+    DB::statement('CREATE TABLE _codes (code varchar(10) PRIMARY KEY)');
+    addTable('things');
+    addRelation(['kind' => 'o2m', 'table' => 'things', 'field' => 'codes', 'related_table' => 'codes', 'related_field' => 'thing']);
+
+    $this->postJson('/api/entries/codes', ['code' => $code])->assertUnprocessable()->assertJsonValidationErrors(['code']);
+    $this->postJson('/api/entries/codes', [['code' => 'fine'], ['code' => $code]])->assertUnprocessable()->assertJsonValidationErrors(['1.code']);
+    $this->postJson('/api/entries/things', ['codes' => ['create' => [['code' => $code]]]])->assertUnprocessable()->assertJsonValidationErrors(['codes.create.0.code']);
+    expect(DB::table('_codes')->count())->toBe(0)->and(DB::table('_things')->count())->toBe(0);
+    createEntry('codes', ['code' => 'a.b']);
+})->with(['a/b', '/', '.', '..']);
 
 it('refuses entries to a guest and to an account without an active personal space', function () {
     addTable('notes');
