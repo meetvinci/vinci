@@ -195,6 +195,7 @@ export type RuntimeModelParams = Pick<RuntimeBotParams, 'modelProvider' | 'model
 
 export interface RuntimeBotBinding extends PiDurableTypes.JsonObject {
   conversationId: PiDurableTypes.ConversationId | null;
+  botName: string;
 }
 
 export interface RuntimeConversationParams {

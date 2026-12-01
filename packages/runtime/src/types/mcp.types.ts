@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { McpAuthService } from '../services/mcp-auth/mcp-auth.service';
 import type { runtimeEnvNative } from '../services/runtime/runtime-env.utils';
 import type { RuntimeSandboxCommand } from './runtime-sandbox.types';
-import type { ToolRegistration } from '@earendil-works/pi-durable';
+import type { Context } from '@earendil-works/chord/context';
+import type { JsonObject, ToolExecutionApi, ToolRegistration } from '@earendil-works/pi-durable';
 import type * as PiMcpTypes from '@earendil-works/pi-mcp';
 import type { McpCatalog } from '@repo/contracts/universal';
 import type { Socket } from 'node:net';
@@ -27,6 +28,20 @@ export type McpSandboxSpawn = (command: RuntimeSandboxCommand) => Promise<Socket
 
 export const mcpUploadPath = z.string().min(1);
 export const mcpUploadTicket = z.object({ result: z.object({ upload_token: z.string() }) });
+
+export interface McpUploadParams {
+  args: JsonObject;
+  api: ToolExecutionApi;
+  context: Context;
+  options: NonNullable<Parameters<PiMcpTypes.McpClient['callTool']>[2]>;
+}
+
+export interface McpUploadSource {
+  bot_id: string;
+  bot_name: string;
+  conversation_id: string;
+  conversation_title?: string;
+}
 
 export interface McpContentTarget {
   isDataServer?: boolean;
