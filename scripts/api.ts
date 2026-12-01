@@ -37,6 +37,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const source = path.join(root, 'apps/api');
 const label = ['--label', `vinci.dev.checkout=${root}`];
 const dataDefault = path.join(root, '.local/api');
+// The developer's own uid, so what a container writes in the source or the data folder stays theirs.
+const hostUser = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
 
 interface ApiSecrets {
   appKey: string;
@@ -249,7 +251,7 @@ async function apiFilesStart(names: ReturnType<typeof apiNames>, { data, user, s
 // the Files library needs.
 export async function apiStart({ port, data, build = false, files = false }: ApiStartOptions): Promise<ApiStack> {
   const names = apiNames(port);
-  const user = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
+  const user = hostUser;
   const folders = { postgres: path.join(data, 'postgres'), storage: path.join(data, 'storage') };
 
   await Promise.all(Object.values(folders).map((folder) => mkdir(folder, { recursive: true, mode: 0o700 })));
@@ -346,6 +348,17 @@ export async function apiStart({ port, data, build = false, files = false }: Api
   };
 }
 
+// PHP of the API image on the source, with the output on this terminal: the host needs no PHP.
+async function apiPhp(args: string[], options: string[] = [], env: Record<string, string> = {}): Promise<number> {
+  await Promise.all([apiImage('api', false), apiVendor(hostUser)]);
+
+  return new Promise<number>((done) => {
+    spawn('docker', ['run', '--rm', ...label, '--user', hostUser, '--volume', `${source}:/app`, '--workdir', '/app', ...options, API.image, 'php', ...args],
+      { env: { ...process.env, ...env }, stdio: 'inherit' })
+      .on('close', (code) => done(code ?? 1));
+  });
+}
+
 function apiOptions(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
@@ -386,6 +399,10 @@ const commands = {
   build: () => apiStartCommand(true),
   start: () => apiStartCommand(false),
   stop: () => apiStop(apiOptions(process.argv.slice(3)).port),
+  // Laravel Pint, Laravel's preset: bun scripts/api.ts pint [-- --test]
+  pint: async () => {
+    process.exitCode = await apiPhp(['vendor/bin/pint', ...apiOptions(process.argv.slice(3)).positionals]);
+  },
   // bun scripts/api.ts artisan [--port <port>] -- <command> [arguments]
   artisan: async () => {
     const { port, positionals } = apiOptions(process.argv.slice(3));
@@ -403,6 +420,7 @@ if (import.meta.main) {
   if (!(command in commands)) {
     console.error('Usage: bun scripts/api.ts start|build|stop [--port <API port>] [--data <directory>] [--files]\n'
       + '       bun scripts/api.ts artisan [--port <API port>] -- <artisan command> [arguments]\n'
+      + '       bun scripts/api.ts pint [-- --test]\n'
       + `  PostgreSQL takes the port after the API's. Defaults: --port ${API.port} --data ${dataDefault}\n`
       + '  --files  also start the object store, Qdrant, the indexer and the queue worker of the Files library');
     process.exit(1);

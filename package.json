@@ -213,6 +213,8 @@
     "test:coverage": "vitest run --coverage",
     "lint": "turbo run lint --continue && oxlint scripts -c ./oxlint.config.ts --disable-nested-config && bun run lint:cycles",
     "lint:fix": "turbo run lint:fix --continue && oxlint scripts -c ./oxlint.config.ts --disable-nested-config --fix",
+    "lint:api": "bun scripts/api.ts pint -- --test",
+    "lint:api:fix": "bun scripts/api.ts pint",
     "lint:cycles": "fallow architecture --cycles --fail-on-issues",
     "lint:dead": "fallow dead-code"
   },
