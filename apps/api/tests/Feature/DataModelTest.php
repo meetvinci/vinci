@@ -719,15 +719,40 @@ it('deletes a junction table with the aliases that go through it', function () {
         ->and(DB::table('data_relations')->count())->toBe(0)->and(orphans())->toBe([]);
 });
 
-it('refuses to delete a table linked from another, naming the field to delete, junctions included', function () {
+it('refuses to delete a table linked from another, naming the field to delete', function () {
     blog();
     relate(['kind' => 'm2o', 'table' => 'articles', 'field' => 'author', 'related_table' => 'authors', 'reverse_field' => 'articles']);
-    relate(['kind' => 'm2m', 'table' => 'articles', 'field' => 'tags', 'related_table' => 'tags']);
 
     $this->deleteJson('/api/tables/authors')->assertConflict()->assertJsonPath('fields', [['table' => 'articles', 'field' => 'author']]);
-    $this->deleteJson('/api/tables/tags')->assertConflict()->assertJsonPath('fields', [['table' => 'articles', 'field' => 'tags']]);
-    expect(Schema::hasTable('_authors'))->toBeTrue()->and(Schema::hasTable('_tags'))->toBeTrue()->and(Schema::hasTable('_articles_tags'))->toBeTrue()
-        ->and(fieldRow('authors', 'articles'))->not->toBeNull();
+    expect(Schema::hasTable('_authors'))->toBeTrue()->and(fieldRow('authors', 'articles'))->not->toBeNull();
+});
+
+it('deletes a table a many to many links to, with the junction and the fields on both sides', function (?string $reverse) {
+    blog();
+    relate(['kind' => 'm2m', 'table' => 'articles', 'field' => 'tags', 'related_table' => 'tags', 'reverse_field' => $reverse]);
+
+    $this->deleteJson('/api/tables/tags')->assertNoContent();
+
+    expect(Schema::hasTable('_tags'))->toBeFalse()->and(Schema::hasTable('_articles_tags'))->toBeFalse()
+        ->and(fieldRow('articles', 'tags'))->toBeNull()->and(fieldRow('tags', 'articles'))->toBeNull()
+        ->and(DB::table('data_relations')->count())->toBe(0)->and(orphans())->toBe([]);
+})->with(['without a reverse field' => [null], 'with a reverse field' => ['articles']]);
+
+it('indexes every foreign key column it makes, and the index goes with the column', function () {
+    blog();
+    makeTable('tasks', ['optional_fields' => ['user_created' => 'user_created', 'user_updated' => 'user_updated']]);
+    relate(['kind' => 'm2o', 'table' => 'articles', 'field' => 'author', 'related_table' => 'authors']);
+    relate(['kind' => 'o2m', 'table' => 'authors', 'field' => 'notes', 'related_table' => 'tags', 'related_field' => 'author']);
+    relate(['kind' => 'm2m', 'table' => 'articles', 'field' => 'tags', 'related_table' => 'tags']);
+
+    foreach ([['_articles', 'author'], ['_tags', 'author'], ['_articles_tags', 'articles_id'], ['_articles_tags', 'tags_id'], ['_tasks', 'user_created'], ['_tasks', 'user_updated']] as [$table, $field]) {
+        expect(indexesOn($table, $field))->toBe(['index'])
+            ->and(collect(Schema::getIndexes($table))->pluck('name')->all())->toContain("{$table}_{$field}_index");
+    }
+    expect(fieldOf('articles', 'author')['schema']['is_indexed'])->toBeTrue();
+
+    $this->deleteJson('/api/fields/articles/author')->assertNoContent();
+    expect(collect(Schema::getIndexes('_articles'))->pluck('name')->all())->not->toContain('_articles_author_index');
 });
 
 it('makes a relation in one transaction: a failure leaves nothing behind', function () {

@@ -124,27 +124,30 @@ class TablesController extends Controller
         return ['data' => array_values(array_map(fn (Table $table) => $table->toArray(), $overview->tables))];
     }
 
-    // Refused while another table links to this one: those fields go first. The junction tables of its many to many
-    // fields go with it, with the aliases on the other tables that list entries through them, and so do the reverse
-    // aliases other tables hold for its links. A junction deleted directly takes the aliases that go through it.
+    // Refused while another table links to this one: those fields go first. Every junction table that touches it goes
+    // with it, with the many to many fields on both sides, and so do the reverse aliases other tables hold for its
+    // links. A junction deleted directly takes the aliases that go through it.
     public function destroy(string $table): Response
     {
         $this->structure->change(function (Overview $overview) use ($table) {
             $found = $this->find($overview, $table);
             abort_if($found->declared, 403, 'This table belongs to the app and its structure cannot change.');
-            $junctions = array_diff(array_unique(array_map(fn (Field $field) => $field->link->manyTable,
-                array_filter($found->fields, fn (Field $field) => $field->link?->kind === 'm2m'))), [$table]);
-            $links = [];
+            $junctions = $links = [];
             foreach ($overview->relations as $relation) {
-                if ($relation['schema'] !== null && $relation['related_table'] === $table && $relation['table'] !== $table && ! in_array($relation['table'], $junctions, true)) {
-                    $links[] = $this->linkingField($overview, $relation);
+                if ($relation['related_table'] === $table && $relation['table'] !== $table && ($relation['meta']['junction_field'] ?? null) !== null) {
+                    $junctions[$relation['table']] = true;
+                }
+            }
+            foreach ($overview->relations as $relation) {
+                if ($relation['schema'] !== null && $relation['related_table'] === $table && $relation['table'] !== $table && ! isset($junctions[$relation['table']])) {
+                    $links[] = ['table' => $relation['table'], 'field' => $relation['field']];
                 }
             }
             if ($links !== []) {
-                Structure::conflict('Other tables link to this table. Delete these fields first.', ['fields' => array_values(array_unique($links, SORT_REGULAR))]);
+                Structure::conflict('Other tables link to this table. Delete these fields first.', ['fields' => $links]);
             }
 
-            foreach ($junctions as $junction) {
+            foreach (array_keys($junctions) as $junction) {
                 Relations::dropJunction($overview, $overview->table($junction));
             }
             Relations::dropAliases($overview, $table);
@@ -152,17 +155,6 @@ class TablesController extends Controller
         });
 
         return response()->noContent();
-    }
-
-    // The field to delete for a foreign key: a junction's is the many to many field that goes through it.
-    private function linkingField(Overview $overview, array $relation): array
-    {
-        $junctionField = $relation['meta']['junction_field'] ?? null;
-        $sibling = $junctionField === null ? null : $overview->relation($relation['table'], $junctionField);
-
-        return ($sibling['meta']['one_field'] ?? null) !== null
-            ? ['table' => $sibling['related_table'], 'field' => $sibling['meta']['one_field']]
-            : ['table' => $relation['table'], 'field' => $relation['field']];
     }
 
     private function find(Overview $overview, string $table): Table

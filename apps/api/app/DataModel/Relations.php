@@ -18,13 +18,15 @@ final class Relations
     // The column type a foreign key to each primary key column type gets.
     private const KEY_TYPES = ['smallint' => 'integer', 'integer' => 'integer', 'bigint' => 'bigInteger', 'uuid' => 'uuid', 'text' => 'text', 'character varying' => 'string'];
 
-    // A column that links to an entry of `$related`, typed as its primary key, with its foreign key.
+    // A column that links to an entry of `$related`, typed as its primary key, with its foreign key and an index, which
+    // nested reads and filters through the relation use. Both go with the column.
     public static function addColumn(Blueprint $blueprint, string $physical, string $field, Table $related, bool $nullable, string $onDelete): void
     {
         $key = $related->field($related->primaryKey);
         $type = self::KEY_TYPES[$key->schema['data_type']] ?? throw ValidationException::withMessages(['related_table' => 'The related table\'s primary key is of a type a link cannot have.']);
         $maxLength = $key->schema['max_length'];
         Columns::define($blueprint, $field, $type === 'string' && $maxLength === null ? 'text' : $type, ['is_nullable' => $nullable, 'max_length' => $maxLength]);
+        $blueprint->index([$field], Names::constraint($physical, [$field], 'index'));
         self::foreign($blueprint, Names::constraint($physical, [$field], 'foreign'), $field, $related, $onDelete, 'NO ACTION');
     }
 
