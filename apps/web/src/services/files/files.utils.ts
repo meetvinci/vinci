@@ -457,7 +457,7 @@ export function filesBars({ passages, duration }: FilesTypes.FilesBars): FilesTy
 
   const most = Math.max(...amounts, 1);
 
-  return amounts.map((amount, index) => ({ at: (index + 0.5) * slice, amount: amount / most }));
+  return amounts.map((amount, index) => ({ position: index, at: (index + 0.5) * slice, amount: amount / most }));
 }
 
 export function filesCaptions(passages: UniversalTypes.FilePassage[]): string {

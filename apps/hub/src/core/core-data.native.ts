@@ -152,7 +152,7 @@ function coreDataJson(response: Response): Response {
   });
 }
 
-// SAFETY: a person's file is served on the app's own origin, so it never runs there or on another site: no sniffing, and a sandbox unless the API sends its own policy.
+// SAFETY: a user's file is served on the app's own origin, so it never runs there or on another site: no sniffing, and a sandbox unless the API sends its own policy.
 function coreDataDownload(response: Response): Response {
   const headers = new Headers({
     'cache-control': response.headers.get('cache-control') ?? 'no-store',

@@ -41,7 +41,7 @@ class Files extends Controller
     private const CHOICE = ['file_ids' => ['required', 'array', 'list', 'max:200'], 'file_ids.*' => ['required', 'uuid', 'distinct:ignore_case']];
     private const PASSAGES = 50;
 
-    // Which bot and chat a file or value came from: only the person's daemon may say so, never the model or a browser.
+    // Which bot and chat a file or value came from: only the user's daemon may say so, never the model or a browser.
     public static function sourceRules(): array
     {
         if (Auth::getDefaultDriver() !== 'daemon') {
@@ -86,7 +86,7 @@ class Files extends Controller
         abort_unless(is_array($ticket) && ($ticket['purpose'] ?? null) === 'files.upload' && isset($ticket['expires'], $ticket['owner'], $ticket['account'], $ticket['size'], $ticket['id'])
             && $ticket['expires'] >= time() && $ticket['size'] <= self::MAX_BYTES, 403);
         $account = User::findOrFail($ticket['account']);
-        abort_unless(LibraryFile::owner($account->email) === $ticket['owner'], 403);
+        abort_unless(LibraryFile::owner($account) === $ticket['owner'], 403);
         $length = $request->header('Content-Length');
         abort_if($length !== null && (int) $length !== $ticket['size'], 422, 'File size differs from the requested upload.');
         $stream = $request->getContent(true);
@@ -106,7 +106,7 @@ class Files extends Controller
             return DB::transaction(function () use ($file, $account, $stream) {
                 DB::statement('SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 1))', [$file->owner]);
                 $active = User::whereKey($account->getKey())->whereNull('disabled_at')->sharedLock()->first();
-                abort_unless($active && LibraryFile::owner($active->email) === $file->owner, 403);
+                abort_unless($active && LibraryFile::owner($active) === $file->owner, 403);
                 DB::statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 2))', [$file->id]);
                 if ($saved = LibraryFile::find($file->id)) {
                     return LibraryFile::present([$saved])[0];
@@ -260,21 +260,25 @@ class Files extends Controller
         ]);
     }
 
-    // Images of a file in the trash too, for its cover there.
-    public function page(string $id, string $number)
+    // Images of a file in the trash too, for its cover there. The browser asks again each time, so they show no more
+    // once the file is deleted for good or the user logged out; an unchanged image answers 304 without its bytes.
+    public function page(Request $request, string $id, string $number)
     {
         $file = LibraryFile::where('owner', LibraryFile::owner())->findOrFail($id);
         abort_unless(DB::table('file_pages')->where(['file_id' => $id, 'number' => $number])->exists(), 404);
-        return $this->stream($file->pagesKey().'/'.$number.'.webp', null, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=31536000, immutable']);
+        return $this->stream($file->pagesKey().'/'.$number.'.webp', null, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-cache'],
+            $request->header('If-None-Match'));
     }
 
-    private function stream(string $key, ?string $range, ?int $size, array $headers)
+    private function stream(string $key, ?string $range, ?int $size, array $headers, ?string $etag = null)
     {
-        $range = preg_match('/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/D', $range ?? '') ? ['Range' => $range] : [];
+        $conditions = (preg_match('/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/D', $range ?? '') ? ['Range' => $range] : [])
+            + ($etag === null ? [] : ['IfNoneMatch' => $etag]);
         try {
-            $object = LibraryFile::disk()->getClient()->getObject(['Bucket' => config('files.disk.bucket'), 'Key' => $key, '@http' => ['stream' => true]] + $range);
+            $object = LibraryFile::disk()->getClient()->getObject(['Bucket' => config('files.disk.bucket'), 'Key' => $key, '@http' => ['stream' => true]] + $conditions);
         } catch (S3Exception $error) {
             return match ($error->getStatusCode()) {
+                304 => response('', 304, ['ETag' => $etag, 'Cache-Control' => $headers['Cache-Control']]),
                 404 => abort(404), 416 => response('', 416, ['Content-Range' => "bytes */$size"]), default => throw $error,
             };
         }

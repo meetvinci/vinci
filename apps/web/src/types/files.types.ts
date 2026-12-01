@@ -163,6 +163,7 @@ export interface FilesScaleStyle extends CSSProperties {
 }
 
 export interface FilesBar {
+  position: number;
   at: number;
   amount: number;
 }

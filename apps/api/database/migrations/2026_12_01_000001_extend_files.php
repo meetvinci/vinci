@@ -38,7 +38,7 @@ return new class extends Migration
             $table->primary(['file_id', 'entry_id']);
             $table->index('entry_id');
         });
-        // Entries are the install's, files one person's: each person keeps their own source beside a shared value.
+        // Entries are the app instance's, files one user's: each user keeps their own source beside a shared value.
         Schema::create('value_sources', function (Blueprint $table) {
             $table->id();
             $table->foreignId('entry_id')->constrained()->cascadeOnDelete();

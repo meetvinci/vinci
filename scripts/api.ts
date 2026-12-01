@@ -404,7 +404,6 @@ if (import.meta.main) {
     console.error('Usage: bun scripts/api.ts start|build|stop [--port <API port>] [--data <directory>] [--files]\n'
       + '       bun scripts/api.ts artisan [--port <API port>] -- <artisan command> [arguments]\n'
       + `  PostgreSQL takes the port after the API's. Defaults: --port ${API.port} --data ${dataDefault}\n`
-
       + '  --files  also start the object store, Qdrant, the indexer and the queue worker of the Files library');
     process.exit(1);
   }

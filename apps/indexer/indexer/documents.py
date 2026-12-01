@@ -148,7 +148,7 @@ def page_words(page, number):
         nonlocal text, corners, line
         visible = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace").translate(LIGATURES)
         xs, ys = [min(max(x, 0), 1) for x, _ in corners], [min(max(y, 0), 1) for _, y in corners]
-        # Words outside the crop box are not on the page a person sees.
+        # Words outside the crop box are not on the page a user sees.
         if visible and xs and max(xs) > min(xs) and max(ys) > min(ys):
             words.append((visible, [number, *(round(value, 4) for value in (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)))], line))
             line = False

@@ -43,7 +43,7 @@ export function FilesPreviewAudio({ file, hit, passage, passages }: FilesPreview
             return (
               <span
                 className={cn('flex-1 rounded-full', tone)}
-                key={bar.at}
+                key={bar.position}
                 style={{ height: `${String(8 + bar.amount * 92)}%` }}
               />
             );

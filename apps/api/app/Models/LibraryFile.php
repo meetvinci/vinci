@@ -52,14 +52,16 @@ class LibraryFile extends Model
         return ['tags' => 'array', 'notes' => 'array', 'source' => 'array', 'trashed_at' => 'datetime', 'created_at' => 'datetime'];
     }
 
-    // Files belong to the account's daemon, by its slug: only a person whose daemon is enabled has a library.
-    public static function owner(?string $email = null): string
+    // Files belong to the account's daemon, by its slug: only a user (the `user` Gate) has a library.
+    public static function owner(?User $user = null): string
     {
-        return Daemon::query()->where('is_enabled', true)->whereNull('removed_at')
-            ->whereHas('user', fn ($query) => $query->where('email', $email ?? request()->user()->email))->value('slug') ?? abort(403);
+        $user ??= request()->user();
+        abort_unless($user->can('user'), 403);
+
+        return $user->daemon->slug;
     }
 
-    // The signed-in person's files that are not in the trash.
+    // The signed-in user's files that are not in the trash.
     public static function active(): Builder
     {
         return self::where('owner', self::owner())->whereNull('trashed_at');

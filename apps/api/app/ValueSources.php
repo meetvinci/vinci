@@ -12,7 +12,7 @@ class ValueSources
 {
     private const QUOTE = 300;
 
-    // The person's sources whose value is still the entry's, with their file out of the trash and their entry not archived.
+    // The user's sources whose value is still the entry's, with their file out of the trash and their entry not archived.
     public static function current(Closure $scope): array
     {
         return DB::transaction(function () use ($scope) {

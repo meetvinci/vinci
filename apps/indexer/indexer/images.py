@@ -18,7 +18,7 @@ A4_INCHES = 11.7
 
 
 def upright(path):
-    """The first frame as a person sees it, or None when it is too large."""
+    """The first frame as a user sees it, or None when it is too large."""
     from PIL import Image, ImageOps
     with Image.open(path) as image:
         if image.width * image.height > MAX_PIXELS:
