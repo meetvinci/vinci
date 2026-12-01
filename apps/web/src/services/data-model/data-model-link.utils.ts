@@ -103,13 +103,8 @@ export function dataModelLinkRemove({ target, field, linked, item }: DataModelTy
     .exhaustive();
 }
 
-export function dataModelLinkCreate({ target, field, data }: DataModelTypes.DataModelLinkCreate): DataModelTypes.DataModelEntryWrite {
-  return match(target.kind)
-    .returnType<DataModelTypes.DataModelEntryWrite>()
-    .with('link', () => ({ data: { [field.field]: data }, shown: {} }))
-    .with('list', () => ({ data: { [field.field]: { create: [data] } }, shown: {} }))
-    .with('many', () => ({ data: { [field.field]: { create: [{ [target.linkField ?? '']: data }] } }, shown: {} }))
-    .exhaustive();
+export function dataModelLinkCreate({ target, field, data }: DataModelTypes.DataModelLinkCreate): DataModelTypes.DataModelEntryData {
+  return { [field.field]: { create: [target.kind === 'many' ? { [target.linkField ?? '']: data } : data] } };
 }
 
 export function dataModelLinkDeletes(field: DataField): boolean {

@@ -69,9 +69,8 @@ export function DataModelEntryLinks({ table, tables, entry, field, fields, view,
       data: target ? dataModelLinkCreate({
         target,
         field,
-        linked,
         data,
-      }).data : {},
+      }) : {},
     }),
     onSuccess: async (saved) => {
       dataModelEntryCache(queryClient, {
@@ -168,7 +167,7 @@ export function DataModelEntryLinks({ table, tables, entry, field, fields, view,
                     <span className="truncate">{title}</span>
                   </DataModelEntryLink>
                 )}
-                {isReadOnly ? null : (
+                {isReadOnly || item.removeKey === null ? null : (
                   <Button
                     aria-label={deletes ? m.data_model_record_delete_linked({ name: title }) : m.data_model_record_unlink({ name: title })}
                     className="shrink-0"

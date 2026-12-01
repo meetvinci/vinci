@@ -81,6 +81,7 @@ function DataModelRelationPickerList({ field, entry, tables, target, onCommit, o
     value: entry[field.field],
   });
 
+  const linkedKeys = new Set(linked.map((item) => item.key));
   const isMany = target.kind !== 'link';
   const isRequired = field.schema?.is_nullable === false;
   const entryKey = holderTable ? dataModelEntryKey({ table: holderTable, entry }) : '';
@@ -134,8 +135,13 @@ function DataModelRelationPickerList({ field, entry, tables, target, onCommit, o
   };
 
   const pick = (item: DataModelTypes.DataModelLinked) => {
-    const isLinked = linked.some((candidate) => candidate.key === item.key);
-    const holder = isLinked ? undefined : holderOf(item.entry);
+    const isLinked = linkedKeys.has(item.key);
+    const holder = holderOf(item.entry);
+    const current = linked.find((candidate) => candidate.key === item.key);
+
+    if (current?.removeKey === null) {
+      return;
+    }
 
     match({ isLinked, holder })
       .with({ isLinked: true }, () => {
@@ -145,7 +151,7 @@ function DataModelRelationPickerList({ field, entry, tables, target, onCommit, o
         }
 
         if (isMany || !isRequired) {
-          remove(linked.find((candidate) => candidate.key === item.key) ?? item);
+          remove(current ?? item);
           return;
         }
 
@@ -181,7 +187,7 @@ function DataModelRelationPickerList({ field, entry, tables, target, onCommit, o
     return key === DATA_MODEL.draftKey ? [] : [{ key, removeKey: key, entry: candidate }];
   });
 
-  const others = sent === '' ? found.filter((item) => !linked.some((candidate) => candidate.key === item.key)) : found;
+  const others = sent === '' ? found.filter((item) => !linkedKeys.has(item.key)) : found;
 
   const hint = match({ hasMore: (candidates.data?.length ?? 0) >= DATA_MODEL.pickerSize, kind: target.kind })
     .with({ hasMore: true }, () => m.data_model_relation_narrow())
@@ -223,9 +229,9 @@ function DataModelRelationPickerList({ field, entry, tables, target, onCommit, o
           <CommandGroup heading={linked.length > 0 && sent === '' ? m.data_model_relation_others() : undefined}>
             {others.map((item) => (
               <DataModelRelationPickerItem
-                holder={linked.some((candidate) => candidate.key === item.key) ? undefined : holderOf(item.entry)}
+                holder={holderOf(item.entry)}
                 icon={target.table.meta?.icon ?? null}
-                isLinked={linked.some((candidate) => candidate.key === item.key)}
+                isLinked={linkedKeys.has(item.key)}
                 key={item.key}
                 title={titleOf(item.entry)}
                 value={item.key}

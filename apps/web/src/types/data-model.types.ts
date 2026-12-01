@@ -197,7 +197,9 @@ export interface DataModelLinkRemove extends DataModelLinkChange {
   item: DataModelLinked;
 }
 
-export interface DataModelLinkCreate extends DataModelLinkChange {
+export interface DataModelLinkCreate {
+  target: DataModelRelationTarget;
+  field: UniversalTypes.DataField;
   data: DataModelEntryData;
 }
 
