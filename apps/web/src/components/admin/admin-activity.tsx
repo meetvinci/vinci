@@ -164,6 +164,7 @@ function AdminActivityRow({ botName, entry, person }: AdminActivityRowProps) {
             <Link
               replace
               className={filterLink}
+              from="/admin/activity"
               search={(previous) => ({ ...previous, by: entry.by })}
               to="/admin/activity"
             >
@@ -173,6 +174,7 @@ function AdminActivityRow({ botName, entry, person }: AdminActivityRowProps) {
               <Link
                 replace
                 className={filterLink}
+                from="/admin/activity"
                 search={(previous) => ({ ...previous, user: entry.userId ?? undefined })}
                 to="/admin/activity"
               >

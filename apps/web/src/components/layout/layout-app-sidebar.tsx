@@ -3,6 +3,7 @@ import * as Sidebar from '@repo/ui/sidebar';
 import { Link, useMatch, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { DataModelSidebar } from '@/components/data-model/data-model-sidebar';
+import { FilesSidebar } from '@/components/files/files-sidebar';
 import { RoomsSidebar, RoomsSidebarActions } from '@/components/rooms/rooms-sidebar';
 import { useTeam } from '@/hooks/use-team';
 import BrandsLogo from '~icons/brands/logo';
@@ -39,6 +40,7 @@ export function LayoutAppSidebar({ connection, ...props }: LayoutAppSidebarProps
       </div>
       <Sidebar.SidebarContent>
         {team.isTeam ? <DataModelSidebar /> : null}
+        {team.isTeam ? <FilesSidebar /> : null}
         <RoomsSidebar />
       </Sidebar.SidebarContent>
       <Sidebar.SidebarFooter className="desktop:group-data-[collapsible=icon]:mb-3"><LayoutNavDevice connection={connection} /></Sidebar.SidebarFooter>

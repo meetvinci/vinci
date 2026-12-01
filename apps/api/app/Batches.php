@@ -4,6 +4,7 @@ namespace App;
 
 use ArrayObject;
 use Illuminate\Database\RecordNotFoundException;
+use Illuminate\Database\RecordsNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -161,7 +162,7 @@ class Batches extends DataController
     {
         return match (true) {
             $error instanceof ValidationException => json_encode($error->errors(), JSON_THROW_ON_ERROR),
-            $error instanceof RecordNotFoundException => 'Requested item not found.',
+            $error instanceof RecordsNotFoundException => 'Requested item not found.',
             default => $error->getMessage() ?: 'Request failed.',
         };
     }

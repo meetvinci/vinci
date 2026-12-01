@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 import math
 import os
 from pathlib import Path
@@ -9,8 +10,26 @@ import re
 import threading
 from contextlib import contextmanager
 
-from .extraction import MAX_INPUT, isolated_extract
+from .extraction import KINDS, MAX_INPUT, isolated_extract, isolated_render, note
+from .passages import sentences
 from .profiles import MODEL_FILES, MAX_TOKENS, PREPARATION_VERSION, PROFILES, fingerprint
+
+MAX_CHUNKS = 5000
+SUFFIXES = {
+    "application/pdf": ".pdf", "application/zip": ".zip", "application/x-zip-compressed": ".zip",
+    "application/msword": ".doc", "application/vnd.ms-excel": ".xls", "application/vnd.ms-powerpoint": ".ppt",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "application/vnd.oasis.opendocument.text": ".odt", "application/vnd.oasis.opendocument.spreadsheet": ".ods",
+    "application/vnd.oasis.opendocument.presentation": ".odp", "application/rtf": ".rtf", "text/rtf": ".rtf",
+    "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp", "image/tiff": ".tiff", "image/bmp": ".bmp",
+    "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+    "audio/ogg": ".ogg", "audio/opus": ".opus", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/aac": ".aac",
+    "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "video/x-matroska": ".mkv", "video/x-msvideo": ".avi",
+    "message/rfc822": ".eml", "application/json": ".json", "application/xml": ".xml", "text/xml": ".xml",
+    "text/plain": ".txt", "text/markdown": ".md", "text/csv": ".csv", "text/tab-separated-values": ".tsv", "text/html": ".html",
+}
 
 
 class RequestError(Exception):
@@ -92,77 +111,78 @@ class Runtime:
     def chunks(self, extraction, title):
         chunks = []
         for segment in extraction["segments"]:
-            text = segment["text"]
-            heading = ""
-            # Split on paragraphs/headings, preserving offsets and table/row provenance.
-            for match in re.finditer(r"[^\n]+(?:\n(?!\n|#{1,6} )[^\n]+)*", text):
-                paragraph = match.group()
-                if paragraph.startswith("#"):
-                    heading = paragraph.splitlines()[0].lstrip("# ")
-                prefix = title + ("\n" + heading if heading and heading != paragraph else "")
-                for start, end in self.split(paragraph, prefix):
-                    body = paragraph[start:end]
-                    location = {**segment.get("location", {}), "char_start": match.start() + start, "char_end": match.start() + end}
-                    if heading:
-                        location["heading"] = heading
-                    chunks.append({"ordinal": len(chunks), "text": body, "embedding_text": prefix + "\n\n" + body, "location": location})
-                    if len(chunks) > 5000:
-                        extraction["status"] = "partial"
-                        extraction["warnings"].append("Chunk limit reached.")
-                        return chunks[:5000]
-        if not chunks and title.strip() and extraction["status"] == "empty":
-            if not self.fits(title):
-                raise RequestError("The title exceeds the shared model token budget.")
-            chunks.append({"ordinal": 0, "text": title, "embedding_text": title, "location": {}})
+            text, heading = segment["text"], segment["heading"]
+            prefix = title + ("\n" + heading if heading else "")
+            for start, end in self.split(text, prefix):
+                body = text[start:end]
+                whole = segment.get("embedding") if end - start == len(text) else None
+                location = segment["location"]
+                if "line_start" in location:
+                    first = location["line_start"] + text.count("\n", 0, start)
+                    location = {**location, "line_start": first, "line_end": first + body.count("\n")}
+                chunks.append({
+                    "ordinal": len(chunks), "text": body, "heading": heading, "sentences": sentences(body), "location": location,
+                    "embedding_text": prefix + "\n\n" + (whole if whole and self.fits(prefix + "\n\n" + whole) else body),
+                    "boxes": [[max(left, start) - start, min(right, end) - start, *place]
+                              for left, right, *place in segment["boxes"] if right > start and left < end],
+                })
+                if len(chunks) == MAX_CHUNKS:
+                    extraction["status"] = "partial"
+                    extraction["notes"].append(note("text_limit"))
+                    return chunks
         return chunks
 
     def split(self, text, prefix):
-        """Pieces of `text` of at most 1600 characters, cut at whitespace, that fit every model with `prefix`."""
+        """Pieces of `text` of at most 1600 characters, cut after a sentence or at whitespace, that fit every model with `prefix`."""
         pieces = []
-        start = 0
+        start, ends = 0, [end for _, end in sentences(text)]
         while start < len(text):
             end = min(start + 1600, len(text))
             if end < len(text):
-                boundary = text.rfind(" ", start + 800, end)
-                if boundary > start:
-                    end = boundary
+                last = ends[max(bisect_right(ends, end) - 1, 0)] if ends else 0
+                end = last if start + 800 < last <= end else max(text.rfind(" ", start + 800, end), 0) or end
             body = text[start:end]
             while body and not self.fits(prefix + "\n\n" + body):
                 end = start + max(1, (end - start) // 2)
                 body = text[start:end]
                 if end - start == 1 and not self.fits(prefix + "\n\n" + body):
                     raise RequestError("The title or heading exceeds the shared model token budget.")
-            pieces.append((start, end))
+            if body.strip():
+                first = start + len(body) - len(body.lstrip())
+                pieces.append((first, first + len(body.strip())))
             start = end
         return pieces
 
-    def prepare(self, raw, filename, mime_type):
+    def prepare(self, raw, filename, mime_type, abandoned):
+        with self.extracting(raw, filename, mime_type) as suffix:
+            extraction = isolated_extract(raw, suffix, abandoned)
+        chunks = self.chunks(extraction, filename)
+        return {"status": extraction["status"], "kind": KINDS.get(suffix, "other"), "chunks": chunks, "notes": extraction["notes"],
+                **{fact: extraction.get(fact) for fact in ("page_count", "width", "height", "duration_ms")},
+                "parser_version": PREPARATION_VERSION}
+
+    def render(self, raw, filename, mime_type, abandoned, frame_times):
+        if not re.fullmatch(r"(\d{1,9}(,\d{1,9})*)?", frame_times):
+            raise RequestError("Invalid frame times.")
+        with self.extracting(raw, filename, mime_type) as suffix:
+            return isolated_render(raw, suffix, abandoned, [int(time) for time in frame_times.split(",") if time])
+
+    @contextmanager
+    def extracting(self, raw, filename, mime_type):
+        """One file at a time, as the suffix that names its kind: the file's own when it is known, else its MIME type's."""
         if not filename or len(filename) > 255 or not 0 < len(raw) <= MAX_INPUT:
             raise RequestError("Invalid filename or input size.")
+        if not isinstance(mime_type, str) or len(mime_type) > 255:
+            raise RequestError("Invalid file MIME type.")
+        suffix = Path(filename).suffix.lower()
+        if suffix not in KINDS:
+            suffix = SUFFIXES.get(mime_type, ".unknown")
         if not self.extract_gate.acquire(blocking=False):
             raise RequestError("Extraction is busy. Retry shortly.", 503)
         try:
-            if not isinstance(mime_type, str) or len(mime_type) > 255:
-                raise RequestError("Invalid file MIME type.")
-            suffixes = {
-                "application/pdf": ".pdf", "application/zip": ".zip", "application/x-zip-compressed": ".zip",
-                "application/msword": ".doc", "application/vnd.ms-excel": ".xls", "application/vnd.ms-powerpoint": ".ppt",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
-                "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp",
-                "text/plain": ".txt", "text/markdown": ".md", "text/csv": ".csv", "text/html": ".html",
-            }
-            suffix = suffixes.get(mime_type)
-            if mime_type == "text/plain" and Path(filename).suffix.lower() in {".csv", ".md"}:
-                suffix = Path(filename).suffix.lower()
-            extraction = isolated_extract(raw, "source" + suffix if suffix else filename)
+            yield suffix
         finally:
             self.extract_gate.release()
-        chunks = self.chunks(extraction, filename) if extraction["status"] in {"ready", "partial", "empty"} else []
-        status = "ready" if extraction["status"] == "empty" and chunks else extraction["status"]
-        return {"status": status, "chunks": chunks,
-                "warnings": extraction.get("warnings", []), "parser_version": PREPARATION_VERSION}
 
     def embed(self, payload):
         if not isinstance(payload, dict) or set(payload) - {"profile", "kind", "texts"}:

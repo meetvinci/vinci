@@ -1,0 +1,456 @@
+{
+  "files_title": "Dateien",
+  "files_undo": "Rückgängig",
+  "files_retry": "Erneut",
+  "files_retry_name": "Erneut versuchen: {name}",
+  "files_retry_failed": "Die Datei konnte nicht erneut gelesen werden.",
+  "files_name": "Dateiname",
+  "files_rename_failed": "Die Datei konnte nicht umbenannt werden.",
+  "files_open": "{name} öffnen",
+  "files_search": "Dateien durchsuchen",
+  "files_search_placeholder": "Beschreibe, was du suchst",
+  "files_search_clear": "Suche leeren",
+  "files_recents": "Letzte Suchen",
+  "files_recents_clear": "Letzte Suchen löschen",
+  "files_load_failed": "Die Dateien konnten nicht geladen werden.",
+  "files_load_one_failed": "Die Datei konnte nicht geladen werden.",
+  "files_missing": "Diese Datei gibt es nicht mehr, oder sie liegt im Papierkorb.",
+  "files_empty_title": "Noch keine Dateien",
+  "files_empty_description": "Lade Dateien hoch oder lege sie auf dieser Seite ab. Du und deine Bots könnt ihren Inhalt durchsuchen.",
+  "files_group": "Dateien gruppieren",
+  "files_group_kind": "Typ",
+  "files_group_month": "Monat",
+  "files_group_tag": "Schlagwort",
+  "files_untagged": "Ohne Schlagwort",
+  "files_cover_size": "Größe der Vorschau",
+  "files_kind_pdf": "PDF",
+  "files_kind_document": "Dokument",
+  "files_kind_slides": "Präsentation",
+  "files_kind_sheet": "Tabelle",
+  "files_kind_image": "Bild",
+  "files_kind_audio": "Aufnahme",
+  "files_kind_video": "Video",
+  "files_kind_email": "E-Mail",
+  "files_kind_web": "Webseite",
+  "files_kind_text": "Text",
+  "files_kind_data": "Daten",
+  "files_kind_archive": "Archiv",
+  "files_kind_other": "Andere Datei",
+  "files_kinds_pdf": "PDFs",
+  "files_kinds_document": "Dokumente",
+  "files_kinds_slides": "Präsentationen",
+  "files_kinds_sheet": "Tabellen",
+  "files_kinds_image": "Bilder",
+  "files_kinds_audio": "Aufnahmen",
+  "files_kinds_video": "Videos",
+  "files_kinds_email": "E-Mails",
+  "files_kinds_web": "Webseiten",
+  "files_kinds_text": "Texte",
+  "files_kinds_data": "Daten",
+  "files_kinds_archive": "Archive",
+  "files_kinds_other": "Andere Dateien",
+  "files_pages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Seite",
+        "countPlural=other": "{count} Seiten"
+      }
+    }
+  ],
+  "files_slides": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Folie",
+        "countPlural=other": "{count} Folien"
+      }
+    }
+  ],
+  "files_place_page": "Seite {page}",
+  "files_place_slide": "Folie {slide}",
+  "files_place_sheet_row": "{sheet}, Zeile {row}",
+  "files_place_row": "Zeile {row}",
+  "files_place_line": "Zeile {line}",
+  "files_place_caption": "Was zu sehen ist",
+  "files_place_image": "Text im Bild",
+  "files_row": "Zeile",
+  "files_page_alt": "{name}, Seite {page}",
+  "files_frame_alt": "Ein Bild aus {name}",
+  "files_mail_to": "an {to}",
+  "files_mail_attachments": "Anhänge: {names}",
+  "files_pages_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Nur die erste Seite wird gezeigt.",
+        "countPlural=other": "Nur die ersten {count} Seiten werden gezeigt."
+      }
+    }
+  ],
+  "files_transcript": "Transkript",
+  "files_no_preview": "Für diese Datei gibt es keine Vorschau.",
+  "files_status_pending": "Wird gelesen…",
+  "files_status_partial": "Teilweise durchsuchbar.",
+  "files_status_failed": "Nicht durchsuchbar.",
+  "files_status_unsupported": "Nur Name und Schlagwörter sind auffindbar. Dieser Dateityp kann nicht gelesen werden.",
+  "files_status_encrypted": "Nur Name und Schlagwörter sind auffindbar. Die Datei ist passwortgeschützt.",
+  "files_status_empty": "Nur Name und Schlagwörter sind auffindbar. Sie enthält nichts zu lesen.",
+  "files_status_unsupported_short": "Nicht lesbar",
+  "files_status_encrypted_short": "Passwortgeschützt",
+  "files_status_empty_short": "Nichts zu lesen",
+  "files_tags_more": "+{count}",
+  "files_note_encrypted": "Die Datei ist passwortgeschützt.",
+  "files_note_too_many_pages": "Sie hat zu viele Seiten, um alle zu lesen.",
+  "files_note_too_large": "Sie ist zu groß, um ganz gelesen zu werden.",
+  "files_note_time_limit": "Das Lesen dauerte zu lange und wurde beendet.",
+  "files_note_damaged": "Die Datei ist beschädigt.",
+  "files_note_ocr_failed": "Text in ihren Bildern konnte nicht gelesen werden.",
+  "files_note_pages": [
+    {
+      "declarations": [
+        "input count",
+        "input pages",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Seite {pages} konnte nicht gelesen werden.",
+        "countPlural=other": "{count} Seiten konnten nicht gelesen werden: {pages}."
+      }
+    }
+  ],
+  "files_note_pages_some": "Einige Seiten konnten nicht gelesen werden.",
+  "files_note_attachments": "Die Anhänge wurden nicht gelesen.",
+  "files_note_text_limit": "Sie enthält mehr Text, als durchsucht werden kann.",
+  "files_note_archive": "Einige enthaltene Dateien wurden nicht gelesen.",
+  "files_note_first_frame": "Nur das erste Einzelbild wurde gelesen.",
+  "files_note_unsupported": "Dieser Dateityp kann nicht gelesen werden.",
+  "files_tag": "Schlagwort",
+  "files_tags": "Schlagwörter",
+  "files_tag_placeholder": "Schlagwort hinzufügen",
+  "files_tag_create": "„{tag}“ erstellen",
+  "files_tag_none": "Noch keine Schlagwörter. Tippe, um eines zu erstellen.",
+  "files_tag_full": "Eine Datei kann {count} Schlagwörter haben.",
+  "files_tag_remove": "{tag} entfernen",
+  "files_tag_search": "Dateien mit {tag} finden",
+  "files_tag_failed": "Die Schlagwörter konnten nicht geändert werden.",
+  "files_select": "{name} auswählen",
+  "files_select_all": "Alle auswählen",
+  "files_selection": "Ausgewählte Dateien",
+  "files_selection_clear": "Auswahl aufheben",
+  "files_selected": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ausgewählt",
+        "countPlural=other": "{count} ausgewählt"
+      }
+    }
+  ],
+  "files_selected_max": "Höchstens {count} Dateien auf einmal.",
+  "files_download": "Herunterladen",
+  "files_download_max": "Es können höchstens {count} Dateien auf einmal heruntergeladen werden.",
+  "files_download_failed": "Die Dateien konnten nicht heruntergeladen werden.",
+  "files_copy_link": "Link kopieren",
+  "files_copied": "Kopiert",
+  "files_upload": "Hochladen",
+  "files_uploads": "Uploads",
+  "files_drop": "Ablegen, um sie deinen Dateien hinzuzufügen",
+  "files_percent": "{percent} %",
+  "files_upload_progress": "Wird hochgeladen, {done} von {total} fertig",
+  "files_upload_done": "Hochgeladen",
+  "files_upload_failed": "Die Datei konnte nicht hochgeladen werden.",
+  "files_upload_failed_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei wurde nicht hochgeladen",
+        "countPlural=other": "{count} Dateien wurden nicht hochgeladen"
+      }
+    }
+  ],
+  "files_upload_empty": "Diese Datei ist leer und wurde nicht hochgeladen.",
+  "files_upload_too_large": "Diese Datei ist größer als {size} und wurde nicht hochgeladen.",
+  "files_back": "Zurück zu {place}",
+  "files_previous": "Vorherige Datei",
+  "files_next": "Nächste Datei",
+  "files_position": "{position} von {total}",
+  "files_details": "Details",
+  "files_about": "Über die Datei",
+  "files_added_by": "Hinzugefügt von",
+  "files_added_you": "Dir",
+  "files_added_bot": "{bot}",
+  "files_added_bot_chat": "{bot} in „{chat}“",
+  "files_filled_in": "Ausgefüllt",
+  "files_filled_by": "{place}, ausgefüllt von {bot}",
+  "files_value": "{field}: {value}",
+  "files_value_entry": "{entry}, {field}",
+  "files_value_on": "{entry}: „{quote}“",
+  "files_value_source": "Aus {file}: „{quote}“",
+  "files_value_source_open": "Zeigen, woher {field} stammt",
+  "files_quote": "„{quote}“",
+  "files_used_in": "Verwendet in",
+  "files_used_in_none": "Noch kein Eintrag verwendet sie.",
+  "files_link_entry": "Eintrag verknüpfen",
+  "files_link_table": "Tabelle wählen",
+  "files_link_back": "Zurück zu den Tabellen",
+  "files_link_none": "Nichts gefunden.",
+  "files_link_failed": "Der Eintrag konnte nicht verknüpft werden.",
+  "files_unlink": "Verknüpfung mit {name} lösen",
+  "files_unlink_failed": "Die Verknüpfung konnte nicht gelöst werden.",
+  "files_similar": "Ähnliche Dateien",
+  "files_trash": "Papierkorb",
+  "files_trash_open": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Papierkorb, {count} Datei",
+        "countPlural=other": "Papierkorb, {count} Dateien"
+      }
+    }
+  ],
+  "files_trash_move": "In den Papierkorb",
+  "files_trash_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "„{name}“ in den Papierkorb legen?",
+        "countPlural=other": "{count} Dateien in den Papierkorb legen?"
+      }
+    }
+  ],
+  "files_trash_used": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Diese Einträge verwenden sie. Beim Wiederherstellen kommen die Verknüpfungen zurück.",
+        "countPlural=other": "Diese Einträge verwenden sie. Beim Wiederherstellen kommen die Verknüpfungen zurück."
+      }
+    }
+  ],
+  "files_trashed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "„{name}“ liegt jetzt im Papierkorb.",
+        "countPlural=other": "{count} Dateien liegen jetzt im Papierkorb."
+      }
+    }
+  ],
+  "files_trash_failed": "Die Dateien konnten nicht in den Papierkorb gelegt werden.",
+  "files_trash_description": "Dateien bleiben hier, bis du sie wiederherstellst oder löschst.",
+  "files_trash_empty": "Der Papierkorb ist leer",
+  "files_trash_back": "Zurück zu den Dateien",
+  "files_trashed_on": "im Papierkorb seit {day}",
+  "files_restore": "Wiederherstellen",
+  "files_restore_name": "{name} wiederherstellen",
+  "files_restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "„{name}“ wurde wiederhergestellt.",
+        "countPlural=other": "{count} Dateien wurden wiederhergestellt."
+      }
+    }
+  ],
+  "files_restore_failed": "Die Dateien konnten nicht wiederhergestellt werden.",
+  "files_delete": "Löschen",
+  "files_delete_name": "{name} löschen",
+  "files_delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "„{name}“ endgültig löschen?",
+        "countPlural=other": "{count} Dateien endgültig löschen?"
+      }
+    }
+  ],
+  "files_delete_description": "Das Original, seine Seiten und sein Platz in der Suche werden entfernt. Das lässt sich nicht rückgängig machen.",
+  "files_delete_failed": "Die Dateien konnten nicht gelöscht werden.",
+  "files_entry_link": "Datei verknüpfen",
+  "files_entry_search": "Dateien nach Namen suchen",
+  "files_entry_none": "Noch keine Dateien verknüpft.",
+  "files_entry_failed": "Die Dateien des Eintrags konnten nicht geladen werden.",
+  "files_search_title": "Suche",
+  "files_search_hint": "Beschreibe, was du suchst, oder setze Wörter in Anführungszeichen, um genau diese zu finden.",
+  "files_search_failed": "Die Dateien konnten nicht durchsucht werden.",
+  "files_search_busy": "Suche läuft…",
+  "files_search_unquoted": "Ohne Anführungszeichen suchen",
+  "files_results": "Ergebnisse",
+  "files_layout": "Ansicht",
+  "files_layout_list": "Liste",
+  "files_layout_wall": "Wand",
+  "files_layout_key": "{layout} (v)",
+  "files_closeness_words": "Deine Wörter",
+  "files_closeness_very_close": "Sehr nah",
+  "files_closeness_close": "Nah",
+  "files_closeness_less_close": "Weniger nah",
+  "files_closeness_words_about": "Enthält deine Wörter",
+  "files_closeness_about": "Sagt mit anderen Worten etwas Ähnliches",
+  "files_found": "Gefunden",
+  "files_added": "Hinzugefügt",
+  "files_by_you": "von dir",
+  "files_by_bot": "von {bot}",
+  "files_by_bot_chat": "von {bot} in „{chat}“",
+  "files_filled_on": "bei {entry}",
+  "files_place_heading": "{place}, {heading}",
+  "files_open_at": "{name} öffnen, {place}",
+  "files_others": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Ein weiterer Treffer in dieser Datei",
+        "countPlural=other": "{count} weitere Treffer in dieser Datei"
+      }
+    }
+  ],
+  "files_others_show": "{count} weitere zeigen",
+  "files_others_hide": "Weniger zeigen",
+  "files_tile_more": "{count} weitere in dieser Datei",
+  "files_nothing_close": "Nichts ist wirklich nah dran. Das hier kommt am nächsten.",
+  "files_found_passages": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Textstelle",
+        "countPlural=other": "{count} Textstellen"
+      }
+    }
+  ],
+  "files_found_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei",
+        "countPlural=other": "{count} Dateien"
+      }
+    }
+  ],
+  "files_found_in": "{passages} in {files}",
+  "files_coverage": "{searched} von {total} durchsucht",
+  "files_coverage_reading": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} wird gelesen",
+        "countPlural=other": "{count} werden gelesen"
+      }
+    }
+  ],
+  "files_coverage_unreadable": "{count} nicht durchsuchbar",
+  "files_coverage_reading_title": "Werden gelesen",
+  "files_coverage_unreadable_title": "Nicht durchsuchbar",
+  "files_filter": "Filtern",
+  "files_filters": "Filter",
+  "files_filter_any": "Alle",
+  "files_filter_after": "Hinzugefügt ab",
+  "files_filter_before": "Hinzugefügt bis",
+  "files_filter_tag": "#{tag}",
+  "files_filter_since": "Seit {day}",
+  "files_filter_until": "Bis {day}",
+  "files_filter_remove": "Filter entfernen: {label}",
+  "files_filter_clear": "Filter zurücksetzen",
+  "files_none_title": "Nichts passt zu „{query}“",
+  "files_none_filtered": "Nichts passt zu diesen Filtern",
+  "files_none_exact": "Keine Datei enthält genau diese Wörter.",
+  "files_none_close": "Keine Datei sagt etwas Ähnliches.",
+  "files_previous_match": "Vorheriger Treffer",
+  "files_next_match": "Nächster Treffer"
+}

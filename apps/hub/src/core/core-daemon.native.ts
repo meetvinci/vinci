@@ -4,6 +4,7 @@ import type { Server } from 'bun';
 
 const REPLY_WAIT_SECONDS = 255;
 const STORE_PATH = '/internal/daemon';
+const UPLOAD_PATH = '/api/files/upload-content';
 const STORE_HEADERS = ['authorization', 'accept', 'content-type'];
 const MCP_HEADERS = [...STORE_HEADERS, 'mcp-protocol-version', 'mcp-method', 'mcp-name', 'origin'];
 
@@ -13,7 +14,7 @@ export function coreDaemonServer(api: string): Server<undefined> {
     port: env.HUB_DAEMON_PORT,
     idleTimeout: REPLY_WAIT_SECONDS,
     routes: {
-      '/mcp/files': { PUT: (request) => coreDaemonForward(request, new URL('/api/files/upload-content', api), new Headers({
+      [UPLOAD_PATH]: { PUT: (request) => coreDaemonForward(request, new URL(UPLOAD_PATH, api), new Headers({
         'authorization': request.headers.get('authorization') ?? '',
         'content-type': 'application/octet-stream',
         'content-length': request.headers.get('content-length') ?? '0',

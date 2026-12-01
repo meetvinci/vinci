@@ -44,6 +44,7 @@ const inputVariants = cva({
       ],
       cell: 'size-full min-h-6 min-w-0 bg-transparent text-sm text-foreground outline-none',
       'cell-end': 'size-full min-h-6 min-w-0 bg-transparent text-right text-sm text-foreground outline-none',
+      name: 'h-7 w-full min-w-0 truncate rounded-md bg-transparent px-1.5 text-base font-medium text-foreground outline-none hover:bg-accent read-only:hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring md:text-sm',
       title: 'h-10 w-full min-w-0 rounded-md bg-transparent px-2 text-xl font-semibold text-foreground outline-none placeholder:text-muted-foreground hover:bg-muted read-only:hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring',
     },
   },

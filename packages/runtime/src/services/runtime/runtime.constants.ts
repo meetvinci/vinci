@@ -25,7 +25,7 @@ export const runtimeBotConversations = defineDocFamily<RuntimeBotBinding, null>(
   version: 1,
   scope: 'session',
   family: true,
-  initial: () => ({ conversationId: null }),
+  initial: () => ({ conversationId: null, botName: '' }),
   checkpointWhen: () => false,
 });
 

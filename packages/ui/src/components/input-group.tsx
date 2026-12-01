@@ -16,6 +16,7 @@ const inputGroupVariants = cva({
   variants: {
     variant: {
       default: 'h-9 rounded-md shadow-xs has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50 dark:bg-input/30',
+      search: 'h-10 rounded-xl has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50 dark:bg-input/30',
       prompt: 'h-auto rounded-3xl bg-background shadow-sm dark:bg-card',
     },
   },

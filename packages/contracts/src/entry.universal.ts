@@ -17,6 +17,7 @@ export * from './types/credentials.types';
 export * from './types/data.types';
 export * from './types/device.types';
 export * from './types/entry.types';
+export * from './types/file.types';
 export * from './types/html.types';
 export * from './types/instruction.types';
 export * from './types/limit.types';

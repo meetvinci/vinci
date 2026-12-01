@@ -16,6 +16,7 @@ import { Route as connectConnectRouteImport } from "./../routes/connect/connect"
 import { Route as artifactsArtifactsRouteImport } from "./../routes/artifacts/artifacts";
 import { Route as botsBotsRouteImport } from "./../routes/bots/bots";
 import { Route as dataModelDataModelRouteImport } from "./../routes/data-model/data-model";
+import { Route as filesFilesRouteImport } from "./../routes/files/files";
 import { Route as settingsSettingsRouteImport } from "./../routes/settings/settings";
 import { Route as adminAdminDotindexRouteImport } from "./../routes/admin/admin.index";
 import { Route as adminAdminDotactivityRouteImport } from "./../routes/admin/admin.activity";
@@ -30,6 +31,9 @@ import { Route as botsBotsDotcreateRouteImport } from "./../routes/bots/bots.cre
 import { Route as dataModelDataModelDotindexRouteImport } from "./../routes/data-model/data-model.index";
 import { Route as dataModelDataModelDottableKeyRouteImport } from "./../routes/data-model/data-model.$tableKey";
 import { Route as dataModelDataModelDotcreateRouteImport } from "./../routes/data-model/data-model.create";
+import { Route as filesFilesDothomeDotlayoutRouteImport } from "./../routes/files/files.home.layout";
+import { Route as filesFilesDotsearchRouteImport } from "./../routes/files/files.search";
+import { Route as filesFilesDottrashRouteImport } from "./../routes/files/files.trash";
 import { Route as roomsRoomsDotindexRouteImport } from "./../routes/rooms/rooms.index";
 import { Route as settingsSettingsDotindexRouteImport } from "./../routes/settings/settings.index";
 import { Route as settingsSettingsDottabRouteImport } from "./../routes/settings/settings.$tab";
@@ -42,6 +46,11 @@ import { Route as botsBotsDotbotIdDotdeleteRouteImport } from "./../routes/bots/
 import { Route as botsBotsDotbotIdDotresetRouteImport } from "./../routes/bots/bots.$botId.reset";
 import { Route as dataModelDataModelDottableKeyDotdeleteRouteImport } from "./../routes/data-model/data-model.$tableKey.delete";
 import { Route as dataModelDataModelDottableKeyDotsettingsRouteImport } from "./../routes/data-model/data-model.$tableKey.settings";
+import { Route as filesFilesDotindexRouteImport } from "./../routes/files/files.index";
+import { Route as filesFilesDotfileIdRouteImport } from "./../routes/files/files.$fileId";
+import { Route as filesFilesDotmoveToTrashRouteImport } from "./../routes/files/files.move-to-trash";
+import { Route as filesFilesDotsearchDotfileIdRouteImport } from "./../routes/files/files.search.$fileId";
+import { Route as filesFilesDottrashDotdeleteRouteImport } from "./../routes/files/files.trash.delete";
 import { Route as roomsRoomsDotdirectDothandleRouteImport } from "./../routes/rooms/rooms.direct.$handle";
 import { Route as settingsSettingsDotmodelsDotmodelRouteImport } from "./../routes/settings/settings.models.$model";
 import { Route as settingsSettingsDotthemesDotcreateRouteImport } from "./../routes/settings/settings.themes.create";
@@ -58,6 +67,10 @@ import { Route as artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRouteI
 import { Route as botsBotsDotbotIdDotskillsDotlocalRouteImport } from "./../routes/bots/bots.$botId.skills.local";
 import { Route as dataModelDataModelDottableKeyDotentriesDotentryIdRouteImport } from "./../routes/data-model/data-model.$tableKey.entries.$entryId";
 import { Route as dataModelDataModelDottableKeyDotfieldsDotcreateRouteImport } from "./../routes/data-model/data-model.$tableKey.fields.create";
+import { Route as filesFilesDotfileIdDotdetailsRouteImport } from "./../routes/files/files.$fileId.details";
+import { Route as filesFilesDotfileIdDotmoveToTrashRouteImport } from "./../routes/files/files.$fileId.move-to-trash";
+import { Route as filesFilesDotsearchDotfileIdDotdetailsRouteImport } from "./../routes/files/files.search.$fileId.details";
+import { Route as filesFilesDotsearchDotfileIdDotmoveToTrashRouteImport } from "./../routes/files/files.search.$fileId.move-to-trash";
 import { Route as roomsRoomsDotdirectDothandleDotactivityRouteImport } from "./../routes/rooms/rooms.direct.$handle.activity";
 import { Route as roomsRoomsDotdirectDothandleDotcallRouteImport } from "./../routes/rooms/rooms.direct.$handle.call";
 import { Route as roomsRoomsDotdirectDothandleDotmediaRouteImport } from "./../routes/rooms/rooms.direct.$handle.media";
@@ -130,6 +143,11 @@ const botsBotsRoute = botsBotsRouteImport.update({
 const dataModelDataModelRoute = dataModelDataModelRouteImport.update({
   id: "/data-model",
   path: "/data-model",
+  getParentRoute: () => chatDotlayoutRoute,
+} as any);
+const filesFilesRoute = filesFilesRouteImport.update({
+  id: "/library",
+  path: "/library",
   getParentRoute: () => chatDotlayoutRoute,
 } as any);
 const settingsSettingsRoute = settingsSettingsRouteImport.update({
@@ -206,6 +224,21 @@ const dataModelDataModelDotcreateRoute =
     path: "/create",
     getParentRoute: () => dataModelDataModelRoute,
   } as any);
+const filesFilesDothomeDotlayoutRoute =
+  filesFilesDothomeDotlayoutRouteImport.update({
+    id: "/_home",
+    getParentRoute: () => filesFilesRoute,
+  } as any);
+const filesFilesDotsearchRoute = filesFilesDotsearchRouteImport.update({
+  id: "/search",
+  path: "/search",
+  getParentRoute: () => filesFilesRoute,
+} as any);
+const filesFilesDottrashRoute = filesFilesDottrashRouteImport.update({
+  id: "/trash",
+  path: "/trash",
+  getParentRoute: () => filesFilesRoute,
+} as any);
 const roomsRoomsDotindexRoute = roomsRoomsDotindexRouteImport.update({
   id: "/rooms/",
   path: "/rooms/",
@@ -274,6 +307,34 @@ const dataModelDataModelDottableKeyDotsettingsRoute =
     id: "/settings",
     path: "/settings",
     getParentRoute: () => dataModelDataModelDottableKeyRoute,
+  } as any);
+const filesFilesDotindexRoute = filesFilesDotindexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => filesFilesDothomeDotlayoutRoute,
+} as any);
+const filesFilesDotfileIdRoute = filesFilesDotfileIdRouteImport.update({
+  id: "/$fileId",
+  path: "/$fileId",
+  getParentRoute: () => filesFilesDothomeDotlayoutRoute,
+} as any);
+const filesFilesDotmoveToTrashRoute =
+  filesFilesDotmoveToTrashRouteImport.update({
+    id: "/move-to-trash",
+    path: "/move-to-trash",
+    getParentRoute: () => filesFilesDothomeDotlayoutRoute,
+  } as any);
+const filesFilesDotsearchDotfileIdRoute =
+  filesFilesDotsearchDotfileIdRouteImport.update({
+    id: "/$fileId",
+    path: "/$fileId",
+    getParentRoute: () => filesFilesDotsearchRoute,
+  } as any);
+const filesFilesDottrashDotdeleteRoute =
+  filesFilesDottrashDotdeleteRouteImport.update({
+    id: "/delete",
+    path: "/delete",
+    getParentRoute: () => filesFilesDottrashRoute,
   } as any);
 const roomsRoomsDotdirectDothandleRoute =
   roomsRoomsDotdirectDothandleRouteImport.update({
@@ -370,6 +431,30 @@ const dataModelDataModelDottableKeyDotfieldsDotcreateRoute =
     id: "/fields/create",
     path: "/fields/create",
     getParentRoute: () => dataModelDataModelDottableKeyRoute,
+  } as any);
+const filesFilesDotfileIdDotdetailsRoute =
+  filesFilesDotfileIdDotdetailsRouteImport.update({
+    id: "/details",
+    path: "/details",
+    getParentRoute: () => filesFilesDotfileIdRoute,
+  } as any);
+const filesFilesDotfileIdDotmoveToTrashRoute =
+  filesFilesDotfileIdDotmoveToTrashRouteImport.update({
+    id: "/move-to-trash",
+    path: "/move-to-trash",
+    getParentRoute: () => filesFilesDotfileIdRoute,
+  } as any);
+const filesFilesDotsearchDotfileIdDotdetailsRoute =
+  filesFilesDotsearchDotfileIdDotdetailsRouteImport.update({
+    id: "/details",
+    path: "/details",
+    getParentRoute: () => filesFilesDotsearchDotfileIdRoute,
+  } as any);
+const filesFilesDotsearchDotfileIdDotmoveToTrashRoute =
+  filesFilesDotsearchDotfileIdDotmoveToTrashRouteImport.update({
+    id: "/move-to-trash",
+    path: "/move-to-trash",
+    getParentRoute: () => filesFilesDotsearchDotfileIdRoute,
   } as any);
 const roomsRoomsDotdirectDothandleDotactivityRoute =
   roomsRoomsDotdirectDothandleDotactivityRouteImport.update({
@@ -631,6 +716,7 @@ export interface FileRoutesByFullPath {
   "/artifacts": typeof artifactsArtifactsRouteWithChildren;
   "/bots": typeof botsBotsRouteWithChildren;
   "/data-model": typeof dataModelDataModelRouteWithChildren;
+  "/library": typeof filesFilesRouteWithChildren;
   "/settings": typeof settingsSettingsRouteWithChildren;
   "/admin/activity": typeof adminAdminDotactivityRoute;
   "/admin/admins": typeof adminAdminDotadminsRouteWithChildren;
@@ -642,6 +728,8 @@ export interface FileRoutesByFullPath {
   "/bots/create": typeof botsBotsDotcreateRoute;
   "/data-model/$tableKey": typeof dataModelDataModelDottableKeyRouteWithChildren;
   "/data-model/create": typeof dataModelDataModelDotcreateRoute;
+  "/library/search": typeof filesFilesDotsearchRouteWithChildren;
+  "/library/trash": typeof filesFilesDottrashRouteWithChildren;
   "/settings/$tab": typeof settingsSettingsDottabRoute;
   "/admin/users/$userId": typeof adminAdminDotusersDotuserIdRouteWithChildren;
   "/admin/users/create": typeof adminAdminDotusersDotcreateRoute;
@@ -656,6 +744,10 @@ export interface FileRoutesByFullPath {
   "/bots/$botId/reset": typeof botsBotsDotbotIdDotresetRoute;
   "/data-model/$tableKey/delete": typeof dataModelDataModelDottableKeyDotdeleteRoute;
   "/data-model/$tableKey/settings": typeof dataModelDataModelDottableKeyDotsettingsRoute;
+  "/library/$fileId": typeof filesFilesDotfileIdRouteWithChildren;
+  "/library/move-to-trash": typeof filesFilesDotmoveToTrashRoute;
+  "/library/search/$fileId": typeof filesFilesDotsearchDotfileIdRouteWithChildren;
+  "/library/trash/delete": typeof filesFilesDottrashDotdeleteRoute;
   "/rooms/direct/$handle": typeof roomsRoomsDotdirectDothandleRouteWithChildren;
   "/settings/models/$model": typeof settingsSettingsDotmodelsDotmodelRoute;
   "/settings/themes/create": typeof settingsSettingsDotthemesDotcreateRoute;
@@ -668,11 +760,16 @@ export interface FileRoutesByFullPath {
   "/admin/users/$userId/settings": typeof adminAdminDotusersDotuserIdDotsettingsRouteWithChildren;
   "/admin/users/$userId/status": typeof adminAdminDotusersDotuserIdDotstatusRoute;
   "/bots/$botId/": typeof botsBotsDotbotIdDotindexRoute;
+  "/library/": typeof filesFilesDotindexRoute;
   "/admin/users/$userId/": typeof adminAdminDotusersDotuserIdDotindexRoute;
   "/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/data-model/$tableKey/entries/$entryId": typeof dataModelDataModelDottableKeyDotentriesDotentryIdRouteWithChildren;
   "/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
+  "/library/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
+  "/library/$fileId/move-to-trash": typeof filesFilesDotfileIdDotmoveToTrashRoute;
+  "/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
+  "/library/search/$fileId/move-to-trash": typeof filesFilesDotsearchDotfileIdDotmoveToTrashRoute;
   "/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
   "/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
@@ -716,6 +813,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof indexRoute;
   "/connect": typeof connectConnectRoute;
+  "/library": typeof filesFilesDotindexRoute;
   "/admin/activity": typeof adminAdminDotactivityRoute;
   "/admin/admins": typeof adminAdminDotadminsRouteWithChildren;
   "/admin/users": typeof adminAdminDotusersRouteWithChildren;
@@ -725,6 +823,8 @@ export interface FileRoutesByTo {
   "/bots/create": typeof botsBotsDotcreateRoute;
   "/data-model/$tableKey": typeof dataModelDataModelDottableKeyRouteWithChildren;
   "/data-model/create": typeof dataModelDataModelDotcreateRoute;
+  "/library/search": typeof filesFilesDotsearchRouteWithChildren;
+  "/library/trash": typeof filesFilesDottrashRouteWithChildren;
   "/settings/$tab": typeof settingsSettingsDottabRoute;
   "/admin/users/create": typeof adminAdminDotusersDotcreateRoute;
   "/img/favicon/site.webmanifest": typeof handlersHandlerDotwebmanifestRoute;
@@ -738,6 +838,10 @@ export interface FileRoutesByTo {
   "/bots/$botId/reset": typeof botsBotsDotbotIdDotresetRoute;
   "/data-model/$tableKey/delete": typeof dataModelDataModelDottableKeyDotdeleteRoute;
   "/data-model/$tableKey/settings": typeof dataModelDataModelDottableKeyDotsettingsRoute;
+  "/library/$fileId": typeof filesFilesDotfileIdRouteWithChildren;
+  "/library/move-to-trash": typeof filesFilesDotmoveToTrashRoute;
+  "/library/search/$fileId": typeof filesFilesDotsearchDotfileIdRouteWithChildren;
+  "/library/trash/delete": typeof filesFilesDottrashDotdeleteRoute;
   "/rooms/direct/$handle": typeof roomsRoomsDotdirectDothandleRouteWithChildren;
   "/settings/models/$model": typeof settingsSettingsDotmodelsDotmodelRoute;
   "/settings/themes/create": typeof settingsSettingsDotthemesDotcreateRoute;
@@ -753,6 +857,10 @@ export interface FileRoutesByTo {
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/data-model/$tableKey/entries/$entryId": typeof dataModelDataModelDottableKeyDotentriesDotentryIdRouteWithChildren;
   "/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
+  "/library/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
+  "/library/$fileId/move-to-trash": typeof filesFilesDotfileIdDotmoveToTrashRoute;
+  "/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
+  "/library/search/$fileId/move-to-trash": typeof filesFilesDotsearchDotfileIdDotmoveToTrashRoute;
   "/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
   "/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
@@ -801,6 +909,7 @@ export interface FileRoutesById {
   "/_chat/artifacts": typeof artifactsArtifactsRouteWithChildren;
   "/_chat/bots": typeof botsBotsRouteWithChildren;
   "/_chat/data-model": typeof dataModelDataModelRouteWithChildren;
+  "/_chat/library": typeof filesFilesRouteWithChildren;
   "/_chat/settings": typeof settingsSettingsRouteWithChildren;
   "/admin/activity": typeof adminAdminDotactivityRoute;
   "/admin/admins": typeof adminAdminDotadminsRouteWithChildren;
@@ -812,6 +921,9 @@ export interface FileRoutesById {
   "/_chat/bots/create": typeof botsBotsDotcreateRoute;
   "/_chat/data-model/$tableKey": typeof dataModelDataModelDottableKeyRouteWithChildren;
   "/_chat/data-model/create": typeof dataModelDataModelDotcreateRoute;
+  "/_chat/library/_home": typeof filesFilesDothomeDotlayoutRouteWithChildren;
+  "/_chat/library/search": typeof filesFilesDotsearchRouteWithChildren;
+  "/_chat/library/trash": typeof filesFilesDottrashRouteWithChildren;
   "/_chat/settings/$tab": typeof settingsSettingsDottabRoute;
   "/admin/users/$userId": typeof adminAdminDotusersDotuserIdRouteWithChildren;
   "/admin/users/create": typeof adminAdminDotusersDotcreateRoute;
@@ -826,6 +938,10 @@ export interface FileRoutesById {
   "/_chat/bots/$botId/reset": typeof botsBotsDotbotIdDotresetRoute;
   "/_chat/data-model/$tableKey/delete": typeof dataModelDataModelDottableKeyDotdeleteRoute;
   "/_chat/data-model/$tableKey/settings": typeof dataModelDataModelDottableKeyDotsettingsRoute;
+  "/_chat/library/_home/$fileId": typeof filesFilesDotfileIdRouteWithChildren;
+  "/_chat/library/_home/move-to-trash": typeof filesFilesDotmoveToTrashRoute;
+  "/_chat/library/search/$fileId": typeof filesFilesDotsearchDotfileIdRouteWithChildren;
+  "/_chat/library/trash/delete": typeof filesFilesDottrashDotdeleteRoute;
   "/_chat/rooms/direct/$handle": typeof roomsRoomsDotdirectDothandleRouteWithChildren;
   "/_chat/settings/models/$model": typeof settingsSettingsDotmodelsDotmodelRoute;
   "/_chat/settings/themes/create": typeof settingsSettingsDotthemesDotcreateRoute;
@@ -838,11 +954,16 @@ export interface FileRoutesById {
   "/admin/users/$userId/settings": typeof adminAdminDotusersDotuserIdDotsettingsRouteWithChildren;
   "/admin/users/$userId/status": typeof adminAdminDotusersDotuserIdDotstatusRoute;
   "/_chat/bots/$botId/": typeof botsBotsDotbotIdDotindexRoute;
+  "/_chat/library/_home/": typeof filesFilesDotindexRoute;
   "/admin/users/$userId/": typeof adminAdminDotusersDotuserIdDotindexRoute;
   "/_chat/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/_chat/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
   "/_chat/data-model/$tableKey/entries/$entryId": typeof dataModelDataModelDottableKeyDotentriesDotentryIdRouteWithChildren;
   "/_chat/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
+  "/_chat/library/_home/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
+  "/_chat/library/_home/$fileId/move-to-trash": typeof filesFilesDotfileIdDotmoveToTrashRoute;
+  "/_chat/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
+  "/_chat/library/search/$fileId/move-to-trash": typeof filesFilesDotsearchDotfileIdDotmoveToTrashRoute;
   "/_chat/rooms/direct/$handle/activity": typeof roomsRoomsDotdirectDothandleDotactivityRouteWithChildren;
   "/_chat/rooms/direct/$handle/call": typeof roomsRoomsDotdirectDothandleDotcallRoute;
   "/_chat/rooms/direct/$handle/media": typeof roomsRoomsDotdirectDothandleDotmediaRouteWithChildren;
@@ -892,6 +1013,7 @@ export interface FileRouteTypes {
     | "/artifacts"
     | "/bots"
     | "/data-model"
+    | "/library"
     | "/settings"
     | "/admin/activity"
     | "/admin/admins"
@@ -903,6 +1025,8 @@ export interface FileRouteTypes {
     | "/bots/create"
     | "/data-model/$tableKey"
     | "/data-model/create"
+    | "/library/search"
+    | "/library/trash"
     | "/settings/$tab"
     | "/admin/users/$userId"
     | "/admin/users/create"
@@ -917,6 +1041,10 @@ export interface FileRouteTypes {
     | "/bots/$botId/reset"
     | "/data-model/$tableKey/delete"
     | "/data-model/$tableKey/settings"
+    | "/library/$fileId"
+    | "/library/move-to-trash"
+    | "/library/search/$fileId"
+    | "/library/trash/delete"
     | "/rooms/direct/$handle"
     | "/settings/models/$model"
     | "/settings/themes/create"
@@ -929,11 +1057,16 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/settings"
     | "/admin/users/$userId/status"
     | "/bots/$botId/"
+    | "/library/"
     | "/admin/users/$userId/"
     | "/artifacts/$botId/$conversationId/$artifactId"
     | "/bots/$botId/skills/local"
     | "/data-model/$tableKey/entries/$entryId"
     | "/data-model/$tableKey/fields/create"
+    | "/library/$fileId/details"
+    | "/library/$fileId/move-to-trash"
+    | "/library/search/$fileId/details"
+    | "/library/search/$fileId/move-to-trash"
     | "/rooms/direct/$handle/activity"
     | "/rooms/direct/$handle/call"
     | "/rooms/direct/$handle/media"
@@ -977,6 +1110,7 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/connect"
+    | "/library"
     | "/admin/activity"
     | "/admin/admins"
     | "/admin/users"
@@ -986,6 +1120,8 @@ export interface FileRouteTypes {
     | "/bots/create"
     | "/data-model/$tableKey"
     | "/data-model/create"
+    | "/library/search"
+    | "/library/trash"
     | "/settings/$tab"
     | "/admin/users/create"
     | "/img/favicon/site.webmanifest"
@@ -999,6 +1135,10 @@ export interface FileRouteTypes {
     | "/bots/$botId/reset"
     | "/data-model/$tableKey/delete"
     | "/data-model/$tableKey/settings"
+    | "/library/$fileId"
+    | "/library/move-to-trash"
+    | "/library/search/$fileId"
+    | "/library/trash/delete"
     | "/rooms/direct/$handle"
     | "/settings/models/$model"
     | "/settings/themes/create"
@@ -1014,6 +1154,10 @@ export interface FileRouteTypes {
     | "/bots/$botId/skills/local"
     | "/data-model/$tableKey/entries/$entryId"
     | "/data-model/$tableKey/fields/create"
+    | "/library/$fileId/details"
+    | "/library/$fileId/move-to-trash"
+    | "/library/search/$fileId/details"
+    | "/library/search/$fileId/move-to-trash"
     | "/rooms/direct/$handle/activity"
     | "/rooms/direct/$handle/call"
     | "/rooms/direct/$handle/media"
@@ -1061,6 +1205,7 @@ export interface FileRouteTypes {
     | "/_chat/artifacts"
     | "/_chat/bots"
     | "/_chat/data-model"
+    | "/_chat/library"
     | "/_chat/settings"
     | "/admin/activity"
     | "/admin/admins"
@@ -1072,6 +1217,9 @@ export interface FileRouteTypes {
     | "/_chat/bots/create"
     | "/_chat/data-model/$tableKey"
     | "/_chat/data-model/create"
+    | "/_chat/library/_home"
+    | "/_chat/library/search"
+    | "/_chat/library/trash"
     | "/_chat/settings/$tab"
     | "/admin/users/$userId"
     | "/admin/users/create"
@@ -1086,6 +1234,10 @@ export interface FileRouteTypes {
     | "/_chat/bots/$botId/reset"
     | "/_chat/data-model/$tableKey/delete"
     | "/_chat/data-model/$tableKey/settings"
+    | "/_chat/library/_home/$fileId"
+    | "/_chat/library/_home/move-to-trash"
+    | "/_chat/library/search/$fileId"
+    | "/_chat/library/trash/delete"
     | "/_chat/rooms/direct/$handle"
     | "/_chat/settings/models/$model"
     | "/_chat/settings/themes/create"
@@ -1098,11 +1250,16 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/settings"
     | "/admin/users/$userId/status"
     | "/_chat/bots/$botId/"
+    | "/_chat/library/_home/"
     | "/admin/users/$userId/"
     | "/_chat/artifacts/$botId/$conversationId/$artifactId"
     | "/_chat/bots/$botId/skills/local"
     | "/_chat/data-model/$tableKey/entries/$entryId"
     | "/_chat/data-model/$tableKey/fields/create"
+    | "/_chat/library/_home/$fileId/details"
+    | "/_chat/library/_home/$fileId/move-to-trash"
+    | "/_chat/library/search/$fileId/details"
+    | "/_chat/library/search/$fileId/move-to-trash"
     | "/_chat/rooms/direct/$handle/activity"
     | "/_chat/rooms/direct/$handle/call"
     | "/_chat/rooms/direct/$handle/media"
@@ -1205,6 +1362,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof dataModelDataModelRouteImport;
       parentRoute: typeof chatDotlayoutRoute;
     };
+    "/_chat/library": {
+      id: "/_chat/library";
+      path: "/library";
+      fullPath: "/library";
+      preLoaderRoute: typeof filesFilesRouteImport;
+      parentRoute: typeof chatDotlayoutRoute;
+    };
     "/_chat/settings": {
       id: "/_chat/settings";
       path: "/settings";
@@ -1303,6 +1467,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof dataModelDataModelDotcreateRouteImport;
       parentRoute: typeof dataModelDataModelRoute;
     };
+    "/_chat/library/_home": {
+      id: "/_chat/library/_home";
+      path: "";
+      fullPath: "/library";
+      preLoaderRoute: typeof filesFilesDothomeDotlayoutRouteImport;
+      parentRoute: typeof filesFilesRoute;
+    };
+    "/_chat/library/search": {
+      id: "/_chat/library/search";
+      path: "/search";
+      fullPath: "/library/search";
+      preLoaderRoute: typeof filesFilesDotsearchRouteImport;
+      parentRoute: typeof filesFilesRoute;
+    };
+    "/_chat/library/trash": {
+      id: "/_chat/library/trash";
+      path: "/trash";
+      fullPath: "/library/trash";
+      preLoaderRoute: typeof filesFilesDottrashRouteImport;
+      parentRoute: typeof filesFilesRoute;
+    };
     "/_chat/rooms/": {
       id: "/_chat/rooms/";
       path: "/rooms";
@@ -1386,6 +1571,41 @@ declare module "@tanstack/react-router" {
       fullPath: "/data-model/$tableKey/settings";
       preLoaderRoute: typeof dataModelDataModelDottableKeyDotsettingsRouteImport;
       parentRoute: typeof dataModelDataModelDottableKeyRoute;
+    };
+    "/_chat/library/_home/": {
+      id: "/_chat/library/_home/";
+      path: "/";
+      fullPath: "/library/";
+      preLoaderRoute: typeof filesFilesDotindexRouteImport;
+      parentRoute: typeof filesFilesDothomeDotlayoutRoute;
+    };
+    "/_chat/library/_home/$fileId": {
+      id: "/_chat/library/_home/$fileId";
+      path: "/$fileId";
+      fullPath: "/library/$fileId";
+      preLoaderRoute: typeof filesFilesDotfileIdRouteImport;
+      parentRoute: typeof filesFilesDothomeDotlayoutRoute;
+    };
+    "/_chat/library/_home/move-to-trash": {
+      id: "/_chat/library/_home/move-to-trash";
+      path: "/move-to-trash";
+      fullPath: "/library/move-to-trash";
+      preLoaderRoute: typeof filesFilesDotmoveToTrashRouteImport;
+      parentRoute: typeof filesFilesDothomeDotlayoutRoute;
+    };
+    "/_chat/library/search/$fileId": {
+      id: "/_chat/library/search/$fileId";
+      path: "/$fileId";
+      fullPath: "/library/search/$fileId";
+      preLoaderRoute: typeof filesFilesDotsearchDotfileIdRouteImport;
+      parentRoute: typeof filesFilesDotsearchRoute;
+    };
+    "/_chat/library/trash/delete": {
+      id: "/_chat/library/trash/delete";
+      path: "/delete";
+      fullPath: "/library/trash/delete";
+      preLoaderRoute: typeof filesFilesDottrashDotdeleteRouteImport;
+      parentRoute: typeof filesFilesDottrashRoute;
     };
     "/_chat/rooms/direct/$handle": {
       id: "/_chat/rooms/direct/$handle";
@@ -1498,6 +1718,34 @@ declare module "@tanstack/react-router" {
       fullPath: "/data-model/$tableKey/fields/create";
       preLoaderRoute: typeof dataModelDataModelDottableKeyDotfieldsDotcreateRouteImport;
       parentRoute: typeof dataModelDataModelDottableKeyRoute;
+    };
+    "/_chat/library/_home/$fileId/details": {
+      id: "/_chat/library/_home/$fileId/details";
+      path: "/details";
+      fullPath: "/library/$fileId/details";
+      preLoaderRoute: typeof filesFilesDotfileIdDotdetailsRouteImport;
+      parentRoute: typeof filesFilesDotfileIdRoute;
+    };
+    "/_chat/library/_home/$fileId/move-to-trash": {
+      id: "/_chat/library/_home/$fileId/move-to-trash";
+      path: "/move-to-trash";
+      fullPath: "/library/$fileId/move-to-trash";
+      preLoaderRoute: typeof filesFilesDotfileIdDotmoveToTrashRouteImport;
+      parentRoute: typeof filesFilesDotfileIdRoute;
+    };
+    "/_chat/library/search/$fileId/details": {
+      id: "/_chat/library/search/$fileId/details";
+      path: "/details";
+      fullPath: "/library/search/$fileId/details";
+      preLoaderRoute: typeof filesFilesDotsearchDotfileIdDotdetailsRouteImport;
+      parentRoute: typeof filesFilesDotsearchDotfileIdRoute;
+    };
+    "/_chat/library/search/$fileId/move-to-trash": {
+      id: "/_chat/library/search/$fileId/move-to-trash";
+      path: "/move-to-trash";
+      fullPath: "/library/search/$fileId/move-to-trash";
+      preLoaderRoute: typeof filesFilesDotsearchDotfileIdDotmoveToTrashRouteImport;
+      parentRoute: typeof filesFilesDotsearchDotfileIdRoute;
     };
     "/_chat/rooms/direct/$handle/activity": {
       id: "/_chat/rooms/direct/$handle/activity";
@@ -1922,6 +2170,95 @@ const dataModelDataModelRouteChildren: dataModelDataModelRouteChildren = {
 const dataModelDataModelRouteWithChildren =
   dataModelDataModelRoute._addFileChildren(dataModelDataModelRouteChildren);
 
+interface filesFilesDotfileIdRouteChildren {
+  filesFilesDotfileIdDotdetailsRoute: typeof filesFilesDotfileIdDotdetailsRoute;
+  filesFilesDotfileIdDotmoveToTrashRoute: typeof filesFilesDotfileIdDotmoveToTrashRoute;
+}
+
+const filesFilesDotfileIdRouteChildren: filesFilesDotfileIdRouteChildren = {
+  filesFilesDotfileIdDotdetailsRoute: filesFilesDotfileIdDotdetailsRoute,
+  filesFilesDotfileIdDotmoveToTrashRoute:
+    filesFilesDotfileIdDotmoveToTrashRoute,
+};
+
+const filesFilesDotfileIdRouteWithChildren =
+  filesFilesDotfileIdRoute._addFileChildren(filesFilesDotfileIdRouteChildren);
+
+interface filesFilesDothomeDotlayoutRouteChildren {
+  filesFilesDotfileIdRoute: typeof filesFilesDotfileIdRouteWithChildren;
+  filesFilesDotmoveToTrashRoute: typeof filesFilesDotmoveToTrashRoute;
+  filesFilesDotindexRoute: typeof filesFilesDotindexRoute;
+}
+
+const filesFilesDothomeDotlayoutRouteChildren: filesFilesDothomeDotlayoutRouteChildren =
+  {
+    filesFilesDotfileIdRoute: filesFilesDotfileIdRouteWithChildren,
+    filesFilesDotmoveToTrashRoute: filesFilesDotmoveToTrashRoute,
+    filesFilesDotindexRoute: filesFilesDotindexRoute,
+  };
+
+const filesFilesDothomeDotlayoutRouteWithChildren =
+  filesFilesDothomeDotlayoutRoute._addFileChildren(
+    filesFilesDothomeDotlayoutRouteChildren,
+  );
+
+interface filesFilesDotsearchDotfileIdRouteChildren {
+  filesFilesDotsearchDotfileIdDotdetailsRoute: typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
+  filesFilesDotsearchDotfileIdDotmoveToTrashRoute: typeof filesFilesDotsearchDotfileIdDotmoveToTrashRoute;
+}
+
+const filesFilesDotsearchDotfileIdRouteChildren: filesFilesDotsearchDotfileIdRouteChildren =
+  {
+    filesFilesDotsearchDotfileIdDotdetailsRoute:
+      filesFilesDotsearchDotfileIdDotdetailsRoute,
+    filesFilesDotsearchDotfileIdDotmoveToTrashRoute:
+      filesFilesDotsearchDotfileIdDotmoveToTrashRoute,
+  };
+
+const filesFilesDotsearchDotfileIdRouteWithChildren =
+  filesFilesDotsearchDotfileIdRoute._addFileChildren(
+    filesFilesDotsearchDotfileIdRouteChildren,
+  );
+
+interface filesFilesDotsearchRouteChildren {
+  filesFilesDotsearchDotfileIdRoute: typeof filesFilesDotsearchDotfileIdRouteWithChildren;
+}
+
+const filesFilesDotsearchRouteChildren: filesFilesDotsearchRouteChildren = {
+  filesFilesDotsearchDotfileIdRoute:
+    filesFilesDotsearchDotfileIdRouteWithChildren,
+};
+
+const filesFilesDotsearchRouteWithChildren =
+  filesFilesDotsearchRoute._addFileChildren(filesFilesDotsearchRouteChildren);
+
+interface filesFilesDottrashRouteChildren {
+  filesFilesDottrashDotdeleteRoute: typeof filesFilesDottrashDotdeleteRoute;
+}
+
+const filesFilesDottrashRouteChildren: filesFilesDottrashRouteChildren = {
+  filesFilesDottrashDotdeleteRoute: filesFilesDottrashDotdeleteRoute,
+};
+
+const filesFilesDottrashRouteWithChildren =
+  filesFilesDottrashRoute._addFileChildren(filesFilesDottrashRouteChildren);
+
+interface filesFilesRouteChildren {
+  filesFilesDothomeDotlayoutRoute: typeof filesFilesDothomeDotlayoutRouteWithChildren;
+  filesFilesDotsearchRoute: typeof filesFilesDotsearchRouteWithChildren;
+  filesFilesDottrashRoute: typeof filesFilesDottrashRouteWithChildren;
+}
+
+const filesFilesRouteChildren: filesFilesRouteChildren = {
+  filesFilesDothomeDotlayoutRoute: filesFilesDothomeDotlayoutRouteWithChildren,
+  filesFilesDotsearchRoute: filesFilesDotsearchRouteWithChildren,
+  filesFilesDottrashRoute: filesFilesDottrashRouteWithChildren,
+};
+
+const filesFilesRouteWithChildren = filesFilesRoute._addFileChildren(
+  filesFilesRouteChildren,
+);
+
 interface settingsSettingsRouteChildren {
   settingsSettingsDottabRoute: typeof settingsSettingsDottabRoute;
   settingsSettingsDotindexRoute: typeof settingsSettingsDotindexRoute;
@@ -2029,6 +2366,7 @@ interface chatDotlayoutRouteChildren {
   artifactsArtifactsRoute: typeof artifactsArtifactsRouteWithChildren;
   botsBotsRoute: typeof botsBotsRouteWithChildren;
   dataModelDataModelRoute: typeof dataModelDataModelRouteWithChildren;
+  filesFilesRoute: typeof filesFilesRouteWithChildren;
   settingsSettingsRoute: typeof settingsSettingsRouteWithChildren;
   roomsRoomsDotindexRoute: typeof roomsRoomsDotindexRoute;
   roomsRoomsDotdirectDothandleRoute: typeof roomsRoomsDotdirectDothandleRouteWithChildren;
@@ -2038,6 +2376,7 @@ const chatDotlayoutRouteChildren: chatDotlayoutRouteChildren = {
   artifactsArtifactsRoute: artifactsArtifactsRouteWithChildren,
   botsBotsRoute: botsBotsRouteWithChildren,
   dataModelDataModelRoute: dataModelDataModelRouteWithChildren,
+  filesFilesRoute: filesFilesRouteWithChildren,
   settingsSettingsRoute: settingsSettingsRouteWithChildren,
   roomsRoomsDotindexRoute: roomsRoomsDotindexRoute,
   roomsRoomsDotdirectDothandleRoute:
