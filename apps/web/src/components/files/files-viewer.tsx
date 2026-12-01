@@ -7,8 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { match, P } from 'ts-pattern';
-import { FilesProblem } from '@/components/files/files-problem';
-import { filesRequestIsMissing } from '@/services/files-request/files-request.utils';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataRequestIsMissing } from '@/services/data-request/data-request.utils';
 import { filesDetailQuery } from '@/services/files/files.client';
 import IconArrowLeft from '~icons/lucide/arrow-left';
 import IconPrevious from '~icons/lucide/chevron-left';
@@ -136,7 +136,7 @@ export function FilesViewer(props: FilesViewerProps) {
             </aside>
           </div>
         ))
-        .with({ error: P.when(filesRequestIsMissing) }, () => (
+        .with({ error: P.when(dataRequestIsMissing) }, () => (
           <div className="flex flex-col items-start gap-2 p-4">
             <p className="text-sm text-foreground">{m.files_missing()}</p>
             <Button
@@ -147,7 +147,7 @@ export function FilesViewer(props: FilesViewerProps) {
           </div>
         ))
         .with({ error: P.nonNullable }, ({ error, refetch }) => (
-          <FilesProblem
+          <DataProblem
             error={error}
             failed={m.files_load_one_failed()}
             onRetry={() => void refetch()}

@@ -1,7 +1,7 @@
 import { m } from '@repo/i18n/client';
 import { toasty } from '@repo/ui/sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { filesRequestProblem } from '@/services/files-request/files-request.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
 import { filesCache, filesDownload, filesRetry, filesTag, filesUpdate } from '@/services/files/files.client';
 import { FILES } from '@/services/files/files.constants';
 import type * as FilesTypes from '@/types/files.types';
@@ -20,7 +20,7 @@ export function useFilesEdit() {
     mutationFn: ({ fileId, name }: FilesTypes.FilesRename) => filesUpdate({ fileId, name }),
     meta,
     onMutate: ({ fileId, name }) => patch({ fileIds: [fileId], change: (file) => ({ ...file, name }) }),
-    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_rename_failed() }), '⚠️'),
+    onError: (error) => toasty(dataRequestProblem({ error, failed: m.files_rename_failed() }), '⚠️'),
   });
 
   const tag = useMutation({
@@ -31,7 +31,7 @@ export function useFilesEdit() {
       fileIds,
       change: (file) => ({ ...file, tags: [...new Set([...file.tags.filter((tagged) => !remove.includes(tagged)), ...add])] }),
     }),
-    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_tag_failed() }), '⚠️'),
+    onError: (error) => toasty(dataRequestProblem({ error, failed: m.files_tag_failed() }), '⚠️'),
   });
 
   const retry = useMutation({
@@ -39,12 +39,12 @@ export function useFilesEdit() {
     mutationFn: filesRetry,
     meta,
     onMutate: ({ fileId }) => patch({ fileIds: [fileId], change: (file) => ({ ...file, status: 'pending', notes: [] }) }),
-    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_retry_failed() }), '⚠️'),
+    onError: (error) => toasty(dataRequestProblem({ error, failed: m.files_retry_failed() }), '⚠️'),
   });
 
   const download = useMutation({
     mutationFn: filesDownload,
-    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_download_failed() }), '⚠️'),
+    onError: (error) => toasty(dataRequestProblem({ error, failed: m.files_download_failed() }), '⚠️'),
   });
 
   return {

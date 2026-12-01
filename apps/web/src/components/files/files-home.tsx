@@ -2,7 +2,7 @@ import { m } from '@repo/i18n/client';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyIcons, EmptyTitle } from '@repo/ui/empty';
 import { useState } from 'react';
 import { match, P } from 'ts-pattern';
-import { FilesProblem } from '@/components/files/files-problem';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesLibrary } from '@/hooks/use-files-library';
 import { useFilesSearch } from '@/hooks/use-files-search';
 import { useFilesStored } from '@/hooks/use-files-stored';
@@ -87,7 +87,7 @@ export function FilesHome({ group, isCovered, children }: FilesHomeProps) {
               </>
             ))
             .with({ error: P.nonNullable }, ({ error, refetch }) => (
-              <FilesProblem
+              <DataProblem
                 error={error}
                 failed={m.files_load_failed()}
                 onRetry={() => void refetch()}

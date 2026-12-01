@@ -1,7 +1,7 @@
 import { fileDetail, filePage, filePassagePage, fileReceipt, fileSearchResult, fileSummary } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { filesRequest, filesRequestShouldRetry } from '@/services/files-request/files-request.utils';
+import { dataRequest, dataRequestShouldRetry } from '@/services/data-request/data-request.utils';
 import { filesSearchBody, filesSearchUnits } from '@/services/files-search/files-search.utils';
 import { teamXsrfHeaders } from '@/services/team/team.utils';
 import { FILES } from './files.constants';
@@ -13,7 +13,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 export function filesListQuery({ isTrashed }: Pick<FilesTypes.FilesListParams, 'isTrashed'>) {
   return infiniteQueryOptions({
     queryKey: [...FILES.queryKey, 'list', { isTrashed }],
-    queryFn: ({ pageParam, signal }) => filesRequest({
+    queryFn: ({ pageParam, signal }) => dataRequest({
       method: 'GET',
       path: `${FILES.path}?page=${String(pageParam)}&per_page=${String(FILES.perPage)}${isTrashed ? '&trashed=1' : ''}`,
       schema: filePage,
@@ -27,20 +27,20 @@ export function filesListQuery({ isTrashed }: Pick<FilesTypes.FilesListParams, '
 
       return isReading && Math.max(FILES.pollMs, pages.length * FILES.pollPageMs);
     },
-    retry: filesRequestShouldRetry,
+    retry: dataRequestShouldRetry,
   });
 }
 
 export function filesSummaryQuery() {
   return queryOptions({
     queryKey: [...FILES.queryKey, 'summary'],
-    queryFn: ({ signal }) => filesRequest({
+    queryFn: ({ signal }) => dataRequest({
       method: 'GET',
       path: `${FILES.path}/summary`,
       schema: fileSummary,
       signal,
     }),
-    retry: filesRequestShouldRetry,
+    retry: dataRequestShouldRetry,
   });
 }
 
@@ -50,7 +50,7 @@ export function filesSearchQuery(params: UniversalTypes.FileResultsSearch) {
   return queryOptions({
     queryKey: [...FILES.searchKey, body],
     queryFn: async ({ signal }) => {
-      const result = await filesRequest({
+      const result = await dataRequest({
         method: 'POST',
         path: `${FILES.path}/search`,
         body,
@@ -63,14 +63,14 @@ export function filesSearchQuery(params: UniversalTypes.FileResultsSearch) {
       return { ...result, files };
     },
     refetchInterval: ({ state }) => (state.data?.reading ?? 0) > 0 && FILES.pollSearchMs,
-    retry: filesRequestShouldRetry,
+    retry: dataRequestShouldRetry,
   });
 }
 
 export function filesDetailQuery({ fileId }: FilesTypes.FilesIdParams) {
   return queryOptions({
     queryKey: [...FILES.queryKey, 'detail', fileId],
-    queryFn: ({ signal }) => filesRequest({
+    queryFn: ({ signal }) => dataRequest({
       method: 'GET',
       path: `${FILES.path}/${fileId}`,
       schema: fileDetail,
@@ -78,14 +78,14 @@ export function filesDetailQuery({ fileId }: FilesTypes.FilesIdParams) {
     }),
     refetchInterval: ({ state }) => state.data?.status === 'pending' && FILES.pollMs,
     staleTime: 0,
-    retry: filesRequestShouldRetry,
+    retry: dataRequestShouldRetry,
   });
 }
 
 export function filesPassagesQuery({ id, status }: Pick<UniversalTypes.FileItem, 'id' | 'status'>) {
   return infiniteQueryOptions({
     queryKey: [...FILES.passagesKey, id, status],
-    queryFn: ({ pageParam, signal }) => filesRequest({
+    queryFn: ({ pageParam, signal }) => dataRequest({
       method: 'GET',
       path: `${FILES.path}/${id}/passages?page=${String(pageParam)}`,
       schema: filePassagePage,
@@ -93,12 +93,12 @@ export function filesPassagesQuery({ id, status }: Pick<UniversalTypes.FileItem,
     }),
     initialPageParam: 1,
     getNextPageParam: (page) => page.next_page,
-    retry: filesRequestShouldRetry,
+    retry: dataRequestShouldRetry,
   });
 }
 
 export function filesUpdate({ fileId, ...body }: FilesTypes.FilesUpdate) {
-  return filesRequest({
+  return dataRequest({
     method: 'PATCH',
     path: `${FILES.path}/${fileId}`,
     body,
@@ -107,7 +107,7 @@ export function filesUpdate({ fileId, ...body }: FilesTypes.FilesUpdate) {
 }
 
 export function filesTag({ fileIds, add, remove }: FilesTypes.FilesTagging) {
-  return filesRequest({
+  return dataRequest({
     method: 'PATCH',
     path: `${FILES.path}/bulk`,
     body: { file_ids: fileIds, add_tags: add, remove_tags: remove },
@@ -116,7 +116,7 @@ export function filesTag({ fileIds, add, remove }: FilesTypes.FilesTagging) {
 }
 
 export function filesTrash({ fileIds }: FilesTypes.FilesIdsParams) {
-  return filesRequest({
+  return dataRequest({
     method: 'POST',
     path: `${FILES.path}/trash`,
     body: { file_ids: fileIds },
@@ -125,7 +125,7 @@ export function filesTrash({ fileIds }: FilesTypes.FilesIdsParams) {
 }
 
 export function filesRestore({ fileIds }: FilesTypes.FilesIdsParams) {
-  return filesRequest({
+  return dataRequest({
     method: 'POST',
     path: `${FILES.path}/restore`,
     body: { file_ids: fileIds },
@@ -134,7 +134,7 @@ export function filesRestore({ fileIds }: FilesTypes.FilesIdsParams) {
 }
 
 export function filesRemove({ fileIds }: FilesTypes.FilesIdsParams) {
-  return filesRequest({
+  return dataRequest({
     method: 'DELETE',
     path: FILES.path,
     body: { file_ids: fileIds },
@@ -143,7 +143,7 @@ export function filesRemove({ fileIds }: FilesTypes.FilesIdsParams) {
 }
 
 export function filesRetry({ fileId }: FilesTypes.FilesIdParams) {
-  return filesRequest({
+  return dataRequest({
     method: 'POST',
     path: `${FILES.path}/reindex`,
     body: { file_id: fileId },

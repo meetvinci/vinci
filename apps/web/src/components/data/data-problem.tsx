@@ -1,11 +1,11 @@
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
-import { filesRequestProblem } from '@/services/files-request/files-request.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
 import IconRefresh from '~icons/lucide/refresh-cw';
 import IconAlert from '~icons/lucide/triangle-alert';
 import type { ReactNode } from 'react';
 
-interface FilesProblemProps {
+interface DataProblemProps {
   error: Error | null
   failed: string
   variant?: 'block' | 'inline'
@@ -13,13 +13,13 @@ interface FilesProblemProps {
   children?: ReactNode
 }
 
-export function FilesProblem({ error, failed, variant = 'block', onRetry, children }: FilesProblemProps) {
+export function DataProblem({ error, failed, variant = 'block', onRetry, children }: DataProblemProps) {
   if (variant === 'inline') {
     return (
       <div className="flex min-w-0 flex-col items-start gap-1" role="alert">
         <p className="flex items-start gap-1.5 text-left text-xs text-foreground">
           <IconAlert aria-hidden="true" className="mt-px size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 wrap-anywhere">{filesRequestProblem({ error, failed })}</span>
+          <span className="min-w-0 wrap-anywhere">{dataRequestProblem({ error, failed })}</span>
         </p>
         {children ? <div className="flex items-center gap-1">{children}</div> : null}
       </div>
@@ -28,7 +28,7 @@ export function FilesProblem({ error, failed, variant = 'block', onRetry, childr
 
   return (
     <div className="flex max-w-xl flex-col items-start gap-2 p-4" role="alert">
-      <p className="text-sm text-foreground">{filesRequestProblem({ error, failed })}</p>
+      <p className="text-sm text-foreground">{dataRequestProblem({ error, failed })}</p>
       <div className="flex items-center gap-2">
         {onRetry ? (
           <Button
@@ -37,7 +37,7 @@ export function FilesProblem({ error, failed, variant = 'block', onRetry, childr
             onClick={onRetry}
           >
             <IconRefresh className="size-3.5" />
-            {m.files_try_again()}
+            {m.data_try_again()}
           </Button>
         ) : null}
         {children}

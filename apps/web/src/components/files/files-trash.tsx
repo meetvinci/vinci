@@ -6,7 +6,7 @@ import { Skeleton } from '@repo/ui/skeleton';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { match, P } from 'ts-pattern';
-import { FilesProblem } from '@/components/files/files-problem';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesLibrary } from '@/hooks/use-files-library';
 import { useFilesTrash } from '@/hooks/use-files-trash';
 import { FILES } from '@/services/files/files.constants';
@@ -91,7 +91,7 @@ export function FilesTrash() {
             </ul>
           ))
           .with({ error: P.nonNullable }, ({ error, refetch }) => (
-            <FilesProblem
+            <DataProblem
               error={error}
               failed={m.files_load_failed()}
               onRetry={() => void refetch()}

@@ -1,0 +1,6 @@
+{
+  "data_try_again": "Tentar novamente",
+  "data_problem_reason": "{failed} O servidor respondeu: {reason}",
+  "data_problem_signed_out": "{failed} A sua sessão terminou. Inicie sessão novamente.",
+  "data_problem_unreachable": "{failed} O servidor não respondeu."
+}

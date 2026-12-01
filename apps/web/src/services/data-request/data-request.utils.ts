@@ -1,14 +1,13 @@
-import { fileRefusal } from '@repo/contracts/universal';
+import { dataRefusal } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { match, P } from 'ts-pattern';
-import { FILES } from '@/services/files/files.constants';
 import { teamXsrfHeaders } from '@/services/team/team.utils';
-import type * as FilesTypes from '@/types/files.types';
+import type * as DataTypes from '@/types/data.types';
 import type { output, ZodType } from 'zod';
 
-export async function filesRequest<T extends ZodType>({ method, path, body, schema, signal }: FilesTypes.FilesRequest<T>): Promise<output<T>> {
-  const response = await fetch(`${FILES.dataPath}${path}`, {
+export async function dataRequest<T extends ZodType>({ method, path, body, schema, signal }: DataTypes.DataRequest<T>): Promise<output<T>> {
+  const response = await fetch(`/hub/data/${path}`, {
     method,
     headers: { 'accept': 'application/json', 'content-type': 'application/json', ...teamXsrfHeaders() },
     body: body && JSON.stringify(body),
@@ -23,14 +22,16 @@ export async function filesRequest<T extends ZodType>({ method, path, body, sche
 
   if (!response.ok) {
     const internal = `The data API answered ${String(response.status)} to ${method} ${path}`;
-    const reason = fileRefusal.safeParse(await response.json().catch(() => null)).data?.message ?? null;
+    const refusal = dataRefusal.safeParse(await response.json().catch(() => null)).data;
 
     throw match(response.status)
       .with(401, () => new Errors.UNAUTHORIZED({ internal }))
       .with(403, () => new Errors.FORBIDDEN({ internal }))
       .with(P.union(404, 409, 413, 422), (status) => new Errors.DATA_REFUSED({
         status,
-        reason,
+        reason: refusal?.message ?? null,
+        path: Object.keys(refusal?.errors ?? {}).at(0),
+        fields: refusal?.fields,
         internal,
       }))
       .otherwise(() => new Errors.SERVER_UNREACHABLE({ internal }));
@@ -39,20 +40,20 @@ export async function filesRequest<T extends ZodType>({ method, path, body, sche
   return schema.parse(response.status === 204 ? null : await response.json());
 }
 
-export function filesRequestShouldRetry(failureCount: number, error: Error): boolean {
+export function dataRequestShouldRetry(failureCount: number, error: Error): boolean {
   return failureCount < 2 && error instanceof Errors.SERVER_UNREACHABLE;
 }
 
-export function filesRequestIsMissing(error: Error | null): boolean {
+export function dataRequestIsMissing(error: Error | null): boolean {
   return error instanceof Errors.DATA_REFUSED && error.data.status === 404;
 }
 
-export function filesRequestProblem({ error, failed }: FilesTypes.FilesProblemParams): string {
+export function dataRequestProblem({ error, failed }: DataTypes.DataProblemParams): string {
   return match(error)
     .with(P.instanceOf(Errors.DATA_REFUSED), ({ data }) => match(data.reason)
-      .with(P.string, (reason) => m.files_problem_reason({ failed, reason }))
+      .with(P.string, (reason) => m.data_problem_reason({ failed, reason }))
       .otherwise(() => failed))
-    .with(P.instanceOf(Errors.UNAUTHORIZED), () => m.files_problem_signed_out({ failed }))
-    .with(P.instanceOf(Errors.SERVER_UNREACHABLE), () => m.files_problem_unreachable({ failed }))
+    .with(P.instanceOf(Errors.UNAUTHORIZED), () => m.data_problem_signed_out({ failed }))
+    .with(P.instanceOf(Errors.SERVER_UNREACHABLE), () => m.data_problem_unreachable({ failed }))
     .otherwise(() => failed);
 }

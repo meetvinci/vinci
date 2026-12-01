@@ -1,13 +1,13 @@
 import { Skeleton } from '@repo/ui/skeleton';
 import { useEffect, useRef } from 'react';
 
-interface FilesMoreProps {
+interface DataMoreProps {
   hasMore: boolean
   isLoading: boolean
   onLoadMore: () => void
 }
 
-export function FilesMore({ hasMore, isLoading, onLoadMore }: FilesMoreProps) {
+export function DataMore({ hasMore, isLoading, onLoadMore }: DataMoreProps) {
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

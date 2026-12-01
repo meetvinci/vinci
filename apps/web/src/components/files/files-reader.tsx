@@ -4,8 +4,8 @@ import { cn } from '@repo/ui/cn';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useEffect, useRef } from 'react';
 import { match, P } from 'ts-pattern';
-import { FilesMore } from '@/components/files/files-more';
-import { FilesProblem } from '@/components/files/files-problem';
+import { DataMore } from '@/components/data/data-more';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesPassage } from '@/hooks/use-files-passage';
 import { filesContentUrl, filesHasPages, filesPageOf, filesStatusText } from '@/services/files/files.utils';
 import IconDownload from '~icons/lucide/download';
@@ -118,7 +118,7 @@ export function FilesReader({ file, hits, passageId, className, onPassage }: Fil
         .with({ kind: 'data' }, () => <FilesReaderLines {...shared} />)
         .otherwise(() => <FilesReaderPaper {...shared} />)}
       {list.isError ? (
-        <FilesProblem
+        <DataProblem
           error={list.error}
           failed={m.files_load_one_failed()}
           onRetry={() => void list.refetch()}
@@ -126,7 +126,7 @@ export function FilesReader({ file, hits, passageId, className, onPassage }: Fil
       ) : null}
       {isPaged ? null : (
         <div className="mx-auto max-w-3xl">
-          <FilesMore
+          <DataMore
             hasMore={list.hasNextPage}
             isLoading={list.isFetchingNextPage}
             onLoadMore={() => void list.fetchNextPage()}

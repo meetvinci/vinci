@@ -4,7 +4,7 @@ import { Progress } from '@repo/ui/progress';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { match } from 'ts-pattern';
 import { useFilesUpload } from '@/hooks/use-files-upload';
-import { filesRequestProblem } from '@/services/files-request/files-request.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
 import { FILES } from '@/services/files/files.constants';
 import { filesUploadRefusal } from '@/services/files/files.utils';
 import IconCheck from '~icons/lucide/check';
@@ -84,7 +84,7 @@ function FilesUploadTrayRow({ state, onRetry }: FilesUploadTrayRowProps) {
         .with('error', () => (
           <span className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <IconAlert aria-hidden="true" className="mt-px size-3 shrink-0 text-destructive" />
-            {refusal ?? filesRequestProblem({ error: state.error, failed: m.files_upload_failed() })}
+            {refusal ?? dataRequestProblem({ error: state.error, failed: m.files_upload_failed() })}
           </span>
         ))
         .with('success', () => null)

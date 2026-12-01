@@ -128,8 +128,6 @@ export const fileTicket = z.object({
 
 export const fileReceipt = z.json();
 
-export const fileRefusal = z.object({ message: z.string() });
-
 export const fileGroup = z.enum(['kind', 'month', 'tag']);
 
 export const fileLayout = z.enum(['list', 'wall']);

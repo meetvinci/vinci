@@ -3,7 +3,7 @@ import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { getLocale } from '@repo/i18n/runtime';
 import { match, P } from 'ts-pattern';
-import { filesRequest } from '@/services/files-request/files-request.utils';
+import { dataRequest } from '@/services/data-request/data-request.utils';
 import { teamXsrfHeaders } from '@/services/team/team.utils';
 import { FILES } from './files.constants';
 import type * as FilesTypes from '@/types/files.types';
@@ -35,7 +35,7 @@ export async function filesUploadRun({ file, onProgress }: Omit<FilesTypes.Files
     });
   }
 
-  const ticket = await filesRequest({
+  const ticket = await dataRequest({
     method: 'POST',
     path: FILES.path,
     body: { filename: file.name, size: file.size, tags: [] },
