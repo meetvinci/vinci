@@ -224,7 +224,7 @@ final class EntryQuery
             Values::refuse($path, "{$field->field} is a list: filter on the fields of its entries.");
         }
         if (! in_array($operator, self::OPERATORS[$field->type] ?? [], true)) {
-            Values::refuse($path, "A {$field->type} field does not take $operator. It takes ".implode(' ', self::OPERATORS[$field->type] ?? []).'.');
+            Values::refuse($path, "A field of type {$field->type} does not take $operator. It takes ".implode(' ', self::OPERATORS[$field->type] ?? []).'.');
         }
         $target = $field->type === 'unknown' ? new Expression(DB::getQueryGrammar()->wrap($column).'::text') : $column;
         $value = fn (mixed $operand) => Values::check($field->type === 'unknown' ? self::asText($field) : $field, $operand, $path, true);

@@ -53,7 +53,7 @@ who is refused, what is revoked), never the code's internals, so it holds while 
 
 Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the Files routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof.
 
-### Data model: tables, fields and relations
+### Data model: tables, fields, relations and entries
 
 Every table is a real PostgreSQL table in `public` named `_<key>`, read from the catalog; `data_tables`,
 `data_fields` and `data_relations` add only presentation and behaviour (`app/DataModel/`). A table made by hand as
@@ -71,7 +71,7 @@ a hidden junction table with two foreign keys (`m2m`); each field says which in 
 | POST /tables | `table`, `meta`, `primary_key` (`{field, type}`: `integer` (default), `bigInteger`, `uuid`, `string`), `fields`, `optional_fields` (`archive`, `sort`, `date_created`, `date_updated`, `user_created`, `user_updated`, each the field's key; the last two link to `users`). 201. |
 | PATCH /tables/{table} | `meta`. The key never changes. |
 | PATCH /tables | `[{table, meta: {sort}}]`: the sidebar order. |
-| DELETE /tables/{table} | 204, with the junctions of its many to many fields and the aliases other tables hold for it. 409 with `fields` while another table links to it. |
+| DELETE /tables/{table} | 204, with every junction that touches it (and the many to many fields on both sides) and the aliases other tables hold for it. 409 with `fields` while another table's link to one points at it. |
 | POST /fields/{table} | One field or a list: `{field, type, schema?, meta?}`. 201. |
 | PATCH /fields/{table}/{field} | `meta`, and `schema`: `is_nullable`, `default_value`, `max_length`, `is_unique`, `is_indexed`. Key and type never change. |
 | PATCH /fields/{table} | `[{field, meta: {sort}}]`. |
@@ -79,6 +79,17 @@ a hidden junction table with two foreign keys (`m2m`); each field says which in 
 | GET /relations, GET /relations/{table}, GET /relations/{table}/{field} | Every relation; those whose foreign key column is on the table; one, by that column. |
 | POST /relations | `kind` `m2o` (`table, field, related_table, reverse_field?, on_delete?, schema?: {is_nullable}, meta?`), `o2m` (`table, field, related_table, related_field, on_delete?, sort_field?, one_deselect_action?, meta?`) or `m2m` (`table, field, related_table, reverse_field?, junction_table?, sort_field?, meta?`). 201 with the relations made. |
 | PATCH /relations/{table}/{field} | `schema: {on_delete}`, `meta: {one_field, sort_field, one_deselect_action}`; `one_field` adds or removes the reverse field. |
+| GET /entries/{table} | `{data, meta?}`. `fields` (dot paths through relations, `*`), `filter` (JSON or bracket parameters), `search`, `sort` (`-` descending), `limit` (100, at most 1,000), `offset` or `page`, `meta=total_count,filter_count`. |
+| GET /entries/{table}/{id} | One entry, with `fields`. 404 for no entry, or a key the primary key's type cannot hold. |
+| POST /entries/{table} | One object, or a list of at most 1,000, with nested writes through relations. 201 with the entries as `fields` reads them. |
+| PATCH /entries/{table}/{id}, PATCH /entries/{table} | One entry's changes; `{keys, data}` or a list of objects that carry their key. |
+| DELETE /entries/{table}/{id}, DELETE /entries/{table} | 204; a list of keys or `{keys}`. The foreign keys' actions decide what happens to linked entries; a link that blocks it is a 409. |
+
+Entries: each value is checked against its field's type before SQL, and an unknown field, a value of the wrong type or a
+required field left empty is a 422 naming the field (`title`, `1.title`, `comments.create.0.text`). A taken unique value
+is a 409; a link to no entry a 422. The API fills a `uuid` key, `date_created`/`user_created` on create and
+`date_updated`/`user_updated` on update, from the signed-in user; sending them is a 422. Writes to `users` are a 403.
+Every request is one transaction under the shared structure lock.
 
 ## MCP
 

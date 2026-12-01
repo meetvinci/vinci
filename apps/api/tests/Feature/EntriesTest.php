@@ -516,5 +516,7 @@ it('answers hostile input with a 422 or a 404, never a 500', function (string $m
     'a scalar body' => ['POST', '/api/entries/notes', 5, 422],
     'a list for a link to one' => ['POST', '/api/entries/articles', ['author' => [1, 2]], 422],
     'an object for a list entry key' => ['PATCH', '/api/entries/articles/1', ['comments' => ['delete' => [['id' => 1]]]], 422],
-    'too many entries' => ['POST', '/api/entries/notes', array_fill(0, 1001, []), 422],
+    'too many entries' => ['POST', '/api/entries/notes', array_fill(0, 1001, new stdClass), 422],
+    'an empty list' => ['POST', '/api/entries/notes', [], 422],
+    'an empty list of keys' => ['DELETE', '/api/entries/notes', [], 422],
 ]);

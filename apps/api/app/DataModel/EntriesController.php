@@ -191,7 +191,7 @@ class EntriesController extends Controller
     // Keys of existing entries, 1 to 1,000 of them.
     private function keys(EntryWriter $writer, Table $table, mixed $keys, string $path): array
     {
-        if (! is_array($keys) || ! array_is_list($keys) || $keys === []) {
+        if (! is_array($keys) || ! array_is_list($keys)) {
             Values::refuse($path === '' ? 'body' : $path, 'Send a list of keys.');
         }
         $this->count($keys);
@@ -208,8 +208,8 @@ class EntriesController extends Controller
 
     private function count(array $entries): void
     {
-        if (count($entries) > self::MAX_ENTRIES) {
-            Values::refuse('body', 'Send at most 1,000 entries at once.');
+        if ($entries === [] || count($entries) > self::MAX_ENTRIES) {
+            Values::refuse('body', 'Send 1 to 1,000 entries.');
         }
     }
 
