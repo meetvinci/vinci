@@ -17,8 +17,8 @@ Some terms are not built yet: the "Built today" column says what exists now.
 | Admin-only account | An admin that is not a user: it holds the admin role but has no personal space, so the application itself stays closed to it. An admin may add themselves as a user for a while, to test, and remove that user afterwards so it uses no resources. | Yes; the interface says "This account only administers" and that it "has no workspace" |
 | Bot | An agent that belongs to a space. | Yes, in personal spaces |
 | Bot files | The folder of files that belongs to one bot. | Yes; the code and the MCP tool text still call it "workspace" |
-| Data model | Tables stored once for the whole app instance. Permissions and groups decide who sees and changes each table, so a table is not necessarily visible in every space or to every user. | Tables yes; permissions and groups no: today every user sees and changes every table |
-| Entry | One row of a table of the data model. | Yes |
+| Data model | Tables stored once for the whole app instance. Permissions and groups decide who sees and changes each table, so a table is not necessarily visible in every space or to every user. | No: the first one was removed and a new one is being built |
+| Entry | One row of a table of the data model. | No, with the data model |
 | Template | The hidden space with no user that holds the global settings and the suggested bots. | Yes; the interface calls it "Global settings" and "the global workspace", the docs "template workspace" |
 | Global settings | The settings held by the template, which every user's sections follow unless overridden. | Yes |
 | Suggested bot | A bot on the template that is copied to each new user and is independent afterwards. | Yes |

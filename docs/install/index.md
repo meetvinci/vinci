@@ -86,7 +86,7 @@ What ends a login, everywhere within 5 seconds, open chats included:
 - **Change password**: the person's other logins; this browser stays signed in.
 - **Reset password** in the admin panel, or `vinci:user` on the server: all of that person's logins.
 - **Remove** in the admin panel: the account and all of its logins (an admin keeps theirs, to open the panel). **Turn off sign-in** (disable): all of that person's logins, and the login page refuses them like a wrong password until sign-in is on again (an admin keeps theirs, to open the panel).
-- In the browser, 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server, 7 days after the person's last request to the Laravel API itself (a login page, a consent page, a file download, the data model); the hub's checks do not extend it.
+- In the browser, 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server, 7 days after the person's last request to the Laravel API itself (a login page, a consent page, a file download, the Files library); the hub's checks do not extend it.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour (wrong current passwords at **Change password** count toward the hourly limit). The login page says how long. An email with no account is locked the same way, so the page never tells which accounts exist. To lift every lock at once, on the server: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 

@@ -10,7 +10,7 @@ Each daemon serves one owner and runs each bot as a persistent Pi Durable agent 
 
 Where data lives:
 
-- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry), the data model and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
+- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry) and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
 - A user's volume: one Pi store per bot, the bots' files, avatars, `~/.agents` (shared skills, instructions, plugins) and Pi's auth store (`/data/pi`).
 
 The daemon decides most product behaviour and keeps its rows in the API: its `store` service (`packages/server/src/services/store/`) reads every table at start, serves reads from memory and writes over HTTP with the daemon's token. The API also decides some things itself: it validates every field it stores, counts wrong pairing PINs and expiry, refuses a write whose section modes are stale (412), and applies the global settings below.
@@ -34,7 +34,7 @@ flowchart TB
   end
   Server -->|"its own rows, daemon token, through the hub"| Api["apps/api<br/>PostgreSQL"]
   Runtime -->|"telemetry"| Api
-  Hub -->|"/api/* data model and files"| Api
+  Hub -->|"/api/* files"| Api
   Api --> Indexer["apps/indexer"]
   Runtime --> Models["model providers"]
   Server -->|"push"| Expo["Expo push service"]
@@ -49,7 +49,7 @@ The app instance's containers and networks are drawn in the [team workspace refe
 - The hub reaches the API's `/internal/*` routes with `API_INTERNAL_TOKEN` for sessions, users, admins and its own state.
 - The hub relays three things (`apps/hub/src/core/`):
   1. Daemons to the API: a listener on port 47191 (`core-daemon.native.ts`) forwards `/internal/daemon/*`, `/internal/mcp` and `PUT /api/files/upload-content` with the daemon's own token. A daemon's network reaches only the hub.
-  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the data model and file routes to the API's `/api/*` with the session cookie.
+  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the file routes to the API's `/api/*` with the session cookie.
   3. The admin panel to daemons: `/admin/api/users/<id>/rpc/*` (`core-admin.native.ts`) goes to that daemon's owner socket, the owner-only Unix socket that serves the oRPC router without a device.
 - The provisioner manages containers through the Docker socket and runs `php artisan` in the API's container; it calls no API route.
 
@@ -228,13 +228,13 @@ The Laravel API. A `daemons` row is the unit: one per user's daemon, plus `templ
 ```
 apps/api/
 ├── routes/web.php                      login (/auth/*) and every /internal/* route for the hub and daemons
-├── routes/api.php                      the data model and files for the signed-in browser (/api/*)
+├── routes/api.php                      files for the signed-in browser (/api/*)
 ├── routes/ai.php                       the data MCP server: /mcp (OAuth) and /internal/mcp (daemon)
 ├── app/Http/Controllers/               login, session, users, admins, hub state, audit, OAuth apps
 ├── app/Http/Middleware/                InternalToken, DaemonToken, ReadSession, UsersOnly
 ├── app/DaemonStore/                    one controller per daemon table, on DB::table, plus GlobalSettings
 ├── app/Accounts/                       users, admins, daemons, sessions and tokens
-├── app/*.php                           the data model and files: tables, fields, entries, relations, files, search
+├── app/*.php                           files: the library, its index and search
 ├── app/Mcp/                            the data MCP server and its tools
 ├── app/Models/                         Eloquent models: User, Daemon, DaemonSection, AuditEntry, StartSync, LibraryFile
 ├── app/Jobs/  app/Console/Commands/    the indexing job; vinci:* commands the provisioner and dev scripts run
@@ -282,7 +282,7 @@ apps/web/
     ├── application/router.tsx  routes.ts  server.{bun,tanstack}.ts  styles.css    router, route config, servers, global styles
     ├── routes/<area>/<area>.<path>.tsx    one route file per URL, TanStack dot names
     ├── routes/handlers/handler.<name>.ts  a non-page HTTP handler
-    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, data-model, files…)
+    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, files…)
     ├── services/<domain>/<domain>.{client,utils,constants}.ts    web-only queries, helpers and constants
     ├── hooks/  context/  lib/  types/  web-only hooks, contexts, helpers and types
 ```
@@ -357,7 +357,7 @@ apps/desktop/
 | --- | --- |
 | `apps/daemon` | Entry, composition, the Bun listener with the oRPC WebSocket and HTTP adapters, the owner socket, signals, shutdown. |
 | `apps/hub` | The login check, routing to the daemon the API names, the three relays, server ID pinning, the pairing hand-off, the admin API and audit, and the global settings and suggested bots it copies (`services/global/`). |
-| `apps/api` | Login and sessions, every stored row and its validation, the override copy of global settings, the data model, files and the data MCP server. |
+| `apps/api` | Login and sessions, every stored row and its validation, the override copy of global settings, files and the data MCP server. |
 | `apps/web`, `apps/mobile`, `apps/desktop` | UI, connections, device token storage. Web credentials live in a cookie and reach the daemon as Bearer headers. |
 | `packages/server` | Product services and RPC handlers: bots, pairing, settings, credentials, permissions, the store, skill, instruction, plugin and MCP settings and discovery. Some handlers apply the team refusal themselves (`rpc-team.utils.ts`). |
 | `packages/runtime` | Pi integration: Harness, conversations, tools, hooks, approvals, tasks, watches, recovery, loaders, MCP clients, the command catalog. |

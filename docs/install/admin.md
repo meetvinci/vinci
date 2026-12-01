@@ -246,7 +246,7 @@ Each login is a Laravel session the API keeps in PostgreSQL, one per browser; th
 - **Change password**, the person's own (avatar menu → **Settings** → **General**; for an admin who is not a user, **Change password** in the panel's header): the current password, then a new one of at least 12 characters. The person's other logins end, and so do the tokens of every MCP client and `vinci:mcp-token` job of theirs; the browser they changed it in stays signed in. Admins change their own password the same way.
 - **Reset password** on a person's page: all of their logins, their devices (so their notifications stop) and their OAuth tokens for the data MCP, and the new password shows once.
 - **Remove user**: their login account, all of its logins, their devices and its OAuth tokens. **Turn off sign-in**: all of their logins, and their OAuth tokens for the data MCP; the account and its password stay, but the login page refuses them like a wrong password until sign-in is on again.
-- A login ends by itself in the browser 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server the login ends 7 days after the person's last request to the Laravel API itself (a login page, a consent page, a file download, the data model); the hub's checks only read it and do not extend it, so a copied cookie stops working then at the latest.
+- A login ends by itself in the browser 7 days after the login (or after the last page it got from the Laravel API itself: an app's consent page, a file download); using Vinci does not extend it. On the server the login ends 7 days after the person's last request to the Laravel API itself (a login page, a consent page, a file download, the Files library); the hub's checks only read it and do not extend it, so a copied cookie stops working then at the latest.
 
 Wrong passwords lock an email for a while: 5 from one address in a minute, or 20 from any addresses in an hour; wrong current passwords at **Change password** count toward the hourly limit. The login page names how long. To lift every lock at once: `docker compose exec -T api php artisan cache:clear` in `/opt/vinci` ([Troubleshooting](troubleshooting.md#the-login-page-says-too-many-attempts)).
 
@@ -579,7 +579,7 @@ Each run writes one folder, `backups/<time>/` (UTC, such as `2026-11-13T030000Z`
 | --- | --- |
 | `<id>.tar.gz` | One person's whole volume and sandbox disk except their bots' download caches (`bot-home/.cache`, which npm, pip, uv and Bun fill again on the next install), for every person (disabled people too) and `template.tar.gz` for the template workspace. Someone removed is no longer backed up: back them up by hand before you remove them if you may need their data. |
 | `<id>.rows.jsonl.gz` | The same person's rows in the database: bots, settings, saved secrets (encrypted with `API_APP_KEY`), paired devices, sidebar sections and bot activity records. With `<id>.tar.gz` it restores that one person. |
-| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (the `sessions` table: session ids in clear, useless without `API_APP_KEY`, which encrypts the cookie), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the data model with its tables, fields, entries and relations. |
+| `postgres.sql.gz` | The API's PostgreSQL database, dumped while it runs (nobody is stopped for it): the people and admins, login accounts and open logins (the `sessions` table: session ids in clear, useless without `API_APP_KEY`, which encrypts the cookie), every person's bots, settings, devices and saved secrets, the hub's saved IDs, section modes and audit trail, and the records and read passages of everyone's files. |
 | `files.tar.gz` | The file library: original files, their page images and their search vectors. |
 | `deployment.tar.gz` | `.env`, `users.compose.yaml`, `compose.yaml`, `caddy.compose.yaml`, `daemon.yaml`, `sandbox.yaml`, `deploy.ts`, and any other file `COMPOSE_FILE` loads (`cloudflared.compose.yaml` with the tunnel). |
 | `manifest.json` | The image tag, each person (enabled, advanced, how long they were stopped), and each file's size and SHA-256. Written last: a folder without it is a run that did not finish. |
@@ -843,6 +843,10 @@ If the new version changed someone's chats or files, restore their backup from b
 ### Notes for older versions
 
 Each note applies once: to the first upgrade that reaches that version. An install already past it ignores it.
+
+#### The first data model removed
+
+This version deletes the data model: its tables, fields, entries and relations, the links between files and entries, and which passage of a file an entry value came from. **The upgrade's migration drops them for good, with no copy kept:** the backup of step 2 is the only one. Files, their tags, indexing and search stay as they were. The web app has no Data model section, and the data MCP server offers only the Files tools; an MCP client or bot that still calls a data model tool such as `create_entry` gets an error that the tool does not exist. A rollback to an older version must restore that backup too, or its data model has no tables to read.
 
 #### Global settings read from the template
 
