@@ -2,15 +2,15 @@
 
 namespace App\Providers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Auth;
-use Carbon\CarbonInterval;
-use Laravel\Mcp\Server\Registrar;
-use Laravel\Passport\Passport;
-// The daemon store.
 use App\Models\Daemon;
+use Carbon\CarbonInterval;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Mcp\Server\Registrar;
+// The daemon store.
+use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider
 {

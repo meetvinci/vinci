@@ -1,15 +1,5 @@
 <?php
 
-use App\Http\Controllers\InternalAdminController;
-use App\Http\Controllers\InternalAuditController;
-use App\Http\Controllers\InternalDaemonController;
-use App\Http\Controllers\InternalHubController;
-use App\Http\Controllers\LoginController;
-use App\Http\Controllers\InternalSessionController;
-use App\Http\Controllers\InternalUserController;
-use App\Http\Middleware\InternalToken;
-use App\Http\Middleware\ReadSession;
-// The daemon store.
 use App\DaemonStore\BotPreferences;
 use App\DaemonStore\Bots;
 use App\DaemonStore\Credentials;
@@ -19,8 +9,18 @@ use App\DaemonStore\GlobalSettings;
 use App\DaemonStore\PairingGrants;
 use App\DaemonStore\Settings;
 use App\DaemonStore\SidebarSections;
+// The daemon store.
 use App\DaemonStore\Telemetry;
+use App\Http\Controllers\InternalAdminController;
+use App\Http\Controllers\InternalAuditController;
+use App\Http\Controllers\InternalDaemonController;
+use App\Http\Controllers\InternalHubController;
+use App\Http\Controllers\InternalSessionController;
+use App\Http\Controllers\InternalUserController;
+use App\Http\Controllers\LoginController;
 use App\Http\Middleware\DaemonToken;
+use App\Http\Middleware\InternalToken;
+use App\Http\Middleware\ReadSession;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Route;
 

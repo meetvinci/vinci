@@ -18,12 +18,14 @@ class FileLinks extends DataController
     {
         [$file, $entry] = [$this->file($file), $this->entry($entry)];
         DB::table('file_entries')->insertOrIgnore(['file_id' => $file->id, 'entry_id' => $entry->id]);
+
         return response()->noContent();
     }
 
     public function unlink(string $file, string $entry)
     {
         DB::table('file_entries')->where(['file_id' => $this->file($file)->id, 'entry_id' => $this->entry($entry)->id])->delete();
+
         return response()->noContent();
     }
 
@@ -32,6 +34,7 @@ class FileLinks extends DataController
         $entry = $this->entry($entry);
         $files = LibraryFile::active()->join('file_entries as l', 'l.file_id', '=', 'files.id')->where('l.entry_id', $entry->id)
             ->orderByDesc('l.created_at')->orderBy('files.id')->get('files.*');
+
         return ['files' => LibraryFile::present($files), 'value_sources' => ValueSources::current(fn ($q) => $q->where('s.entry_id', $entry->id))];
     }
 
@@ -41,6 +44,7 @@ class FileLinks extends DataController
         $file = $this->file($input['file_id']);
         $passage = DB::table('file_chunks')->where(['id' => $input['passage_id'], 'file_id' => $file->id])->firstOrFail();
         ValueSources::set($this->entry($entry)->id, $field, $file, $passage, Files::source($input)['bot_name'] ?? null);
+
         return ValueSources::current(fn ($q) => $q->where(['s.entry_id' => $entry, 's.field_key' => $field]))[0];
     }
 
@@ -48,6 +52,7 @@ class FileLinks extends DataController
     {
         $entry = $this->entry($entry);
         DB::table('value_sources')->where(['entry_id' => $entry->id, 'field_key' => $field, 'owner' => LibraryFile::owner()])->delete();
+
         return response()->noContent();
     }
 

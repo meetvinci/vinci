@@ -34,11 +34,17 @@ class Files extends Controller
     ];
 
     public const MAX_BYTES = 50 * 1024 * 1024;
+
     public const TAG = ['string', 'max:50', 'not_regex:~[[:cntrl:]]~'];
+
     private const TAG_COUNT = 20;
+
     private const TAGS = ['array', 'list', 'max:'.self::TAG_COUNT];
+
     private const NAME = ['string', 'max:255', 'not_regex:~[/\\\\[:cntrl:]]|^\s*\.{1,2}\s*$~D'];
+
     private const CHOICE = ['file_ids' => ['required', 'array', 'list', 'max:200'], 'file_ids.*' => ['required', 'uuid', 'distinct:ignore_case']];
+
     private const PASSAGES = 50;
 
     // Which bot and chat a file or value came from: only the user's daemon may say so, never the model or a browser.
@@ -47,6 +53,7 @@ class Files extends Controller
         if (Auth::getDefaultDriver() !== 'daemon') {
             return ['source' => 'missing'];
         }
+
         return ['source' => 'sometimes|array:bot_id,bot_name,conversation_id,conversation_title', 'source.bot_id' => 'required_with:source|string|max:255',
             'source.bot_name' => 'present_with:source|string|max:255', 'source.conversation_id' => ['required_with:source', 'max:255', fn ($name, $value, $fail) => is_string($value) || is_int($value) || $fail("Invalid $name.")],
             'source.conversation_title' => 'sometimes|nullable|string|max:255'];
@@ -72,6 +79,7 @@ class Files extends Controller
             'owner' => LibraryFile::owner(), 'name' => $this->name($input['filename']), 'size' => (int) $input['size'],
             'tags' => $this->tags($input['tags'] ?? []), 'source' => self::source($input), 'expires' => now()->addMinutes(10)->timestamp,
         ];
+
         return ['upload_url' => rtrim(config('app.url'), '/').'/api/files/upload-content',
             'upload_token' => Crypt::encryptString(json_encode($ticket, JSON_THROW_ON_ERROR))];
     }
@@ -92,9 +100,9 @@ class Files extends Controller
         $stream = $request->getContent(true);
         try {
             $size = 0;
-            while (!feof($stream) && $size <= $ticket['size']) {
+            while (! feof($stream) && $size <= $ticket['size']) {
                 $chunk = fread($stream, 1024 * 1024);
-                abort_if($chunk === false || ($chunk === '' && !feof($stream)), 400, 'Interrupted upload.');
+                abort_if($chunk === false || ($chunk === '' && ! feof($stream)), 400, 'Interrupted upload.');
                 $size += strlen($chunk);
             }
             abort_unless($size === $ticket['size'], 422, 'File size differs from the requested upload.');
@@ -103,6 +111,7 @@ class Files extends Controller
             rewind($stream);
             $file = new LibraryFile(['id' => $ticket['id'], 'owner' => $ticket['owner'], 'name' => $ticket['name'], 'kind' => LibraryFile::kind($ticket['name'], $mime),
                 'mime_type' => $mime, 'size' => $size, 'tags' => $ticket['tags'], 'status' => 'pending', 'source' => $ticket['source']]);
+
             return DB::transaction(function () use ($file, $account, $stream) {
                 DB::statement('SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 1))', [$file->owner]);
                 $active = User::whereKey($account->getKey())->whereNull('disabled_at')->sharedLock()->first();
@@ -115,6 +124,7 @@ class Files extends Controller
                 IndexFile::dispatch($file->id);
                 // A retry reuses the object key even if the database commit was interrupted.
                 LibraryFile::disk()->put($file->objectKey(), $stream);
+
                 return LibraryFile::present([$file->refresh()])[0];
             });
         } finally {
@@ -130,6 +140,7 @@ class Files extends Controller
             ->when(isset($input['tag']), fn ($q) => $q->whereJsonContains('tags', $this->tags([$input['tag']])))
             ->when(isset($input['kind']), fn ($q) => $q->where('kind', $input['kind']))
             ->orderByDesc('created_at')->orderBy('id')->simplePaginate((int) ($input['per_page'] ?? 50), page: (int) ($input['page'] ?? 1));
+
         return ['data' => LibraryFile::present($page->items()), 'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null];
     }
 
@@ -142,6 +153,7 @@ class Files extends Controller
             count(*) FILTER (WHERE trashed_at IS NOT NULL) AS trashed")->toBase()->first();
         $tags = LibraryFile::active()->crossJoin(DB::raw('jsonb_array_elements_text(tags) AS tag'))->selectRaw('tag, count(*) AS count')
             ->groupBy('tag')->orderByDesc('count')->orderBy('tag')->toBase()->get();
+
         return (array) $counts + ['tags' => $tags];
     }
 
@@ -151,6 +163,7 @@ class Files extends Controller
         $entries = LibraryFile::entries([$id])->orderBy('l.created_at')->orderBy('e.id')->get()
             ->map(fn ($row) => collect($row)->except('file_id', 'created_at'));
         $similar = app(FileIndex::class)->similar($file);
+
         return ['entries' => $entries] + LibraryFile::present([$file])[0] + [
             'value_sources' => ValueSources::current(fn ($q) => $q->where('s.file_id', $id)),
             'similar' => LibraryFile::present(LibraryFile::active()->whereKey($similar)->get()->sortBy(fn ($row) => array_search($row->id, $similar, true))),
@@ -162,6 +175,7 @@ class Files extends Controller
         $page = $request->validate(['page' => 'integer|min:1|max:1000000'])['page'] ?? 1;
         $file = LibraryFile::active()->findOrFail($id);
         $rows = DB::table('file_chunks')->where('file_id', $file->id)->orderBy('ordinal')->simplePaginate(self::PASSAGES, page: (int) $page);
+
         return ['data' => array_map(fn ($row) => self::passage($row) + ['marks' => FileSearch::marks(json_decode($row->boxes), [[0, mb_strlen($row->text)]])], $rows->items()), 'next_page' => $rows->hasMorePages() ? $rows->currentPage() + 1 : null];
     }
 
@@ -170,12 +184,14 @@ class Files extends Controller
         $input = $request->validate(['name' => ['sometimes', 'required', ...self::NAME], 'tags' => ['sometimes', 'present', ...self::TAGS], 'tags.*' => ['required', ...self::TAG]]);
         $file = LibraryFile::active()->findOrFail($id);
         $file->update((isset($input['name']) ? ['name' => $this->name($input['name'])] : []) + (isset($input['tags']) ? ['tags' => $this->tags($input['tags'])] : []));
+
         return LibraryFile::present([$file])[0];
     }
 
     public function bulk(Request $request): array
     {
         $input = $request->validate(['add_tags' => self::TAGS, 'add_tags.*' => ['required', ...self::TAG], 'remove_tags' => self::TAGS, 'remove_tags.*' => ['required', ...self::TAG]]);
+
         return DB::transaction(function () use ($request, $input) {
             $files = $this->chosen($request, LibraryFile::active());
             foreach ($files as $file) {
@@ -183,6 +199,7 @@ class Files extends Controller
                 abort_if(count($tags) > self::TAG_COUNT, 422, $file->name.' would have more than '.self::TAG_COUNT.' tags.');
                 $file->update(['tags' => $tags]);
             }
+
             return ['data' => LibraryFile::present($files)];
         });
     }
@@ -192,6 +209,7 @@ class Files extends Controller
         return DB::transaction(function () use ($request) {
             $files = $this->chosen($request, LibraryFile::where('owner', LibraryFile::owner()));
             LibraryFile::whereKey($files->modelKeys())->whereNull('trashed_at')->update(['trashed_at' => DB::raw('now()')]);
+
             return ['data' => LibraryFile::present($files->toQuery()->orderBy('id')->get())];
         });
     }
@@ -207,6 +225,7 @@ class Files extends Controller
                 }
                 $file->update(['trashed_at' => null]);
             }
+
             return ['data' => LibraryFile::present($files)];
         });
     }
@@ -232,18 +251,21 @@ class Files extends Controller
             }
             LibraryFile::whereKey($chosen->modelKeys())->delete();
         }, 3);
+
         return response()->noContent();
     }
 
     public function retry(Request $request): array
     {
         $id = $request->validate(['file_id' => ['required', 'uuid']])['file_id'];
+
         return DB::transaction(function () use ($id) {
             $file = LibraryFile::active()->lockForUpdate()->findOrFail($id);
             if ($file->status === 'failed') {
                 $file->update(['status' => 'pending']);
                 IndexFile::dispatch($id);
             }
+
             return LibraryFile::present([$file])[0];
         });
     }
@@ -254,6 +276,7 @@ class Files extends Controller
         $inline = $request->boolean('inline') && $file->mime_type !== 'image/svg+xml' && preg_match('~^(?:(?:image|audio|video)/|application/pdf$)~D', $file->mime_type);
         // A name such as 🎉 leaves nothing.
         $fallback = preg_replace('~[%/\\\\]~', '', Str::ascii($file->name)) ?: 'file';
+
         return $this->stream($file->objectKey(), $request->header('Range'), $file->size, [
             'Content-Type' => $file->mime_type, 'Cache-Control' => 'private, no-store', 'Content-Security-Policy' => 'sandbox',
             'Content-Disposition' => HeaderUtils::makeDisposition($inline ? 'inline' : 'attachment', $file->name, $fallback),
@@ -266,6 +289,7 @@ class Files extends Controller
     {
         $file = LibraryFile::where('owner', LibraryFile::owner())->findOrFail($id);
         abort_unless(DB::table('file_pages')->where(['file_id' => $id, 'number' => $number])->exists(), 404);
+
         return $this->stream($file->pagesKey().'/'.$number.'.webp', null, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-cache'],
             $request->header('If-None-Match'));
     }
@@ -287,9 +311,10 @@ class Files extends Controller
         }
         $headers += ['Content-Length' => $object['ContentLength'], 'ETag' => $object['ETag'], 'X-Content-Type-Options' => 'nosniff']
             + ($size === null ? [] : ['Accept-Ranges' => 'bytes']) + ($object['ContentRange'] ? ['Content-Range' => $object['ContentRange']] : []);
+
         return response()->stream(function () use ($object) {
             set_time_limit(0);
-            while (!$object['Body']->eof()) {
+            while (! $object['Body']->eof()) {
                 echo $object['Body']->read(65536);
                 flush();
             }
@@ -300,6 +325,7 @@ class Files extends Controller
     {
         $request->validate(['file_ids' => 'array|max:50']);
         $files = $this->chosen($request, LibraryFile::active());
+
         return response()->stream(function () use ($files) {
             set_time_limit(0);
             $zip = new ZipStream(outputStream: fopen('php://output', 'wb'), defaultCompressionMethod: CompressionMethod::STORE, sendHttpHeaders: false, flushOutput: true);
@@ -324,6 +350,7 @@ class Files extends Controller
         $ids = $request->validate(self::CHOICE)['file_ids'];
         $chosen = $files->whereKey($ids)->orderBy('id')->lock('for no key update')->get();
         abort_unless($chosen->count() === count($ids), 404, 'Some of these files do not exist.');
+
         return $chosen;
     }
 

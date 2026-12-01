@@ -59,7 +59,7 @@ class DataOperations
         $allowed = [];
         foreach (array_filter(explode(' ', $body)) as $spec) {
             $key = rtrim($spec, '!');
-            abort_if(str_ends_with($spec, '!') && !isset($arguments->$key), 422, "Supply $key.");
+            abort_if(str_ends_with($spec, '!') && ! isset($arguments->$key), 422, "Supply $key.");
             $allowed[] = $key;
         }
         $unknown = array_diff(array_keys((array) $arguments), $allowed);
@@ -74,6 +74,7 @@ class DataOperations
         if ($result instanceof Response) {
             $result = $result->getStatusCode() === 204 ? null : json_decode($result->getContent(), flags: JSON_THROW_ON_ERROR);
         }
+
         return $result;
     }
 }

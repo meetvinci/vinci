@@ -104,7 +104,7 @@ class DaemonBackup
     // The file must name the same slug; its daemon_id may differ (a purged slug made again). The pin follows the
     // restored server.id, since the daemon answers the hub with it.
     /**
-     * @param iterable<string> $lines
+     * @param  iterable<string>  $lines
      * @return array{rows: array<string, int>, pin: 'kept'|'changed'|'cleared'}
      */
     public function import(Daemon $daemon, iterable $lines): array
