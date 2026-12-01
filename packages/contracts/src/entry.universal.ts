@@ -14,7 +14,6 @@ export * from './types/conversation-context-usage.types';
 export * from './types/conversation-usage.types';
 export * from './types/conversation.types';
 export * from './types/credentials.types';
-export * from './types/data.types';
 export * from './types/device.types';
 export * from './types/entry.types';
 export * from './types/file.types';

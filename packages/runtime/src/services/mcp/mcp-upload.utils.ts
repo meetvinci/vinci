@@ -75,7 +75,7 @@ export async function mcpUploadCall(
 }
 
 // SAFETY: the host names the bot and chat a file came from; nothing here comes from the model's arguments.
-export async function mcpUploadSource({ botId }: McpTypes.McpContentTarget, { api, context }: McpTypes.McpUploadParams): Promise<McpTypes.McpUploadSource> {
+async function mcpUploadSource({ botId }: McpTypes.McpContentTarget, { api, context }: McpTypes.McpUploadParams): Promise<McpTypes.McpUploadSource> {
   const binding = await api.snapshot(runtimeBotConversations, botId, context);
   const conversation = await api.commit((tx) => tx.conversation(api.conversationId), context);
 

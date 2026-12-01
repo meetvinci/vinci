@@ -4,6 +4,10 @@
   "files_retry": "Repetir",
   "files_retry_name": "Tentar novamente: {name}",
   "files_retry_failed": "Não foi possível voltar a ler o ficheiro.",
+  "files_try_again": "Tentar novamente",
+  "files_problem_reason": "{failed} O servidor respondeu: {reason}",
+  "files_problem_signed_out": "{failed} A sua sessão terminou. Inicie sessão novamente.",
+  "files_problem_unreachable": "{failed} O servidor não respondeu.",
   "files_name": "Nome do ficheiro",
   "files_rename_failed": "Não foi possível mudar o nome do ficheiro.",
   "files_open": "Abrir {name}",
@@ -214,23 +218,6 @@
   "files_added_you": "Si",
   "files_added_bot": "{bot}",
   "files_added_bot_chat": "{bot} em “{chat}”",
-  "files_filled_in": "Preencheu",
-  "files_filled_by": "{place}, preenchido por {bot}",
-  "files_value": "{field}: {value}",
-  "files_value_entry": "{entry}, {field}",
-  "files_value_on": "{entry}: “{quote}”",
-  "files_value_source": "De {file}: “{quote}”",
-  "files_value_source_open": "Mostrar de onde vem {field}",
-  "files_quote": "“{quote}”",
-  "files_used_in": "Usado em",
-  "files_used_in_none": "Ainda nenhuma entrada o usa.",
-  "files_link_entry": "Ligar entrada",
-  "files_link_table": "Escolha uma tabela",
-  "files_link_back": "Voltar às tabelas",
-  "files_link_none": "Nada encontrado.",
-  "files_link_failed": "Não foi possível ligar a entrada.",
-  "files_unlink": "Desligar {name}",
-  "files_unlink_failed": "Não foi possível remover a ligação.",
   "files_similar": "Semelhantes",
   "files_trash": "Lixo",
   "files_trash_open": [
@@ -249,37 +236,6 @@
     }
   ],
   "files_trash_move": "Mover para o lixo",
-  "files_trash_title": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Mover “{name}” para o lixo?",
-        "countPlural=other": "Mover {count} ficheiros para o lixo?"
-      }
-    }
-  ],
-  "files_trash_used": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Estas entradas usam-no. Ao restaurar, as ligações voltam.",
-        "countPlural=other": "Estas entradas usam-nos. Ao restaurar, as ligações voltam."
-      }
-    }
-  ],
   "files_trashed": [
     {
       "declarations": [
@@ -340,10 +296,6 @@
   ],
   "files_delete_description": "O original, as páginas e o lugar na procura são removidos. Não é possível anular.",
   "files_delete_failed": "Não foi possível eliminar os ficheiros.",
-  "files_entry_link": "Ligar ficheiro",
-  "files_entry_search": "Procurar ficheiros por nome",
-  "files_entry_none": "Ainda não há ficheiros ligados.",
-  "files_entry_failed": "Não foi possível carregar os ficheiros da entrada.",
   "files_search_title": "Procura",
   "files_search_hint": "Descreva o que procura ou ponha palavras entre aspas para encontrar exatamente essas.",
   "files_search_failed": "Não foi possível procurar nos ficheiros.",
@@ -365,7 +317,6 @@
   "files_by_you": "por si",
   "files_by_bot": "por {bot}",
   "files_by_bot_chat": "por {bot} em “{chat}”",
-  "files_filled_on": "em {entry}",
   "files_place_heading": "{place}, {heading}",
   "files_open_at": "Abrir {name}, {place}",
   "files_others": [

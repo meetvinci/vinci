@@ -4,6 +4,10 @@
   "files_retry": "Retry",
   "files_retry_name": "Try again: {name}",
   "files_retry_failed": "The file could not be read again.",
+  "files_try_again": "Try again",
+  "files_problem_reason": "{failed} The server said: {reason}",
+  "files_problem_signed_out": "{failed} You are signed out. Sign in again.",
+  "files_problem_unreachable": "{failed} The server didn’t answer.",
   "files_name": "File name",
   "files_rename_failed": "The file could not be renamed.",
   "files_open": "Open {name}",
@@ -214,23 +218,6 @@
   "files_added_you": "You",
   "files_added_bot": "{bot}",
   "files_added_bot_chat": "{bot} in “{chat}”",
-  "files_filled_in": "Filled in",
-  "files_filled_by": "{place}, filled in by {bot}",
-  "files_value": "{field}: {value}",
-  "files_value_entry": "{entry}, {field}",
-  "files_value_on": "{entry}: “{quote}”",
-  "files_value_source": "From {file}: “{quote}”",
-  "files_value_source_open": "Show where {field} comes from",
-  "files_quote": "“{quote}”",
-  "files_used_in": "Used in",
-  "files_used_in_none": "No entry uses it yet.",
-  "files_link_entry": "Link entry",
-  "files_link_table": "Choose a table",
-  "files_link_back": "Back to the tables",
-  "files_link_none": "Nothing found.",
-  "files_link_failed": "The entry could not be linked.",
-  "files_unlink": "Unlink {name}",
-  "files_unlink_failed": "The link could not be removed.",
   "files_similar": "More like this",
   "files_trash": "Trash",
   "files_trash_open": [
@@ -249,37 +236,6 @@
     }
   ],
   "files_trash_move": "Move to trash",
-  "files_trash_title": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Move “{name}” to the trash?",
-        "countPlural=other": "Move {count} files to the trash?"
-      }
-    }
-  ],
-  "files_trash_used": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "These entries use it. Restoring brings the links back.",
-        "countPlural=other": "These entries use them. Restoring brings the links back."
-      }
-    }
-  ],
   "files_trashed": [
     {
       "declarations": [
@@ -340,10 +296,6 @@
   ],
   "files_delete_description": "The original, its pages and its place in the search are removed. This can’t be undone.",
   "files_delete_failed": "The files could not be deleted.",
-  "files_entry_link": "Link file",
-  "files_entry_search": "Search files by name",
-  "files_entry_none": "No files linked yet.",
-  "files_entry_failed": "The entry’s files could not be loaded.",
   "files_search_title": "Search",
   "files_search_hint": "Describe what you are looking for, or put words in quotes to find exactly those.",
   "files_search_failed": "The files could not be searched.",
@@ -365,7 +317,6 @@
   "files_by_you": "by you",
   "files_by_bot": "by {bot}",
   "files_by_bot_chat": "by {bot} in “{chat}”",
-  "files_filled_on": "on {entry}",
   "files_place_heading": "{place}, {heading}",
   "files_open_at": "Open {name}, {place}",
   "files_others": [

@@ -4,6 +4,10 @@
   "files_retry": "Réessayer",
   "files_retry_name": "Réessayer : {name}",
   "files_retry_failed": "Le fichier n’a pas pu être relu.",
+  "files_try_again": "Réessayer",
+  "files_problem_reason": "{failed} Le serveur a répondu : {reason}",
+  "files_problem_signed_out": "{failed} Vous êtes déconnecté. Reconnectez-vous.",
+  "files_problem_unreachable": "{failed} Le serveur n’a pas répondu.",
   "files_name": "Nom du fichier",
   "files_rename_failed": "Le fichier n’a pas pu être renommé.",
   "files_open": "Ouvrir {name}",
@@ -214,23 +218,6 @@
   "files_added_you": "Vous",
   "files_added_bot": "{bot}",
   "files_added_bot_chat": "{bot} dans « {chat} »",
-  "files_filled_in": "A rempli",
-  "files_filled_by": "{place}, rempli par {bot}",
-  "files_value": "{field} : {value}",
-  "files_value_entry": "{entry}, {field}",
-  "files_value_on": "{entry} : « {quote} »",
-  "files_value_source": "De {file} : « {quote} »",
-  "files_value_source_open": "Afficher la source de {field}",
-  "files_quote": "« {quote} »",
-  "files_used_in": "Utilisé dans",
-  "files_used_in_none": "Aucune entrée ne l’utilise encore.",
-  "files_link_entry": "Lier une entrée",
-  "files_link_table": "Choisissez une table",
-  "files_link_back": "Retour aux tables",
-  "files_link_none": "Aucun résultat.",
-  "files_link_failed": "L’entrée n’a pas pu être liée.",
-  "files_unlink": "Délier {name}",
-  "files_unlink_failed": "Le lien n’a pas pu être retiré.",
   "files_similar": "Fichiers similaires",
   "files_trash": "Corbeille",
   "files_trash_open": [
@@ -249,37 +236,6 @@
     }
   ],
   "files_trash_move": "Mettre à la corbeille",
-  "files_trash_title": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Mettre « {name} » à la corbeille ?",
-        "countPlural=other": "Mettre {count} fichiers à la corbeille ?"
-      }
-    }
-  ],
-  "files_trash_used": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Ces entrées l’utilisent. Les liens reviennent si vous le restaurez.",
-        "countPlural=other": "Ces entrées les utilisent. Les liens reviennent si vous les restaurez."
-      }
-    }
-  ],
   "files_trashed": [
     {
       "declarations": [
@@ -340,10 +296,6 @@
   ],
   "files_delete_description": "L’original, ses pages et sa place dans la recherche sont supprimés. Cette action est irréversible.",
   "files_delete_failed": "Les fichiers n’ont pas pu être supprimés.",
-  "files_entry_link": "Lier un fichier",
-  "files_entry_search": "Rechercher des fichiers par nom",
-  "files_entry_none": "Pas encore de fichier lié.",
-  "files_entry_failed": "Les fichiers de l’entrée n’ont pas pu être chargés.",
   "files_search_title": "Recherche",
   "files_search_hint": "Décrivez ce que vous cherchez, ou mettez des mots entre guillemets pour trouver exactement ceux-là.",
   "files_search_failed": "La recherche dans les fichiers a échoué.",
@@ -365,7 +317,6 @@
   "files_by_you": "par vous",
   "files_by_bot": "par {bot}",
   "files_by_bot_chat": "par {bot} dans « {chat} »",
-  "files_filled_on": "dans {entry}",
   "files_place_heading": "{place}, {heading}",
   "files_open_at": "Ouvrir {name}, {place}",
   "files_others": [

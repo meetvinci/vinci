@@ -3,19 +3,18 @@ import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { getLocale } from '@repo/i18n/runtime';
 import { match, P } from 'ts-pattern';
-import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelRequest } from '@/services/data-model/data-model.utils';
+import { filesRequest } from '@/services/files-request/files-request.utils';
 import { teamXsrfHeaders } from '@/services/team/team.utils';
 import { FILES } from './files.constants';
 import type * as FilesTypes from '@/types/files.types';
 import type * as UniversalTypes from '@repo/contracts/universal';
 
 export function filesPageUrl({ fileId, page }: FilesTypes.FilesPageParams): string {
-  return `${DATA_MODEL.path}${FILES.path}/${fileId}/pages/${String(page)}`;
+  return `${FILES.dataPath}${FILES.path}/${fileId}/pages/${String(page)}`;
 }
 
 export function filesContentUrl({ fileId, isInline }: FilesTypes.FilesContentParams): string {
-  return `${DATA_MODEL.path}${FILES.path}/${fileId}/content${isInline ? '?inline=1' : ''}`;
+  return `${FILES.dataPath}${FILES.path}/${fileId}/content${isInline ? '?inline=1' : ''}`;
 }
 
 export function filesUploadRefusal(file: File): string | null {
@@ -36,7 +35,7 @@ export async function filesUploadRun({ file, onProgress }: Omit<FilesTypes.Files
     });
   }
 
-  const ticket = await dataModelRequest({
+  const ticket = await filesRequest({
     method: 'POST',
     path: FILES.path,
     body: { filename: file.name, size: file.size, tags: [] },
@@ -53,7 +52,7 @@ export async function filesUploadRun({ file, onProgress }: Omit<FilesTypes.Files
 function filesUploadSend({ ticket, file, onProgress }: Omit<FilesTypes.FilesUploadSend, 'id'>): Promise<UniversalTypes.FileItem> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open('PUT', `${DATA_MODEL.path}${FILES.path}/upload-content`);
+    request.open('PUT', `${FILES.dataPath}${FILES.path}/upload-content`);
     request.responseType = 'json';
 
     for (const [name, value] of Object.entries({

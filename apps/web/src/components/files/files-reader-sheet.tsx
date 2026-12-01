@@ -2,17 +2,15 @@ import { m } from '@repo/i18n/client';
 import { cn } from '@repo/ui/cn';
 import { filesGrids } from '@/services/files/files.utils';
 import { FilesCell } from './files-cell';
-import { FilesReaderSource } from './files-reader-source';
-import type { FileDetail, FileHit, FilePassage } from '@repo/contracts/universal';
+import type { FileHit, FilePassage } from '@repo/contracts/universal';
 
 interface FilesReaderSheetProps {
-  file: FileDetail
   hits: FileHit[]
   passages: FilePassage[]
   passageId: string | undefined
 }
 
-export function FilesReaderSheet({ file, hits, passages, passageId }: FilesReaderSheetProps) {
+export function FilesReaderSheet({ hits, passages, passageId }: FilesReaderSheetProps) {
   const cell = 'max-w-72 truncate border-r border-b border-zinc-200 px-2 py-1 text-left';
   const head = 'border-r border-b border-zinc-200 bg-zinc-100 px-2 py-1 text-center text-xs font-normal text-zinc-500';
 
@@ -47,7 +45,6 @@ export function FilesReaderSheet({ file, hits, passages, passageId }: FilesReade
                 {grid.rows.map((row, index) => {
                   const hit = hits.find((candidate) => candidate.id === row.passage.id);
                   const isFirst = grid.rows[index - 1]?.passage.id !== row.passage.id;
-                  const sources = isFirst ? file.value_sources.filter((source) => source.passage_id === row.passage.id) : [];
 
                   return (
                     <tr
@@ -56,14 +53,13 @@ export function FilesReaderSheet({ file, hits, passages, passageId }: FilesReade
                       key={row.number}
                     >
                       <th className={cn(head, 'sticky left-0 tabular-nums')} scope="row">{row.number}</th>
-                      {grid.columns.map((column, position) => (
+                      {grid.columns.map((column) => (
                         <td
                           className={cn(cell, index === 0 && 'font-semibold')}
                           key={column}
                           title={row.cells.get(column)}
                         >
                           <FilesCell hit={hit} value={row.cells.get(column) ?? ''} />
-                          {position === 0 ? sources.map((source) => <FilesReaderSource key={source.id} source={source} />) : null}
                         </td>
                       ))}
                     </tr>

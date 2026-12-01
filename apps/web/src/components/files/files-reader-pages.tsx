@@ -3,7 +3,6 @@ import { cn } from '@repo/ui/cn';
 import { match } from 'ts-pattern';
 import { filesContentUrl, filesPages, filesPageUrl } from '@/services/files/files.utils';
 import { FilesPreviewMarks } from './files-preview-marks';
-import { FilesReaderSource } from './files-reader-source';
 import type { FileDetail, FileHit } from '@repo/contracts/universal';
 
 interface FilesReaderPagesProps {
@@ -19,7 +18,6 @@ export function FilesReaderPages({ file, hits, passageId }: FilesReaderPagesProp
     <div className={cn('mx-auto flex flex-col gap-4', file.kind === 'slides' ? 'max-w-4xl' : 'max-w-3xl')}>
       {Array.from({ length: count }, (_, index) => {
         const page = index + 1;
-        const sources = file.value_sources.filter((source) => source.page === page);
 
         return (
           <figure
@@ -48,11 +46,6 @@ export function FilesReaderPages({ file, hits, passageId }: FilesReaderPagesProp
                 />
               ))}
             </div>
-            {sources.length > 0 ? (
-              <div className="absolute top-2 right-2 flex max-w-2/3 flex-col items-end gap-1">
-                {sources.map((source) => <FilesReaderSource key={source.id} source={source} />)}
-              </div>
-            ) : null}
             {count > 1 ? (
               <figcaption className="pt-1.5 text-center text-xs text-muted-foreground tabular-nums">
                 {match(file.kind)

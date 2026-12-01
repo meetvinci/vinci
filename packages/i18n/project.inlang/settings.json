@@ -17,7 +17,6 @@
       "./messages/{locale}/admin.json",
       "./messages/{locale}/avatars.json",
       "./messages/{locale}/connect.json",
-      "./messages/{locale}/data-model.json",
       "./messages/{locale}/desktop.json",
       "./messages/{locale}/files.json",
       "./messages/{locale}/forms.json",

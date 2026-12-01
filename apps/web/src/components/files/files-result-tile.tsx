@@ -1,6 +1,5 @@
 import { m } from '@repo/i18n/client';
 import { filesSearchCarries, filesSearchIsMarked, filesSearchPlace } from '@/services/files-search/files-search.utils';
-import IconCheck from '~icons/lucide/check';
 import { FilesCloseness } from './files-closeness';
 import { FilesIcon } from './files-icon';
 import { FilesQuote } from './files-quote';
@@ -17,7 +16,6 @@ interface FilesResultTileProps {
 export function FilesResultTile({ tile, hidden }: FilesResultTileProps) {
   const { file, hit, width, height } = tile;
   const place = filesSearchPlace({ file, hit });
-  const source = hit.value_source;
 
   return (
     <figure className="flex min-w-0 flex-col gap-2" style={{ width }}>
@@ -42,12 +40,6 @@ export function FilesResultTile({ tile, hidden }: FilesResultTileProps) {
           <span className="max-w-full truncate" title={place}>{place}</span>
           <FilesCloseness closeness={hit.closeness} />
         </span>
-        {source ? (
-          <span className="flex items-center gap-1 text-xs text-foreground">
-            <IconCheck aria-hidden="true" className="size-3 shrink-0" />
-            <span className="truncate">{m.files_value({ field: m.files_value_entry({ entry: source.entry_name, field: source.field_label }), value: source.value_label })}</span>
-          </span>
-        ) : null}
         {hidden.length > 0 ? (
           <FilesResultLink
             className="self-start rounded-xs text-xs text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"

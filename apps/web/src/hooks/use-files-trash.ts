@@ -1,7 +1,7 @@
 import { m } from '@repo/i18n/client';
 import { toasty } from '@repo/ui/sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { dataModelProblem } from '@/services/data-model/data-model.utils';
+import { filesRequestProblem } from '@/services/files-request/files-request.utils';
 import { filesDrop, filesRestore, filesTrash } from '@/services/files/files.client';
 import { FILES } from '@/services/files/files.constants';
 import type { FileItem } from '@repo/contracts/universal';
@@ -23,7 +23,7 @@ export function useFilesTrash() {
     onSuccess: (_restored, files) => {
       toasty(m.files_restored({ count: files.length, name: files[0]?.name ?? '' }), '✅');
     },
-    onError: (error) => toasty(dataModelProblem({ error, failed: m.files_restore_failed() }), '⚠️'),
+    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_restore_failed() }), '⚠️'),
   });
 
   const trash = useMutation({
@@ -37,7 +37,7 @@ export function useFilesTrash() {
         action: { label: m.files_undo(), onClick: () => restore.mutate(files) },
       });
     },
-    onError: (error) => toasty(dataModelProblem({ error, failed: m.files_trash_failed() }), '⚠️'),
+    onError: (error) => toasty(filesRequestProblem({ error, failed: m.files_trash_failed() }), '⚠️'),
   });
 
   return { trash, restore };

@@ -1,5 +1,6 @@
 import type * as UniversalTypes from '@repo/contracts/universal';
 import type { CSSProperties } from 'react';
+import type { z } from 'zod';
 
 export interface FilesIdParams {
   fileId: string;
@@ -14,11 +15,23 @@ export interface FilesListParams {
   isEnabled?: boolean;
 }
 
-export interface FilesEntryParams {
-  entryId: number;
+export interface FilesRequest<T extends z.ZodType> {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  body?: object;
+  schema: T;
+  signal?: AbortSignal;
 }
 
-export interface FilesLinkParams extends FilesIdParams, FilesEntryParams {}
+export interface FilesProblemParams {
+  error: Error | null;
+  failed: string;
+}
+
+export interface FilesTextDraftParams {
+  initial: string;
+  onCommit: (text: string) => boolean;
+}
 
 export interface FilesUpdate extends FilesIdParams {
   name?: string;
