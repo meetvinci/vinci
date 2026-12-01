@@ -28,12 +28,6 @@ final readonly class Overview
         return null;
     }
 
-    // The relations whose foreign key or metadata row sits on this table's field, or points at this table.
-    public function relationsOf(string $table): array
-    {
-        return array_values(array_filter($this->relations, fn (array $relation) => $relation['table'] === $table || $relation['related_table'] === $table));
-    }
-
     public function toArray(): array
     {
         return ['tables' => array_values(array_map(fn (Table $table) => $table->toArray(true), $this->tables)), 'relations' => $this->relations];
