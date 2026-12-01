@@ -26,7 +26,7 @@ interface DataModelSheetRowProps {
   idPrefix: string
   failures: DataModelTypes.DataModelEntryFailure[]
   editing: DataModelTypes.DataModelCellEditing | null
-  state: 'draft' | 'saving' | 'active' | 'archived'
+  state: 'draft' | 'saving' | 'active' | 'archived' | 'locked'
   canArchive: boolean
   onDone: (step?: DataModelTypes.DataModelCellStep) => void
   onCommit: (data: DataModelTypes.DataModelEntryData) => void
@@ -71,6 +71,7 @@ export function DataModelSheetRow({
                 <IconX />
               </Button>
             ))
+            .with('locked', () => null)
             .otherwise((kind) => (
               <DropdownMenu>
                 <DropdownMenuTrigger

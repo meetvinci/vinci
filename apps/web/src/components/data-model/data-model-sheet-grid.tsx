@@ -13,7 +13,7 @@ import { useDataModelEntryDraft } from '@/hooks/use-data-model-entry-draft';
 import { useDataModelEntryEdit } from '@/hooks/use-data-model-entry-edit';
 import { dataModelSheetQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelCanEdit, dataModelColumns, dataModelEntryKey, dataModelFieldEntryIsEmpty, dataModelFieldName, dataModelIsArchived, dataModelKind, dataModelReadFields, dataModelTableName } from '@/services/data-model/data-model.utils';
+import { dataModelCanEdit, dataModelColumns, dataModelEntryKey, dataModelFieldEntryIsEmpty, dataModelFieldName, dataModelIsArchived, dataModelKind, dataModelPrimaryKey, dataModelReadFields, dataModelTableName } from '@/services/data-model/data-model.utils';
 import IconPlus from '~icons/lucide/plus';
 import { DataModelSheetEmpty } from './data-model-sheet-empty';
 import { DataModelSheetHead } from './data-model-sheet-head';
@@ -106,13 +106,15 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
     },
   });
 
-  const loaded = [...new Map(entries.data?.pages.flatMap((page) => page.data).map((entry) => [dataModelEntryKey({ table, entry }), entry])).entries()];
+  const hasKey = dataModelPrimaryKey(table) !== undefined;
+  const pageEntries = entries.data?.pages.flatMap((page) => page.data) ?? [];
+  const loaded = [...new Map(pageEntries.map((entry, index) => [hasKey ? dataModelEntryKey({ table, entry }) : `#${String(index)}`, entry])).entries()];
   const rows: [string, DataEntry][] = draft.entry ? [...loaded, [DATA_MODEL.draftKey, draft.entry]] : loaded;
   const isShown = active !== null && keys.includes(active.column) && rows.some(([key]) => key === active.entryKey);
   const editing = isShown ? edited : null;
   const width = DATA_MODEL.gutterWidth + columns.reduce((sum, field) => sum + DATA_MODEL.widths[dataModelKind(field)], 0) + DATA_MODEL.addWidth;
   const count = entries.data?.pages.at(0)?.meta?.filter_count;
-  const isLocked = (entryKey: string) => isArchived || (entryKey === DATA_MODEL.draftKey && draft.isSaving);
+  const isLocked = (entryKey: string) => !hasKey || isArchived || (entryKey === DATA_MODEL.draftKey && draft.isSaving);
   const fieldOf = (column: string) => columns.find((field) => field.field === column);
 
   const kindOf = (column: string) => {
@@ -132,6 +134,10 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
   }, [active?.entryKey, active?.column]);
 
   function startDraft() {
+    if (!hasKey) {
+      return;
+    }
+
     if (!draft.entry) {
       draft.start();
     }
@@ -321,6 +327,7 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
                 key={entryKey}
                 state={match(entryKey)
                   .with(DATA_MODEL.draftKey, () => (draft.isSaving ? 'saving' as const : 'draft' as const))
+                  .when(() => !hasKey, () => 'locked' as const)
                   .otherwise(() => (dataModelIsArchived({ table, entry }) ? 'archived' as const : 'active' as const))}
                 table={table}
                 onArchive={() => archive(entry)}

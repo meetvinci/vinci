@@ -62,15 +62,13 @@ export function DataModelCell({ entry, entryKey, field, isActive, isEditing, isR
           onDone={onDone}
         />
       ) : (
-        <span className="contents">
-          <DataModelCellValue
-            entry={entry}
-            field={field}
-            isReadOnly={isReadOnly}
-            layout="grid"
-            onCommit={onCommit}
-          />
-        </span>
+        <DataModelCellValue
+          entry={entry}
+          field={field}
+          isReadOnly={isReadOnly}
+          layout="grid"
+          onCommit={onCommit}
+        />
       )}
       {isEditing && isPicked ? (
         <Popover
