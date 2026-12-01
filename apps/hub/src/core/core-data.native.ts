@@ -5,6 +5,9 @@ import type * as CoreTypes from '../types/core.types';
 
 const DATA_PATH = '/hub/data/';
 const DATA_FILE = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const DATA_TABLE = '[a-z][a-z0-9_]{0,61}';
+const DATA_FIELD = '[a-z][a-z0-9_]{0,62}';
+const DATA_ENTRY = '(?!(?:\\.|%2[eE]){1,2}$)(?:[A-Za-z0-9_~.-]|%[0-9A-Fa-f]{2}){1,765}';
 const DATA_TIMEOUT_MS = 60_000;
 const DATA_TRANSFER_TIMEOUT_MS = 30 * 60_000;
 const DATA_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
@@ -20,6 +23,16 @@ const DATA_ROUTES: CoreTypes.CoreDataRoute[] = [
   { kind: 'download', methods: ['GET'], path: new RegExp(`^files/${DATA_FILE}/(?:content|pages/[0-9]{1,6})$`, 'u') },
   { kind: 'download', methods: ['POST'], path: /^files\/download$/u },
   { kind: 'upload', methods: ['PUT'], path: /^files\/upload-content$/u },
+  { kind: 'json', methods: ['GET'], path: /^schema$/u },
+  { kind: 'json', methods: ['GET', 'POST', 'PATCH'], path: /^tables$/u },
+  { kind: 'json', methods: ['GET', 'PATCH', 'DELETE'], path: new RegExp(`^tables/${DATA_TABLE}$`, 'u') },
+  { kind: 'json', methods: ['POST', 'PATCH'], path: new RegExp(`^fields/${DATA_TABLE}$`, 'u') },
+  { kind: 'json', methods: ['PATCH', 'DELETE'], path: new RegExp(`^fields/${DATA_TABLE}/${DATA_FIELD}$`, 'u') },
+  { kind: 'json', methods: ['GET', 'POST'], path: /^relations$/u },
+  { kind: 'json', methods: ['GET'], path: new RegExp(`^relations/${DATA_TABLE}$`, 'u') },
+  { kind: 'json', methods: ['GET', 'PATCH'], path: new RegExp(`^relations/${DATA_TABLE}/${DATA_FIELD}$`, 'u') },
+  { kind: 'json', methods: ['GET', 'POST', 'PATCH', 'DELETE'], path: new RegExp(`^entries/${DATA_TABLE}$`, 'u') },
+  { kind: 'json', methods: ['GET', 'PATCH', 'DELETE'], path: new RegExp(`^entries/${DATA_TABLE}/${DATA_ENTRY}$`, 'u') },
 ];
 
 const DOWNLOAD_REQUEST_HEADERS = ['range', 'if-range', 'if-none-match'];

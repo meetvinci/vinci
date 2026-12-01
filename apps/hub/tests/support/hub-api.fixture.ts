@@ -132,6 +132,8 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
         uploads.push(upload);
         reply(200, { upload_url: '/api/files/upload-content', upload_token: 'ticket' });
       })
+      // The data model's routes answer what reached them, so a test can see the path and query as relayed.
+      .when(({ path }) => /^\/api\/(?:schema|tables|fields|relations|entries)(?:[/?]|$)/u.test(path ?? ''), ({ method, path }) => reply(200, { data: { method, path } }))
       .otherwise(() => reply(404, { message: 'Not found.' }));
   };
 

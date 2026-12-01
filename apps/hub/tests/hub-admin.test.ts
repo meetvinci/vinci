@@ -344,7 +344,6 @@ describe('data relay to the API', () => {
       data('files', { cookie }, contract),
       data('files', { cookie, 'x-xsrf-token': 'wrong' }, contract),
       // The first data model's paths are no longer relayed.
-      data('tables', { cookie }),
       data('entries', { cookie, 'sec-fetch-site': 'same-origin' }, { table_key: 'company', name: 'Acme' }),
     ]);
 
@@ -353,7 +352,7 @@ describe('data relay to the API', () => {
 
     expect([written.status, byToken.status, read.status]).toEqual([200, 200, 200]);
     expect(await read.json()).toEqual({ data: [contract, invoice] });
-    expect(refused.map(({ status }) => status)).toEqual([401, 401, 403, 419, 419, 404, 404]);
+    expect(refused.map(({ status }) => status)).toEqual([401, 401, 403, 419, 419, 404]);
     expect(relayed.map(({ method, url }) => `${method} ${url}`)).toEqual(['POST /api/files', 'POST /api/files', 'GET /api/files', 'POST /api/files', 'POST /api/files']);
 
     expect(first.headers).toMatchObject({
@@ -366,6 +365,73 @@ describe('data relay to the API', () => {
     expect(second.headers).toMatchObject({ 'cookie': hubFixtureCookie(login), 'x-xsrf-token': hubFixtureXsrf(login) });
     expect([first.headers['x-xsrf-token'], first.headers.authorization, second.headers['sec-fetch-site']]).toEqual([undefined, undefined, undefined]);
     expect(fixture.api.uploads).toEqual([contract, invoice]);
+  });
+});
+
+describe('data model relay to the API', () => {
+  it('relays the data model paths with the methods each takes, with entry keys as integers, UUIDs or encoded text, and nothing else', async ({ fixture }) => {
+    const login = await fixture.mint({ email: emails.bob });
+    const cookie = `${hubFixtureCookie(login)}; XSRF-TOKEN=${hubFixtureXsrf(login)}`;
+    const before = fixture.api.calls.length;
+
+    const data = (method: string, path: string) => fetch(`${hub}/hub/data/${path}`, {
+      method,
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+        'origin': publicOrigin,
+        'sec-fetch-site': 'same-origin',
+      },
+      body: method === 'GET' ? undefined : '{}',
+    });
+
+    const relayed = [
+      ['GET', 'schema'],
+      ['GET', 'tables'],
+      ['POST', 'tables'],
+      ['PATCH', 'tables'],
+      ['GET', 'tables/contacts'],
+      ['PATCH', 'tables/contacts'],
+      ['DELETE', 'tables/contacts'],
+      ['POST', 'fields/contacts'],
+      ['PATCH', 'fields/contacts'],
+      ['PATCH', 'fields/contacts/full_name'],
+      ['DELETE', 'fields/contacts/full_name'],
+      ['GET', 'relations'],
+      ['POST', 'relations'],
+      ['GET', 'relations/contacts'],
+      ['PATCH', 'relations/contacts/employer'],
+      ['GET', 'entries/contacts?fields=id,full_name&limit=50&offset=50&sort=-full_name&filter=%7B%22archived%22%3A%7B%22_eq%22%3Atrue%7D%7D'],
+      ['POST', 'entries/contacts'],
+      ['PATCH', 'entries/contacts'],
+      ['DELETE', 'entries/contacts'],
+      ['GET', 'entries/contacts/42'],
+      ['PATCH', 'entries/contacts/b3c1c5a2-6a0b-4c4e-9e43-3e4d4b1f1a2c'],
+      ['DELETE', `entries/contacts/${encodeURIComponent('Café & co.')}`],
+    ];
+
+    const refused = [
+      ['DELETE', 'schema'],
+      ['PUT', 'tables/contacts'],
+      ['GET', 'tables/Contacts'],
+      ['GET', 'fields/contacts'],
+      ['POST', 'fields/contacts/full_name'],
+      ['DELETE', 'relations/contacts/employer'],
+      ['POST', 'entries/contacts/42'],
+      ['GET', 'entries/contacts/%2e%2e'],
+      ['GET', 'entries/contacts/a%2'],
+      ['GET', 'entries/contacts/42/name'],
+      ['GET', 'tables/contacts/fields'],
+    ];
+
+    const answers = await Promise.all(relayed.map(([method, path]) => data(method, path)));
+    const refusals = await Promise.all(refused.map(([method, path]) => data(method, path)));
+    const calls = fixture.api.calls.slice(before).filter((call) => call.url.startsWith('/api/'));
+
+    expect(answers.map(({ status }) => status)).toEqual(relayed.map(() => 200));
+    expect(refusals.map(({ status }) => status)).toEqual(refused.map(() => 404));
+    expect(calls.map(({ method, url }) => `${method} ${url}`).sort()).toEqual(relayed.map(([method, path]) => `${method} /api/${path}`).sort());
+    expect(await answers.at(-1)?.json()).toEqual({ data: { method: 'DELETE', path: '/api/entries/contacts/Caf%C3%A9%20%26%20co.' } });
   });
 });
 
