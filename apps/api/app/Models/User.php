@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Ladder\HasRoles;
@@ -11,6 +12,7 @@ use Laravel\Passport\HasApiTokens;
 class User extends Authenticatable implements OAuthenticatable
 {
     use HasApiTokens;
+    use HasFactory;
 
     // Admin is a role; ask the `admin` Gate (`can('admin')`), never the role rows.
     use HasRoles;

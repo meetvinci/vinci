@@ -210,6 +210,7 @@
     "check": "turbo run check",
     "test": "turbo run test",
     "test:ci": "turbo run test -- --bail=1",
+    "test:api": "bun scripts/api.ts test",
     "test:coverage": "vitest run --coverage",
     "lint": "turbo run lint --continue && oxlint scripts -c ./oxlint.config.ts --disable-nested-config && bun run lint:cycles",
     "lint:fix": "turbo run lint:fix --continue && oxlint scripts -c ./oxlint.config.ts --disable-nested-config --fix",
