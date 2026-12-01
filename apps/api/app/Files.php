@@ -281,9 +281,9 @@ class Files extends Controller
                 404 => abort(404), 416 => response('', 416, ['Content-Range' => "bytes */$size"]), default => throw $error,
             };
         }
-        // The SDK answers a match with no body instead of an error.
+        // The SDK answers a match with no body instead of an error; the browser keeps the ETag it holds.
         if ($object['@metadata']['statusCode'] === 304) {
-            return response('', 304, ['ETag' => $object['ETag'] ?? $etag, 'Cache-Control' => $headers['Cache-Control']]);
+            return response('', 304, ['Cache-Control' => $headers['Cache-Control']]);
         }
         $headers += ['Content-Length' => $object['ContentLength'], 'ETag' => $object['ETag'], 'X-Content-Type-Options' => 'nosniff']
             + ($size === null ? [] : ['Accept-Ranges' => 'bytes']) + ($object['ContentRange'] ? ['Content-Range' => $object['ContentRange']] : []);
