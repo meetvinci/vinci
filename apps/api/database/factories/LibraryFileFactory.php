@@ -14,7 +14,7 @@ class LibraryFileFactory extends Factory
     public function definition(): array
     {
         return [
-            'owner' => fn () => fake()->unique()->regexify('[a-z][a-z0-9]{11}'),
+            'owner' => fake()->unique()->regexify('[a-z][a-z0-9]{11}'),
             'name' => fake()->word().'.txt',
             'mime_type' => 'text/plain',
             'kind' => 'text',
@@ -28,10 +28,5 @@ class LibraryFileFactory extends Factory
     public function ownedBy(User $user): static
     {
         return $this->state(['owner' => $user->daemon->slug]);
-    }
-
-    public function trashed(): static
-    {
-        return $this->state(['trashed_at' => now()]);
     }
 }

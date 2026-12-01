@@ -353,12 +353,16 @@ export async function apiStart({ port, data, build = false, files = false }: Api
 // PHP of the API image on the source, placed beside the i18n messages as in the repo, with the output on this terminal:
 // the host needs no PHP.
 async function apiPhp(args: string[], options: string[] = [], env: Record<string, string> = {}): Promise<number> {
-  await Promise.all([apiImage('api', false), apiVendor(hostUser)]);
+  const run = ['run', '--rm', ...label, '--user', hostUser, '--volume', `${source}:/src/apps/api`,
+    '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`, '--workdir', '/src/apps/api', ...options, API.image, 'php', ...args];
+
+  await Promise.all([
+    apiImage('api', false),
+    apiVendor(hostUser),
+  ]);
 
   return new Promise<number>((done) => {
-    spawn('docker', ['run', '--rm', ...label, '--user', hostUser, '--volume', `${source}:/src/apps/api`,
-      '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`, '--workdir', '/src/apps/api', ...options, API.image, 'php', ...args],
-      { env: { ...process.env, ...env }, stdio: 'inherit' })
+    spawn('docker', run, { env: { ...process.env, ...env }, stdio: 'inherit' })
       .on('close', (code) => done(code ?? 1));
   });
 }
@@ -388,8 +392,9 @@ function apiOptions(args: string[]) {
 async function apiTest(): Promise<number> {
   // Every argument but --port and --data goes to Pest, with or without a `--` before it (`bun run` drops one).
   const args = process.argv.slice(3);
-  const own = args.flatMap((arg, index) => (['--port', '--data'].includes(arg) ? [arg, args[index + 1] ?? ''] : []));
-  const pest = args.filter((arg, index) => arg !== '--' && !own.includes(arg) && !['--port', '--data'].includes(args[index - 1] ?? ''));
+  const isOwn = (index: number) => ['--port', '--data'].includes(args[index] ?? '') || ['--port', '--data'].includes(args[index - 1] ?? '');
+  const own = args.filter((_arg, index) => isOwn(index));
+  const pest = args.filter((arg, index) => arg !== '--' && !isOwn(index));
   const { port, data } = apiOptions(own);
   const names = apiNames(port);
   const psql = (statement: string) => apiDocker(['exec', names.postgres, 'psql', '--username', 'postgres', '--no-psqlrc', '--tuples-only', '--no-align', '--command', statement]);
