@@ -93,11 +93,33 @@ Every request is one transaction under the shared structure lock.
 
 ## MCP
 
-Connect an external client to `https://<install-host>/mcp`. Approve access in the browser and disconnect individual clients at `/oauth/apps`. The server offers the nine Files tools below; the same tools run behind the private bot endpoint.
+Connect an external client to `https://<install-host>/mcp`. Approve access in the browser and disconnect individual clients at `/oauth/apps`. The server offers the data model's tools and, when Files is set up, the nine Files tools below; the same tools run behind the private bot endpoint.
 
 For unattended clients, issue a named bearer token with `php artisan vinci:mcp-token <email> <name>` inside the API container. [CLI example and revocation](../../docs/install/configuration.md#unattended-mcp-clients).
 
 For the discovery contract and design sources, see [Describing Vinci data tools](../../.agents/references/mcp-tool-design.md).
+
+### Data model tools
+
+One tool per action, each running the route above it names as the acting user, with that route's validation, lock and transaction. A refusal is a tool error whose text is JSON: `status`, `message`, and `errors` (keyed by the value's path) or `fields` (to delete first). The server's instructions say what all of them share: read the schema first, how relations are read and written, value formats, filled-in fields, the first problem only, and that a delete is for good.
+
+| Tool | Arguments | Route |
+|---|---|---|
+| `get_schema` | `tables?` | GET /schema, compact: without `tables` each table's key, `names`, `note`, `hidden`, `read_only`; with them, also `primary_key`, `display_template`, `sort_field`, `archive_field` and its values, and `fields` by key with `type`, `primary_key`, `required`, `filled_by_server`, `unique`, `note`, `names`, `choices` and `relation`. |
+| `create_table` | `table`, `primary_key?`, `meta?`, `fields?`, `optional_fields?` | POST /tables; answers the table as `get_schema` shows it. |
+| `update_table` | `table`, `meta` | PATCH /tables/{table} |
+| `delete_table` | `table` | DELETE /tables/{table} |
+| `create_fields` | `table`, `fields` (1 to 200 definitions) | POST /fields/{table} with a list; answers the fields by key. |
+| `update_field` | `table`, `field`, `schema?`, `meta?` | PATCH /fields/{table}/{field} |
+| `delete_field` | `table`, `field` | DELETE /fields/{table}/{field} |
+| `reorder_fields` | `table`, `fields` (keys in the new order) | PATCH /fields/{table}, with `sort` 1, 2… |
+| `create_relation` | `kind`, `table`, `field`, `related_table`, and what the kind takes: `reverse_field`, `related_field`, `junction_table`, `on_delete`, `sort_field`, `one_deselect_action`, `schema`, `meta` | POST /relations; answers the relations made. |
+| `update_relation` | `table`, `field`, `schema?`, `meta?` | PATCH /relations/{table}/{field} |
+| `query_entries` | `table`, `fields?`, `filter?` (an object), `search?`, `sort?`, `limit?`, `offset?`, `counts?` (`meta=*`) | GET /entries/{table}; answers `{data, meta?}`. |
+| `get_entry` | `table`, `key`, `fields?` | GET /entries/{table}/{id} |
+| `create_entries` | `table`, `entries` (1 to 1,000), `fields?` | POST /entries/{table} with a list |
+| `update_entries` | `table`, `keys` with `data`, or `entries`; `fields?` | PATCH /entries/{table} |
+| `delete_entries` | `table`, `keys` | DELETE /entries/{table} with a list |
 
 ### Private Files on the Docker install
 

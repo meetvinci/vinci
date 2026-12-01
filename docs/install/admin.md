@@ -844,6 +844,10 @@ If the new version changed someone's chats or files, restore their backup from b
 
 Each note applies once: to the first upgrade that reaches that version. An install already past it ignores it.
 
+#### The data model's MCP tools
+
+The data MCP server offers the new data model's tools to bots and MCP clients, also on an install without Files: `get_schema`, `create_table`, `query_entries`, `create_entries` and the rest. Several reuse a name of the first data model's tools (`create_table`, `query_entries`, `get_entry`…). **The upgrade's migration forgets every Allow or Ask a person or the global settings saved for one of the first data model's tool names on the data server**, so each new tool starts from the default: what the bot's mode and the person's approval rules say. Choices for the Files tools, for the whole data server and for other servers stay.
+
 #### The first data model removed
 
 This version deletes the data model: its tables, fields, entries and relations, the links between files and entries, and which passage of a file an entry value came from. **The upgrade's migration drops them for good, with no copy kept:** the backup of step 2 is the only one. Files, their tags, indexing and search stay as they were. The web app has no Data model section, and the data MCP server offers only the Files tools; an MCP client or bot that still calls a data model tool such as `create_entry` gets an error that the tool does not exist. A rollback to an older version must restore that backup too, or its data model has no tables to read.

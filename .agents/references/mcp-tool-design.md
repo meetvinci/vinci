@@ -1,6 +1,6 @@
 # Describing Vinci data tools
 
-Use this reference when changing what agents discover through `tools/list`. The catalog lives in the `OPERATIONS` lists of [Files.php](../../apps/api/app/Files.php) and [FileSearch.php](../../apps/api/app/FileSearch.php); [DataTool.php](../../apps/api/app/Mcp/DataTool.php) builds each tool's schemas and annotations. MCP carries the description and input schema to the client before the agent chooses a tool. [MCP tool discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#listing-tools)
+Use this reference when changing what agents discover through `tools/list`. The catalog lives in the `TOOLS` list of [DataModelTool.php](../../apps/api/app/Mcp/DataModelTool.php), which also builds the data model tools' schemas and annotations, and in the `OPERATIONS` lists of [Files.php](../../apps/api/app/Files.php) and [FileSearch.php](../../apps/api/app/FileSearch.php), whose tools [DataTool.php](../../apps/api/app/Mcp/DataTool.php) builds. The server's instructions are in [DataServer.php](../../apps/api/app/Mcp/DataServer.php). MCP carries the description and input schema to the client before the agent chooses a tool. [MCP tool discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#listing-tools)
 
 ## Choosing a tool
 
