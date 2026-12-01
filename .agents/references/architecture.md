@@ -10,7 +10,7 @@ Each daemon serves one owner and runs each bot as a persistent Pi Durable agent 
 
 Where data lives:
 
-- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry) and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
+- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry), the data model (real tables named `_<table key>`, with their `data_tables`, `data_fields` and `data_relations` rows) and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
 - A user's volume: one Pi store per bot, the bots' files, avatars, `~/.agents` (shared skills, instructions, plugins) and Pi's auth store (`/data/pi`).
 
 The daemon decides most product behaviour and keeps its rows in the API: its `store` service (`packages/server/src/services/store/`) reads every table at start, serves reads from memory and writes over HTTP with the daemon's token. The API also decides some things itself: it validates every field it stores, counts wrong pairing PINs and expiry, refuses a write whose section modes are stale (412), and applies the global settings below.
@@ -34,7 +34,7 @@ flowchart TB
   end
   Server -->|"its own rows, daemon token, through the hub"| Api["apps/api<br/>PostgreSQL"]
   Runtime -->|"telemetry"| Api
-  Hub -->|"/api/* files"| Api
+  Hub -->|"/api/* files and data model"| Api
   Api --> Indexer["apps/indexer"]
   Runtime --> Models["model providers"]
   Server -->|"push"| Expo["Expo push service"]
@@ -49,7 +49,7 @@ The app instance's containers and networks are drawn in the [team workspace refe
 - The hub reaches the API's `/internal/*` routes with `API_INTERNAL_TOKEN` for sessions, users, admins and its own state.
 - The hub relays three things (`apps/hub/src/core/`):
   1. Daemons to the API: a listener on port 47191 (`core-daemon.native.ts`) forwards `/internal/daemon/*`, `/internal/mcp` and `PUT /api/files/upload-content` with the daemon's own token. A daemon's network reaches only the hub.
-  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the file routes to the API's `/api/*` with the session cookie.
+  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the Files and data model routes, an allowlist of methods and paths, to the API's `/api/*` with the session cookie.
   3. The admin panel to daemons: `/admin/api/users/<id>/rpc/*` (`core-admin.native.ts`) goes to that daemon's owner socket, the owner-only Unix socket that serves the oRPC router without a device.
 - The provisioner manages containers through the Docker socket and runs `php artisan` in the API's container; it calls no API route.
 
@@ -206,6 +206,8 @@ packages/contracts/src/
 └── types/<domain>.types.ts             Zod schemas and inferred types
 ```
 
+Not every schema is part of the oRPC contract: `types/data.types.ts` holds the Zod schemas of the API's data model answers (the schema overview, tables, fields, relations, entries and entry pages) and `dataRefusal`, the API's refusal shape that Files reads too. The web app parses `/hub/data/*` answers with them; they keep only the members it reads, and Zod drops the rest.
+
 ### Other shared packages
 
 ```
@@ -291,12 +293,22 @@ apps/web/
     ├── application/router.tsx  routes.ts  server.{bun,tanstack}.ts  styles.css    router, route config, servers, global styles
     ├── routes/<area>/<area>.<path>.tsx    one route file per URL, TanStack dot names
     ├── routes/handlers/handler.<name>.ts  a non-page HTTP handler
-    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, files…)
+    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, files, data-model…)
     ├── services/<domain>/<domain>.{client,utils,constants}.ts    web-only queries, helpers and constants
     ├── hooks/  context/  lib/  types/  web-only hooks, contexts, helpers and types
 ```
 
 Shared primitives live in `packages/ui`. Screens a link can target are routes (`application/routes.ts`); most dialogs are child routes closed with `useDialogNavigation`.
+
+Files and the data model call the API through the hub's `/hub/data/*`, not over RPC, with helpers they share: `services/data-request/data-request.utils.ts` (`dataRequest` sends JSON with the XSRF header, parses the answer with a `@repo/contracts` schema and turns a 404, 409, 413 or 422 into `Errors.DATA_REFUSED` with the API's message, the first error's path and the fields to delete first; plus the retry, missing and problem-text helpers), its types in `types/data.types.ts`, `components/data/data-problem.tsx` and `data-more.tsx`, and the `data_*` copy in `data.json`. Both sections show in the sidebar only when the hub answers the team query (`useTeam().isTeam`).
+
+The Data model section (`/data-model`):
+
+- Routes in `routes/data-model/`: the index opens the first table or an empty state; `create` makes a table; `$tableKey` is the sheet with an `<Outlet />` beside it for its children: `settings`, `delete`, `fields/create`, `fields/$fieldKey/edit` and `delete`, and three siblings for an entry: `entries/$entryKey` (the panel beside the sheet), `entries/$entryKey/full` (the full page) and `entries/$entryKey/delete`.
+- `services/data-model/data-model.client.ts`: one `GET schema` query that every screen reads; entry pages per table (`GET entries/{table}` with only the fields shown, 100 at a time by `offset`, with `meta=filter_count`); one entry; the relation picker's search; and the writes. A change of structure refetches every query under `DATA_MODEL.queryKey` (`['data']`), the schema and the entries; an entry write refetches the entry, page and picker queries.
+- Its utils: field kinds from `type`, `interface` and `relation`, display names from `translations`, values (`data-model.utils.ts`, `-value.utils.ts`); field bodies (`-field.utils.ts`); one `POST relations` per new relation and the `PATCH`es that edit one (`-relation.utils.ts`); linked values and the nested `create`, `update` and `delete` writes (`-link.utils.ts`); and entry titles from the table's display template, up to two links deep, with the paths each read must add (`-title.utils.ts`).
+- Hooks: `use-data-model-entry-edit` (an inline edit changes the cache at once and puts the value back if the API refuses it), `-draft` (the new row, created once its required fields are filled) and `-archive`.
+- Components in `components/data-model/`: the sidebar, the sheet (grid, head, toolbar, row, cell, cell editors, choice and relation pickers), the table and field forms (with the relation forms), and the entry panel (header, fields, linked lists with "Create new").
 
 ### apps/docs
 
@@ -366,7 +378,7 @@ apps/desktop/
 | --- | --- |
 | `apps/daemon` | Entry, composition, the Bun listener with the oRPC WebSocket and HTTP adapters, the owner socket, signals, shutdown. |
 | `apps/hub` | The login check, routing to the daemon the API names, the three relays, server ID pinning, the pairing hand-off, the admin API and audit, and the global settings and suggested bots it copies (`services/global/`). |
-| `apps/api` | Login and sessions, every stored row and its validation, the override copy of global settings, files and the data MCP server. |
+| `apps/api` | Login and sessions, every stored row and its validation, the override copy of global settings, the data model, files and the data MCP server. |
 | `apps/web`, `apps/mobile`, `apps/desktop` | UI, connections, device token storage. Web credentials live in a cookie and reach the daemon as Bearer headers. |
 | `packages/server` | Product services and RPC handlers: bots, pairing, settings, credentials, permissions, the store, skill, instruction, plugin and MCP settings and discovery. Some handlers apply the team refusal themselves (`rpc-team.utils.ts`). |
 | `packages/runtime` | Pi integration: Harness, conversations, tools, hooks, approvals, tasks, watches, recovery, loaders, MCP clients, the command catalog. |

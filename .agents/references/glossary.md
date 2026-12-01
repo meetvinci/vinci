@@ -17,8 +17,11 @@ Some terms are not built yet: the "Built today" column says what exists now.
 | Admin-only account | An admin that is not a user: it holds the admin role but has no personal space, so the application itself stays closed to it. An admin may add themselves as a user for a while, to test, and remove that user afterwards so it uses no resources. | Yes; the interface says "This account only administers" and that it "has no workspace" |
 | Bot | An agent that belongs to a space. | Yes, in personal spaces |
 | Bot files | The folder of files that belongs to one bot. | Yes; the code and the MCP tool text still call it "workspace" |
-| Data model | Tables stored once for the whole app instance. Permissions and groups decide who sees and changes each table, so a table is not necessarily visible in every space or to every user. | In the API and its MCP tools, with no permissions or groups yet; not in the web app |
-| Entry | One row of a table of the data model. | Yes, with the data model |
+| Data model | Tables stored once for the whole app instance. Permissions and groups decide who sees and changes each table, so a table is not necessarily visible in every space or to every user. | Tables yes, in the web app's Data model section, the API and its MCP tools; permissions and groups no: today every user sees and changes every table |
+| Table | A set of entries of one kind in the data model, such as people or invoices, with the fields each entry has. | Yes |
+| Field | One piece of information that every entry of a table has, such as a name or a date. | Yes |
+| Entry | One row of a table of the data model. | Yes |
+| Link | A field that connects entries of two tables: to one entry, to a list of linked entries, or many to many. The API, its MCP tools and the code call it a relation. | Yes |
 | Template | The hidden space with no user that holds the global settings and the suggested bots. | Yes; the interface calls it "Global settings" and "the global workspace", the docs "template workspace" |
 | Global settings | The settings held by the template, which every user's sections follow unless overridden. | Yes |
 | Suggested bot | A bot on the template that is copied to each new user and is independent afterwards. | Yes |
@@ -42,4 +45,4 @@ Some terms are not built yet: the "Built today" column says what exists now.
 | Server | Means only the machine an app instance runs on. | Server for the machine only; always qualify "MCP server" |
 | Person, people | The term is "user", as the interface says. | User, users |
 | Client | The company, the apps, and MCP and OAuth clients. | "App" for web, iOS and desktop; "MCP client", "OAuth client" always qualified |
-| Record, entity | Other words for an entry: "record" in the panel's code and the MCP consent page, "entity" in conversation. | Entry |
+| Record, entity | Other words for an entry: "record" in the entry panel's copy keys (`data_model_record_*`), "item" in Directus, whose model the data model follows, "entity" in conversation. | Entry |

@@ -51,7 +51,7 @@ who is refused, what is revoked), never the code's internals, so it holds while 
 
 ## HTTP API
 
-Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the Files routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof.
+Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the Files and data model routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof.
 
 ### Data model: tables, fields, relations and entries
 
@@ -88,7 +88,8 @@ a hidden junction table with two foreign keys (`m2m`); each field says which in 
 Entries: each value is checked against its field's type before SQL, and an unknown field, a value of the wrong type or a
 required field left empty is a 422 naming the field (`title`, `1.title`, `comments.create.0.text`). A taken unique value
 is a 409; a link to no entry a 422. The API fills a `uuid` key, `date_created`/`user_created` on create and
-`date_updated`/`user_updated` on update, from the signed-in user; sending them is a 422. Writes to `users` are a 403.
+`date_updated`/`user_updated` on update, from the signed-in user; sending them is a 422. A key written by hand cannot
+contain `/` or be `.` or `..`, since no entry URL could address it (a 422 on the key). Writes to `users` are a 403.
 Every request is one transaction under the shared structure lock.
 
 ## MCP
