@@ -313,8 +313,8 @@ describe('data relay to the API', () => {
     // A fresh login: the hub keeps a checked login for 5 s with the browser of its first request.
     const login = await fixture.mint({ email: emails.bob });
     const cookie = `a=1; ${hubFixtureCookie(login)}; XSRF-TOKEN=${hubFixtureXsrf(login)}`;
-    const table = { table_key: 'company', label: 'Company' };
-    const person = { ...table, table_key: 'person' };
+    const contract = { filename: 'contract.pdf', size: 5 };
+    const invoice = { ...contract, filename: 'invoice.pdf' };
     const before = fixture.api.calls.length;
 
     const data = (path: string, headers: Record<string, string>, body?: object) => fetch(`${hub}/hub/data/${path}`, {
@@ -329,29 +329,32 @@ describe('data relay to the API', () => {
       body: body ? JSON.stringify(body) : undefined,
     });
 
-    const written = await data('tables', { cookie, 'sec-fetch-site': 'same-origin' }, table);
-    const byToken = await data('tables', { cookie, 'x-xsrf-token': hubFixtureXsrf(login) }, person);
-    const read = await data('tables', { cookie });
+    const written = await data('files', { cookie, 'sec-fetch-site': 'same-origin' }, contract);
+    const byToken = await data('files', { cookie, 'x-xsrf-token': hubFixtureXsrf(login) }, invoice);
+    const read = await data('files', { cookie });
 
     const refused = await Promise.all([
-      data('tables', {}),
-      data('tables', { cookie: hubFixtureCookie('not-a-login') }),
-      data('tables', {
+      data('files', {}),
+      data('files', { cookie: hubFixtureCookie('not-a-login') }),
+      data('files', {
         cookie,
         'sec-fetch-site': 'same-origin',
         'origin': 'https://evil.example',
-      }, table),
-      data('tables', { cookie }, table),
-      data('tables', { cookie, 'x-xsrf-token': 'wrong' }, table),
+      }, contract),
+      data('files', { cookie }, contract),
+      data('files', { cookie, 'x-xsrf-token': 'wrong' }, contract),
+      // The first data model's paths are no longer relayed.
+      data('tables', { cookie }),
+      data('entries', { cookie, 'sec-fetch-site': 'same-origin' }, { table_key: 'company', name: 'Acme' }),
     ]);
 
     const relayed = fixture.api.calls.slice(before).filter((call) => call.url.startsWith('/api/'));
     const [first, second] = relayed;
 
-    expect([written.status, byToken.status, read.status]).toEqual([201, 201, 200]);
-    expect(await read.json()).toEqual({ data: [table, person] });
-    expect(refused.map(({ status }) => status)).toEqual([401, 401, 403, 419, 419]);
-    expect(relayed.map(({ method, url }) => `${method} ${url}`)).toEqual(['POST /api/tables', 'POST /api/tables', 'GET /api/tables', 'POST /api/tables', 'POST /api/tables']);
+    expect([written.status, byToken.status, read.status]).toEqual([200, 200, 200]);
+    expect(await read.json()).toEqual({ data: [contract, invoice] });
+    expect(refused.map(({ status }) => status)).toEqual([401, 401, 403, 419, 419, 404, 404]);
+    expect(relayed.map(({ method, url }) => `${method} ${url}`)).toEqual(['POST /api/files', 'POST /api/files', 'GET /api/files', 'POST /api/files', 'POST /api/files']);
 
     expect(first.headers).toMatchObject({
       'cookie': hubFixtureCookie(login),
@@ -362,7 +365,7 @@ describe('data relay to the API', () => {
 
     expect(second.headers).toMatchObject({ 'cookie': hubFixtureCookie(login), 'x-xsrf-token': hubFixtureXsrf(login) });
     expect([first.headers['x-xsrf-token'], first.headers.authorization, second.headers['sec-fetch-site']]).toEqual([undefined, undefined, undefined]);
-    expect(fixture.api.tables).toEqual([table, person]);
+    expect(fixture.api.uploads).toEqual([contract, invoice]);
   });
 });
 

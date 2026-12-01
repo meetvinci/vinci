@@ -11,14 +11,12 @@ const DATA_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 const SESSION_COOKIE = 'vinci_session';
 
 const DATA_ROUTES: CoreTypes.CoreDataRoute[] = [
-  { kind: 'json', methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], path: /^(?:tables|entries|relations|batch)(?:\/[a-z0-9_]+)*$/u },
   { kind: 'json', methods: ['GET', 'POST', 'DELETE'], path: /^files$/u },
   { kind: 'json', methods: ['GET'], path: /^files\/summary$/u },
   { kind: 'json', methods: ['POST'], path: /^files\/(?:search|trash|restore|reindex)$/u },
   { kind: 'json', methods: ['PATCH'], path: /^files\/bulk$/u },
   { kind: 'json', methods: ['GET', 'PATCH'], path: new RegExp(`^files/${DATA_FILE}$`, 'u') },
   { kind: 'json', methods: ['GET'], path: new RegExp(`^files/${DATA_FILE}/passages$`, 'u') },
-  { kind: 'json', methods: ['PUT', 'DELETE'], path: new RegExp(`^files/${DATA_FILE}/entries/[0-9]{1,19}$`, 'u') },
   { kind: 'download', methods: ['GET'], path: new RegExp(`^files/${DATA_FILE}/(?:content|pages/[0-9]{1,6})$`, 'u') },
   { kind: 'download', methods: ['POST'], path: /^files\/download$/u },
   { kind: 'upload', methods: ['PUT'], path: /^files\/upload-content$/u },
