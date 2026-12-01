@@ -278,9 +278,12 @@ class Files extends Controller
             $object = LibraryFile::disk()->getClient()->getObject(['Bucket' => config('files.disk.bucket'), 'Key' => $key, '@http' => ['stream' => true]] + $conditions);
         } catch (S3Exception $error) {
             return match ($error->getStatusCode()) {
-                304 => response('', 304, ['ETag' => $etag, 'Cache-Control' => $headers['Cache-Control']]),
                 404 => abort(404), 416 => response('', 416, ['Content-Range' => "bytes */$size"]), default => throw $error,
             };
+        }
+        // The SDK answers a match with no body instead of an error.
+        if ($object['@metadata']['statusCode'] === 304) {
+            return response('', 304, ['ETag' => $object['ETag'] ?? $etag, 'Cache-Control' => $headers['Cache-Control']]);
         }
         $headers += ['Content-Length' => $object['ContentLength'], 'ETag' => $object['ETag'], 'X-Content-Type-Options' => 'nosniff']
             + ($size === null ? [] : ['Accept-Ranges' => 'bytes']) + ($object['ContentRange'] ? ['Content-Range' => $object['ContentRange']] : []);
