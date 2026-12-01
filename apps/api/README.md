@@ -38,6 +38,17 @@ On an installed stack, check the route with:
 docker compose exec -T api php -r 'echo file_get_contents("http://127.0.0.1:8080/");'
 ```
 
+## Checks
+
+- `bun run lint:api` checks the code with Laravel Pint's default preset, `bun run lint:api:fix` formats it.
+- `bun run test:api` runs the Pest suite (`tests/Feature`) in the API image against this checkout's PostgreSQL
+  (`scripts/api.ts`), on its own `vinci_test` database; it starts the stack for the run when it is not running and stops
+  it again. Pest's options follow, for example `bun run test:api --filter=Files`. The suite wipes `vinci_test` and
+  refuses to start on any other database. CI runs both in the `API` job, against a PostgreSQL service.
+
+The suite tests behaviour through HTTP: each test proves something a person or an operator would notice (who gets in,
+who is refused, what is revoked), never the code's internals, so it holds while the code changes and the behaviour does not.
+
 ## HTTP API
 
 Send JSON requests to `http://api:8080/api` on the internal network with the signed-in user’s `vinci_session` cookie; a write also needs Laravel's CSRF proof (`Sec-Fetch-Site: same-origin`, or the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`). Caddy routes only the file download and the upload ticket here from outside. The web app reaches the table, entry, relation and batch routes through the hub at `/hub/data/*`, which passes on the browser's CSRF proof. Table keys, field keys and relation labels start with a lowercase letter and contain up to 64 lowercase letters, digits and underscores.
