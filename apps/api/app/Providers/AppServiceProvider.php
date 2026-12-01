@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Server\Registrar;
-// The daemon store.
 use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider

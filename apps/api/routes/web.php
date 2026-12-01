@@ -9,7 +9,6 @@ use App\DaemonStore\GlobalSettings;
 use App\DaemonStore\PairingGrants;
 use App\DaemonStore\Settings;
 use App\DaemonStore\SidebarSections;
-// The daemon store.
 use App\DaemonStore\Telemetry;
 use App\Http\Controllers\InternalAdminController;
 use App\Http\Controllers\InternalAuditController;
