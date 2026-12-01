@@ -48,6 +48,8 @@ export const routes = rootRoute('root.tsx', [
         route('/fields/$fieldKey/edit', 'data-model/data-model.$tableKey.fields.$fieldKey.edit.tsx'),
         route('/fields/$fieldKey/delete', 'data-model/data-model.$tableKey.fields.$fieldKey.delete.tsx'),
         route('/entries/$entryKey/delete', 'data-model/data-model.$tableKey.entries.$entryKey.delete.tsx'),
+        route('/entries/$entryKey', 'data-model/data-model.$tableKey.entries.$entryKey.tsx'),
+        route('/entries/$entryKey/full', 'data-model/data-model.$tableKey.entries.$entryKey.full.tsx'),
       ]),
     ]),
     route('/library', 'files/files.tsx', [

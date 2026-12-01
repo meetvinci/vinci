@@ -4,7 +4,13 @@ import type { QueryKey } from '@tanstack/react-query';
 
 export type DataModelNewKind = typeof DATA_MODEL.kinds[number];
 
-export type DataModelKind = DataModelNewKind | 'relation' | 'other';
+export type DataModelRelationKind = typeof DATA_MODEL.relationKinds[number];
+
+export type DataModelKind = DataModelNewKind | DataModelRelationKind | 'other';
+
+export type DataModelOnDelete = typeof DATA_MODEL.onDelete[number];
+
+export type DataModelEntryView = 'panel' | 'page';
 
 export type DataModelPrimaryKey = typeof DATA_MODEL.primaryKeys[number];
 
@@ -13,6 +19,8 @@ export type DataModelOptionalField = typeof DATA_MODEL.optionalFields[number];
 export type DataModelValue = UniversalTypes.DataEntry[string];
 
 export type DataModelEntryData = Record<string, DataModelValue>;
+
+export type DataModelCommit = (data: DataModelEntryData, shown?: DataModelEntryData) => void;
 
 export interface DataModelTableParams {
   tableKey: string;
@@ -65,6 +73,7 @@ export interface DataModelTableMetaInput {
   icon?: string;
   note?: string | null;
   translations?: UniversalTypes.DataTableName[];
+  display_template?: string | null;
 }
 
 export interface DataModelTableCreate {
@@ -115,6 +124,7 @@ export interface DataModelEntryEdit {
   table: UniversalTypes.DataTable;
   entry: UniversalTypes.DataEntry;
   data: DataModelEntryData;
+  shown?: DataModelEntryData | undefined;
 }
 
 export interface DataModelEntryFailure {
@@ -127,6 +137,139 @@ export interface DataModelEntryFailure {
 export interface DataModelEntryRow {
   table: UniversalTypes.DataTable;
   entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelSchemaTable {
+  table: UniversalTypes.DataTable;
+  tables: UniversalTypes.DataTable[];
+}
+
+export interface DataModelSchemaField {
+  field: UniversalTypes.DataField;
+  tables: UniversalTypes.DataTable[];
+}
+
+export interface DataModelTitleParams extends DataModelSchemaTable {
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelPathParams extends DataModelSchemaTable {
+  path: string;
+  depth: number;
+}
+
+export interface DataModelPathTextParams extends DataModelTitleParams {
+  path: string;
+}
+
+export interface DataModelReadParams extends DataModelSchemaTable {
+  fields: UniversalTypes.DataField[];
+}
+
+export interface DataModelLinkedParams extends DataModelSchemaField {
+  value: DataModelValue | undefined;
+}
+
+export interface DataModelLinked {
+  key: string;
+  removeKey: DataModelValue;
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelRelationTarget {
+  table: UniversalTypes.DataTable;
+  kind: DataModelRelationKind;
+  linkField: string | null;
+  junctionKey: string | null;
+}
+
+export interface DataModelLinkChange {
+  target: DataModelRelationTarget;
+  field: UniversalTypes.DataField;
+  linked: DataModelLinked[];
+}
+
+export interface DataModelLinkAdd extends DataModelLinkChange {
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelLinkRemove extends DataModelLinkChange {
+  item: DataModelLinked;
+}
+
+export interface DataModelLinkCreate extends DataModelLinkChange {
+  data: DataModelEntryData;
+}
+
+export interface DataModelEntryWrite {
+  data: DataModelEntryData;
+  shown?: DataModelEntryData | undefined;
+}
+
+export interface DataModelEntryQueryParams extends DataModelEntryParams {
+  fields: string[];
+}
+
+export interface DataModelPickerQueryParams extends DataModelTableParams {
+  fields: string[];
+  query: string;
+}
+
+export interface DataModelEntryTarget extends DataModelEntryParams {
+  view: DataModelEntryView;
+}
+
+export interface DataModelRelationCreate {
+  kind: 'm2o' | 'o2m' | 'm2m';
+  table: string;
+  field: string;
+  related_table: string;
+  reverse_field?: string | undefined;
+  related_field?: string | undefined;
+  schema?: { is_nullable: boolean } | undefined;
+  meta: DataModelFieldMetaInput;
+}
+
+export interface DataModelRelationDraft {
+  kind: DataModelRelationKind;
+  target: string;
+  name: string;
+  hasReverse: boolean;
+  reverseName: string;
+  isRequired: boolean;
+}
+
+export interface DataModelRelationBodyParams {
+  table: UniversalTypes.DataTable;
+  tables: UniversalTypes.DataTable[];
+  draft: DataModelRelationDraft;
+}
+
+export interface DataModelRelationUpdate extends DataModelFieldParams {
+  schema?: { on_delete: DataModelOnDelete } | undefined;
+  meta?: { one_field?: string | null; one_deselect_action?: UniversalTypes.DataDeselectAction } | undefined;
+}
+
+export interface DataModelRelationSettings {
+  hasReverse: boolean;
+  reverseName: string;
+  onDelete: DataModelOnDelete | null;
+  deselect: UniversalTypes.DataDeselectAction | null;
+}
+
+export interface DataModelRelationInfo extends DataModelRelationTarget {
+  reverseKey: string | null;
+  patch: DataModelFieldParams | null;
+  settings: DataModelRelationSettings;
+}
+
+export interface DataModelRelationInfoParams extends DataModelSchemaField {
+  relations: UniversalTypes.DataRelation[];
+}
+
+export interface DataModelRelationChangesParams {
+  info: DataModelRelationInfo;
+  draft: DataModelRelationSettings;
 }
 
 export interface DataModelFieldEntry {

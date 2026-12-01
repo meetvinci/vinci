@@ -1,8 +1,12 @@
 import { m } from '@repo/i18n/client';
 import { Checkbox } from '@repo/ui/checkbox';
 import { cn } from '@repo/ui/cn';
+import { useQuery } from '@tanstack/react-query';
 import { match, P } from 'ts-pattern';
+import { dataModelLinkItems, dataModelLinkTarget } from '@/services/data-model/data-model-link.utils';
+import { dataModelTitleOf } from '@/services/data-model/data-model-title.utils';
 import { dataModelValueFormat } from '@/services/data-model/data-model-value.utils';
+import { dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelChoices, dataModelFieldName, dataModelIsLink, dataModelIsRequired, dataModelKind, dataModelValueIsEmpty, dataModelValueList } from '@/services/data-model/data-model.utils';
 import IconExternalLink from '~icons/lucide/external-link';
@@ -15,7 +19,7 @@ interface DataModelCellValueProps {
   field: DataField
   isReadOnly: boolean
   layout: 'grid' | 'row'
-  onCommit: (data: DataModelTypes.DataModelEntryData) => void
+  onCommit: DataModelTypes.DataModelCommit
 }
 
 export function DataModelCellValue({ entry, field, isReadOnly, layout, onCommit }: DataModelCellValueProps) {
@@ -38,7 +42,7 @@ export function DataModelCellValue({ entry, field, isReadOnly, layout, onCommit 
     ))
     .when(() => dataModelValueIsEmpty(value), () => (dataModelIsRequired(field) ? <DataModelCellValueRequired /> : null))
     .with(P.union('select', 'multi_select'), () => <DataModelCellValueChoices field={field} value={value} />)
-    .with('relation', () => <DataModelCellValueKeys value={value} />)
+    .with('link', 'list', 'many', () => <DataModelCellValueLinks field={field} value={value} />)
     .when(() => dataModelIsLink(text), () => (
       <span className="flex min-w-0 items-center gap-1">
         <span className="truncate text-foreground">{text.replace(/^https?:\/\//iu, '')}</span>
@@ -83,22 +87,38 @@ function DataModelCellValueChoices({ field, value }: DataModelCellValueChoicesPr
   );
 }
 
-interface DataModelCellValueKeysProps {
+interface DataModelCellValueLinksProps {
+  field: DataField
   value: DataModelTypes.DataModelValue | undefined
 }
 
-function DataModelCellValueKeys({ value }: DataModelCellValueKeysProps) {
-  const keys = dataModelValueList(value);
+function DataModelCellValueLinks({ field, value }: DataModelCellValueLinksProps) {
+  const tables = useQuery(dataModelSchemaQuery()).data?.tables ?? [];
+  const target = dataModelLinkTarget({ field, tables });
+
+  const linked = dataModelLinkItems({
+    field,
+    tables,
+    value,
+  });
+
+  const rest = linked.length - DATA_MODEL.chipsMax;
 
   return (
     <span className="flex min-w-0 items-center gap-1">
-      {keys.slice(0, DATA_MODEL.chipsMax).map((key) => (
-        <span className="flex h-5.5 min-w-0 items-center rounded-md border bg-background px-1.5 font-mono text-xs text-foreground" key={key}>
-          <span className="truncate">{key}</span>
+      {linked.slice(0, DATA_MODEL.chipsMax).map((item) => (
+        <span className="flex h-5.5 min-w-0 items-center rounded-md border bg-background px-1.5 text-xs text-foreground" key={item.key}>
+          <span className="truncate">{target ? dataModelTitleOf({
+            table: target.table,
+            tables,
+            entry: item.entry,
+          }) : item.key}</span>
         </span>
       ))}
-      {keys.length > DATA_MODEL.chipsMax ? (
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{m.data_model_cell_more({ count: keys.length - DATA_MODEL.chipsMax })}</span>
+      {rest > 0 ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {linked.length >= DATA_MODEL.nestedMax ? m.data_model_cell_more_capped({ count: rest }) : m.data_model_cell_more({ count: rest })}
+        </span>
       ) : null}
     </span>
   );

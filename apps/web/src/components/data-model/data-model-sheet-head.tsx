@@ -94,7 +94,7 @@ export function DataModelSheetHead({ table, columns, search, onSearch }: DataMod
                   {m.data_model_field_edit()}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {field.schema ? (
+                {field.schema && !field.relation ? (
                   <>
                     <DataModelSheetHeadSort
                       column={field.field}

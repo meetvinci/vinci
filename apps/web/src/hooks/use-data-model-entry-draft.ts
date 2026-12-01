@@ -10,12 +10,17 @@ import type * as DataModelTypes from '@/types/data-model.types';
 export function useDataModelEntryDraft({ table, listKey, fields, onCreated }: DataModelTypes.DataModelEntryDraftParams) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<DataModelTypes.DataModelEntryData | null>(null);
+  const [shown, setShown] = useState<DataModelTypes.DataModelEntryData>({});
   const latest = useRef(draft);
   const required = dataModelColumns(table).filter((field) => dataModelIsRequired(field) && dataModelCanEdit(field, true));
 
   const change = (next: DataModelTypes.DataModelEntryData | null) => {
     latest.current = next;
     setDraft(next);
+
+    if (next === null) {
+      setShown({});
+    }
   };
 
   const missingIn = (data: DataModelTypes.DataModelEntryData) => required.filter((field) => dataModelKind(field) !== 'boolean' && dataModelValueIsEmpty(data[field.field]));
@@ -48,7 +53,7 @@ export function useDataModelEntryDraft({ table, listKey, fields, onCreated }: Da
   };
 
   return {
-    entry: draft,
+    entry: draft && { ...draft, ...shown },
     isSaving: create.isPending,
     missing: draft && Object.keys(draft).length > 0 ? missingIn(draft) : [],
     start: () => change({}),
@@ -62,10 +67,13 @@ export function useDataModelEntryDraft({ table, listKey, fields, onCreated }: Da
 
       save(step);
     },
-    commit: (data: DataModelTypes.DataModelEntryData) => {
-      if (latest.current) {
-        change({ ...latest.current, ...data });
+    commit: (data: DataModelTypes.DataModelEntryData, extra?: DataModelTypes.DataModelEntryData) => {
+      if (!latest.current) {
+        return;
       }
+
+      change({ ...latest.current, ...data });
+      setShown((current) => ({ ...Object.fromEntries(Object.entries(current).filter(([key]) => !(key in data))), ...extra }));
     },
   };
 }

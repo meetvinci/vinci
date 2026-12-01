@@ -82,12 +82,17 @@ export const dataFieldMeta = z.object({
   translations: z.array(dataFieldName).nullable(),
 });
 
+export const dataDeselectAction = z.enum(['nullify', 'delete']).catch('nullify');
+
+export const dataOnDelete = z.enum(['NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL', 'SET DEFAULT']);
+
 export const dataFieldRelation = z.discriminatedUnion('type', [
   z.object({ type: z.literal('m2o'), table: z.string() }),
   z.object({
     type: z.literal('o2m'),
     table: z.string(),
     many_field: z.string(),
+    one_deselect_action: dataDeselectAction,
   }),
   z.object({
     type: z.literal('m2m'),
@@ -97,6 +102,7 @@ export const dataFieldRelation = z.discriminatedUnion('type', [
       many_field: z.string(),
       junction_field: z.string(),
     }),
+    one_deselect_action: dataDeselectAction,
   }),
 ]);
 
@@ -119,6 +125,13 @@ export const dataRelation = z.object({
   table: z.string(),
   field: z.string(),
   related_table: z.string().nullable(),
+  schema: z.object({ on_delete: dataOnDelete.nullable().catch(null) }).nullable(),
+  meta: z.object({
+    one_table: z.string().nullable(),
+    one_field: z.string().nullable(),
+    junction_field: z.string().nullable(),
+    one_deselect_action: dataDeselectAction,
+  }).nullable(),
 });
 
 export const dataSchema = z.object({
@@ -133,6 +146,10 @@ export const dataTableAnswer = z.object({ data: dataTable });
 export const dataFieldAnswer = z.object({ data: dataField });
 
 export const dataFieldsAnswer = z.object({ data: z.array(dataField) });
+
+export const dataRelationAnswer = z.object({ data: dataRelation });
+
+export const dataRelationsAnswer = z.object({ data: z.array(dataRelation) });
 
 export const dataEntry = z.record(z.string(), z.json());
 
@@ -181,6 +198,12 @@ export type DataField = z.infer<typeof dataField>;
 export type DataTable = z.infer<typeof dataTable>;
 
 export type DataRelation = z.infer<typeof dataRelation>;
+
+export type DataOnDelete = z.infer<typeof dataOnDelete>;
+
+export type DataDeselectAction = z.infer<typeof dataDeselectAction>;
+
+export type DataFieldRelation = z.infer<typeof dataFieldRelation>;
 
 export type DataEntry = z.infer<typeof dataEntry>;
 

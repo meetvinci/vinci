@@ -5,18 +5,21 @@ import { DialogFooter } from '@repo/ui/dialog';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
 import { Textarea } from '@repo/ui/textarea';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { DataProblem } from '@/components/data/data-problem';
 import { dataModelFieldBody, dataModelFieldChanges, dataModelFieldDraft, dataModelFieldHasColumn } from '@/services/data-model/data-model-field.utils';
+import { dataModelRelationChanges, dataModelRelationInfo } from '@/services/data-model/data-model-relation.utils';
 import { dataModelValueDefaultParse } from '@/services/data-model/data-model-value.utils';
-import { dataModelFieldCreate, dataModelFieldUpdate } from '@/services/data-model/data-model.client';
+import { dataModelFieldCreate, dataModelFieldUpdate, dataModelRelationUpdate, dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelChoiceAdded, dataModelKind, dataModelProblemPath } from '@/services/data-model/data-model.utils';
+import { dataModelChoiceAdded, dataModelIsRelation, dataModelKind, dataModelProblemPath } from '@/services/data-model/data-model.utils';
 import { DataModelFieldChoices } from './data-model-field-choices';
 import { DataModelFieldColumn } from './data-model-field-column';
 import { DataModelFieldKind } from './data-model-field-kind';
 import { DataModelFieldKinds } from './data-model-field-kinds';
+import { DataModelFieldRelation } from './data-model-field-relation';
+import { DataModelFieldRelationSettings } from './data-model-field-relation-settings';
 import { DataModelFieldToggle } from './data-model-field-toggle';
 import type * as DataModelTypes from '@/types/data-model.types';
 import type { DataField, DataTable } from '@repo/contracts/universal';
@@ -34,6 +37,17 @@ export function DataModelFieldEditor({ table, field, onClose }: DataModelFieldEd
     return <DataModelFieldKinds onPick={setKind} />;
   }
 
+  if (!field && dataModelIsRelation(kind)) {
+    return (
+      <DataModelFieldRelation
+        kind={kind}
+        table={table}
+        onBack={() => setKind(null)}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <DataModelFieldEditorForm
       field={field}
@@ -45,7 +59,7 @@ export function DataModelFieldEditor({ table, field, onClose }: DataModelFieldEd
   );
 }
 
-const DATA_MODEL_FIELD_PATHS = ['field', 'meta.translations', 'meta.options', 'schema.is_nullable', 'schema.is_unique', 'schema.default_value', 'schema.max_length'];
+const DATA_MODEL_FIELD_PATHS = ['field', 'meta.translations', 'meta.options', 'schema.is_nullable', 'schema.is_unique', 'schema.default_value', 'schema.max_length', 'schema.on_delete'];
 
 interface DataModelFieldEditorFormProps {
   table: DataTable
@@ -64,14 +78,40 @@ function DataModelFieldEditorForm({ table, kind, field, onBack, onClose }: DataM
 
   useEffect(() => nameInput.current?.focus(), []);
 
+  const schema = useQuery(dataModelSchemaQuery());
+
+  const info = field && dataModelIsRelation(kind) ? dataModelRelationInfo({
+    field,
+    tables: schema.data?.tables ?? [],
+    relations: schema.data?.relations ?? [],
+  }) : undefined;
+
+  const [relation, setRelation] = useState(info?.settings);
   const mutation = { meta: { invalidates: [[...DATA_MODEL.queryKey]] }, onSuccess: onClose };
   const create = useMutation({ mutationFn: dataModelFieldCreate, ...mutation });
-  const update = useMutation({ mutationFn: dataModelFieldUpdate, ...mutation });
+
+  const update = useMutation({
+    mutationFn: async ({ changes, links }: { changes: DataModelTypes.DataModelFieldUpdate; links: DataModelTypes.DataModelRelationUpdate | undefined }) => {
+      if (changes.schema || changes.meta) {
+        await dataModelFieldUpdate(changes);
+      }
+
+      if (links) {
+        await dataModelRelationUpdate(links);
+      }
+    },
+    ...mutation,
+  });
+
   const isPending = create.isPending || update.isPending;
   const error = create.error ?? update.error;
   const path = dataModelProblemPath(error);
   const isChoice = kind === 'select' || kind === 'multi_select';
-  const isValid = draft.name.trim() !== '' && dataModelValueDefaultParse({ kind, text: draft.column.defaultText }) !== undefined;
+
+  const isValid = draft.name.trim() !== ''
+    && dataModelValueDefaultParse({ kind, text: draft.column.defaultText }) !== undefined
+    && !(relation?.hasReverse === true && info?.settings.hasReverse === false && relation.reverseName.trim() === '');
+
   const failed = field ? m.data_model_field_save_failed() : m.data_model_field_create_failed();
   const change = (next: Partial<DataModelTypes.DataModelFieldDraft>) => setDraft((current) => ({ ...current, ...next }));
 
@@ -89,14 +129,17 @@ function DataModelFieldEditorForm({ table, kind, field, onBack, onClose }: DataM
 
     if (field) {
       update.mutate({
-        tableKey: table.table,
-        fieldKey: field.field,
-        ...dataModelFieldChanges({
-          field,
-          kind,
-          draft: next,
-          initial,
-        }),
+        changes: {
+          tableKey: table.table,
+          fieldKey: field.field,
+          ...dataModelFieldChanges({
+            field,
+            kind,
+            draft: next,
+            initial,
+          }),
+        },
+        links: info && relation ? dataModelRelationChanges({ info, draft: { ...relation, reverseName: relation.reverseName.trim() } }) : undefined,
       });
 
       return;
@@ -150,6 +193,16 @@ function DataModelFieldEditorForm({ table, kind, field, onBack, onClose }: DataM
             />
             {problemAt('meta.options')}
           </>
+        ) : null}
+        {field && info && relation ? (
+          <DataModelFieldRelationSettings
+            field={field}
+            info={info}
+            problem={problemAt}
+            settings={relation}
+            table={table}
+            onChange={setRelation}
+          />
         ) : null}
         {dataModelFieldHasColumn(field, kind) ? (
           <DataModelFieldColumn

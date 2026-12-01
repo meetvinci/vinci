@@ -2,7 +2,7 @@ import { m } from '@repo/i18n/client';
 import { toasty } from '@repo/ui/sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { dataModelEntriesKey, dataModelEntryCache, dataModelEntryUpdate } from '@/services/data-model/data-model.client';
+import { dataModelEntriesKey, dataModelEntryCache, dataModelEntryQueryKey, dataModelEntryUpdate } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelEntryKey, dataModelFieldName, dataModelProblemField } from '@/services/data-model/data-model.utils';
 import { dataRequestProblem } from '@/services/data-request/data-request.utils';
@@ -26,15 +26,16 @@ export function useDataModelEntryEdit(table: DataTable, fields: string[]) {
       fields,
       data,
     }),
-    onMutate: async ({ entry, data }) => {
+    onMutate: async ({ entry, data, shown }) => {
       const entryKey = dataModelEntryKey({ table, entry });
 
       forget(entryKey, Object.keys(data));
       await queryClient.cancelQueries({ queryKey: dataModelEntriesKey({ tableKey }) });
+      await queryClient.cancelQueries({ queryKey: dataModelEntryQueryKey({ tableKey }) });
       dataModelEntryCache(queryClient, {
         tableKey,
         entryKey,
-        change: (current) => ({ ...current, ...data }),
+        change: (current) => ({ ...current, ...(shown ?? data) }),
       });
     },
     onSuccess: (saved, { entry }) => dataModelEntryCache(queryClient, {
@@ -55,14 +56,24 @@ export function useDataModelEntryEdit(table: DataTable, fields: string[]) {
       setFailures((current) => [...current.filter((failure) => failure.entryKey !== entryKey || failure.column !== column), { entryKey, column, data, error }]);
       toasty(dataRequestProblem({ error, failed: m.data_model_entry_save_failed({ field: field ? dataModelFieldName(field) : column }) }), '⚠️');
     },
+    onSettled: async (_saved, _error, { data }) => {
+      if (Object.keys(data).some((key) => table.fields.find((field) => field.field === key)?.relation)) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.entriesKey }),
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.entryKey }),
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.pickerKey }),
+        ]);
+      }
+    },
   });
 
   return {
     failures,
-    edit: (entry: DataEntry, data: DataModelTypes.DataModelEntryData) => update.mutate({
+    edit: (entry: DataEntry, data: DataModelTypes.DataModelEntryData, shown?: DataModelTypes.DataModelEntryData) => update.mutate({
       table,
       entry,
       data,
+      shown,
     }),
     retry: (entry: DataEntry, failure: DataModelTypes.DataModelEntryFailure) => update.mutate({
       table,

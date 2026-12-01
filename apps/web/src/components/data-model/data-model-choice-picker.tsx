@@ -12,7 +12,7 @@ import type { DataField } from '@repo/contracts/universal';
 interface DataModelChoicePickerProps {
   field: DataField
   value: DataModelTypes.DataModelValue | undefined
-  onCommit: (data: DataModelTypes.DataModelEntryData) => void
+  onCommit: DataModelTypes.DataModelCommit
   onDone: () => void
 }
 

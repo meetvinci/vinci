@@ -64,6 +64,7 @@ import { Route as adminAdminDotusersDotuserIdDotsettingsRouteImport } from "./..
 import { Route as adminAdminDotusersDotuserIdDotstatusRouteImport } from "./../routes/admin/admin.users.$userId.status";
 import { Route as artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRouteImport } from "./../routes/artifacts/artifacts.$botId.$conversationId.$artifactId";
 import { Route as botsBotsDotbotIdDotskillsDotlocalRouteImport } from "./../routes/bots/bots.$botId.skills.local";
+import { Route as dataModelDataModelDottableKeyDotentriesDotentryKeyRouteImport } from "./../routes/data-model/data-model.$tableKey.entries.$entryKey";
 import { Route as dataModelDataModelDottableKeyDotfieldsDotcreateRouteImport } from "./../routes/data-model/data-model.$tableKey.fields.create";
 import { Route as filesFilesDotfileIdDotdetailsRouteImport } from "./../routes/files/files.$fileId.details";
 import { Route as filesFilesDotsearchDotfileIdDotdetailsRouteImport } from "./../routes/files/files.search.$fileId.details";
@@ -86,6 +87,7 @@ import { Route as botsBotsDotbotIdDotroutinesDotroutineIdDotdeleteRouteImport } 
 import { Route as botsBotsDotbotIdDotroutinesDotroutineIdDoteditRouteImport } from "./../routes/bots/bots.$botId.routines.$routineId.edit";
 import { Route as botsBotsDotbotIdDottodosDottodoIdDotdeleteRouteImport } from "./../routes/bots/bots.$botId.todos.$todoId.delete";
 import { Route as dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRouteImport } from "./../routes/data-model/data-model.$tableKey.entries.$entryKey.delete";
+import { Route as dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRouteImport } from "./../routes/data-model/data-model.$tableKey.entries.$entryKey.full";
 import { Route as dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRouteImport } from "./../routes/data-model/data-model.$tableKey.fields.$fieldKey.delete";
 import { Route as dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRouteImport } from "./../routes/data-model/data-model.$tableKey.fields.$fieldKey.edit";
 import { Route as roomsRoomsDotdirectDothandleDotactivityDotrunIdRouteImport } from "./../routes/rooms/rooms.direct.$handle.activity.$runId";
@@ -406,6 +408,12 @@ const botsBotsDotbotIdDotskillsDotlocalRoute =
     path: "/skills/local",
     getParentRoute: () => botsBotsDotbotIdRoute,
   } as any);
+const dataModelDataModelDottableKeyDotentriesDotentryKeyRoute =
+  dataModelDataModelDottableKeyDotentriesDotentryKeyRouteImport.update({
+    id: "/entries/$entryKey",
+    path: "/entries/$entryKey",
+    getParentRoute: () => dataModelDataModelDottableKeyRoute,
+  } as any);
 const dataModelDataModelDottableKeyDotfieldsDotcreateRoute =
   dataModelDataModelDottableKeyDotfieldsDotcreateRouteImport.update({
     id: "/fields/create",
@@ -540,6 +548,12 @@ const dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute =
       getParentRoute: () => dataModelDataModelDottableKeyRoute,
     } as any,
   );
+const dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute =
+  dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRouteImport.update({
+    id: "/entries/$entryKey/full",
+    path: "/entries/$entryKey/full",
+    getParentRoute: () => dataModelDataModelDottableKeyRoute,
+  } as any);
 const dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute =
   dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRouteImport.update({
     id: "/fields/$fieldKey/delete",
@@ -697,6 +711,7 @@ export interface FileRoutesByFullPath {
   "/admin/users/$userId/": typeof adminAdminDotusersDotuserIdDotindexRoute;
   "/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
+  "/data-model/$tableKey/entries/$entryKey": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyRoute;
   "/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
   "/library/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
   "/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
@@ -719,6 +734,7 @@ export interface FileRoutesByFullPath {
   "/bots/$botId/routines/$routineId/edit": typeof botsBotsDotbotIdDotroutinesDotroutineIdDoteditRoute;
   "/bots/$botId/todos/$todoId/delete": typeof botsBotsDotbotIdDottodosDottodoIdDotdeleteRoute;
   "/data-model/$tableKey/entries/$entryKey/delete": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute;
+  "/data-model/$tableKey/entries/$entryKey/full": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute;
   "/data-model/$tableKey/fields/$fieldKey/delete": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute;
   "/data-model/$tableKey/fields/$fieldKey/edit": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute;
   "/rooms/direct/$handle/activity/$runId": typeof roomsRoomsDotdirectDothandleDotactivityDotrunIdRoute;
@@ -780,6 +796,7 @@ export interface FileRoutesByTo {
   "/admin/users/$userId": typeof adminAdminDotusersDotuserIdDotindexRoute;
   "/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
+  "/data-model/$tableKey/entries/$entryKey": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyRoute;
   "/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
   "/library/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
   "/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
@@ -801,6 +818,7 @@ export interface FileRoutesByTo {
   "/bots/$botId/routines/$routineId/edit": typeof botsBotsDotbotIdDotroutinesDotroutineIdDoteditRoute;
   "/bots/$botId/todos/$todoId/delete": typeof botsBotsDotbotIdDottodosDottodoIdDotdeleteRoute;
   "/data-model/$tableKey/entries/$entryKey/delete": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute;
+  "/data-model/$tableKey/entries/$entryKey/full": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute;
   "/data-model/$tableKey/fields/$fieldKey/delete": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute;
   "/data-model/$tableKey/fields/$fieldKey/edit": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute;
   "/rooms/direct/$handle/activity/$runId": typeof roomsRoomsDotdirectDothandleDotactivityDotrunIdRoute;
@@ -875,6 +893,7 @@ export interface FileRoutesById {
   "/admin/users/$userId/": typeof adminAdminDotusersDotuserIdDotindexRoute;
   "/_chat/artifacts/$botId/$conversationId/$artifactId": typeof artifactsArtifactsDotbotIdDotconversationIdDotartifactIdRoute;
   "/_chat/bots/$botId/skills/local": typeof botsBotsDotbotIdDotskillsDotlocalRoute;
+  "/_chat/data-model/$tableKey/entries/$entryKey": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyRoute;
   "/_chat/data-model/$tableKey/fields/create": typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
   "/_chat/library/_home/$fileId/details": typeof filesFilesDotfileIdDotdetailsRoute;
   "/_chat/library/search/$fileId/details": typeof filesFilesDotsearchDotfileIdDotdetailsRoute;
@@ -897,6 +916,7 @@ export interface FileRoutesById {
   "/_chat/bots/$botId/routines/$routineId/edit": typeof botsBotsDotbotIdDotroutinesDotroutineIdDoteditRoute;
   "/_chat/bots/$botId/todos/$todoId/delete": typeof botsBotsDotbotIdDottodosDottodoIdDotdeleteRoute;
   "/_chat/data-model/$tableKey/entries/$entryKey/delete": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute;
+  "/_chat/data-model/$tableKey/entries/$entryKey/full": typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute;
   "/_chat/data-model/$tableKey/fields/$fieldKey/delete": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute;
   "/_chat/data-model/$tableKey/fields/$fieldKey/edit": typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute;
   "/_chat/rooms/direct/$handle/activity/$runId": typeof roomsRoomsDotdirectDothandleDotactivityDotrunIdRoute;
@@ -970,6 +990,7 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/"
     | "/artifacts/$botId/$conversationId/$artifactId"
     | "/bots/$botId/skills/local"
+    | "/data-model/$tableKey/entries/$entryKey"
     | "/data-model/$tableKey/fields/create"
     | "/library/$fileId/details"
     | "/library/search/$fileId/details"
@@ -992,6 +1013,7 @@ export interface FileRouteTypes {
     | "/bots/$botId/routines/$routineId/edit"
     | "/bots/$botId/todos/$todoId/delete"
     | "/data-model/$tableKey/entries/$entryKey/delete"
+    | "/data-model/$tableKey/entries/$entryKey/full"
     | "/data-model/$tableKey/fields/$fieldKey/delete"
     | "/data-model/$tableKey/fields/$fieldKey/edit"
     | "/rooms/direct/$handle/activity/$runId"
@@ -1053,6 +1075,7 @@ export interface FileRouteTypes {
     | "/admin/users/$userId"
     | "/artifacts/$botId/$conversationId/$artifactId"
     | "/bots/$botId/skills/local"
+    | "/data-model/$tableKey/entries/$entryKey"
     | "/data-model/$tableKey/fields/create"
     | "/library/$fileId/details"
     | "/library/search/$fileId/details"
@@ -1074,6 +1097,7 @@ export interface FileRouteTypes {
     | "/bots/$botId/routines/$routineId/edit"
     | "/bots/$botId/todos/$todoId/delete"
     | "/data-model/$tableKey/entries/$entryKey/delete"
+    | "/data-model/$tableKey/entries/$entryKey/full"
     | "/data-model/$tableKey/fields/$fieldKey/delete"
     | "/data-model/$tableKey/fields/$fieldKey/edit"
     | "/rooms/direct/$handle/activity/$runId"
@@ -1147,6 +1171,7 @@ export interface FileRouteTypes {
     | "/admin/users/$userId/"
     | "/_chat/artifacts/$botId/$conversationId/$artifactId"
     | "/_chat/bots/$botId/skills/local"
+    | "/_chat/data-model/$tableKey/entries/$entryKey"
     | "/_chat/data-model/$tableKey/fields/create"
     | "/_chat/library/_home/$fileId/details"
     | "/_chat/library/search/$fileId/details"
@@ -1169,6 +1194,7 @@ export interface FileRouteTypes {
     | "/_chat/bots/$botId/routines/$routineId/edit"
     | "/_chat/bots/$botId/todos/$todoId/delete"
     | "/_chat/data-model/$tableKey/entries/$entryKey/delete"
+    | "/_chat/data-model/$tableKey/entries/$entryKey/full"
     | "/_chat/data-model/$tableKey/fields/$fieldKey/delete"
     | "/_chat/data-model/$tableKey/fields/$fieldKey/edit"
     | "/_chat/rooms/direct/$handle/activity/$runId"
@@ -1584,6 +1610,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof botsBotsDotbotIdDotskillsDotlocalRouteImport;
       parentRoute: typeof botsBotsDotbotIdRoute;
     };
+    "/_chat/data-model/$tableKey/entries/$entryKey": {
+      id: "/_chat/data-model/$tableKey/entries/$entryKey";
+      path: "/entries/$entryKey";
+      fullPath: "/data-model/$tableKey/entries/$entryKey";
+      preLoaderRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyRouteImport;
+      parentRoute: typeof dataModelDataModelDottableKeyRoute;
+    };
     "/_chat/data-model/$tableKey/fields/create": {
       id: "/_chat/data-model/$tableKey/fields/create";
       path: "/fields/create";
@@ -1736,6 +1769,13 @@ declare module "@tanstack/react-router" {
       path: "/entries/$entryKey/delete";
       fullPath: "/data-model/$tableKey/entries/$entryKey/delete";
       preLoaderRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRouteImport;
+      parentRoute: typeof dataModelDataModelDottableKeyRoute;
+    };
+    "/_chat/data-model/$tableKey/entries/$entryKey/full": {
+      id: "/_chat/data-model/$tableKey/entries/$entryKey/full";
+      path: "/entries/$entryKey/full";
+      fullPath: "/data-model/$tableKey/entries/$entryKey/full";
+      preLoaderRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRouteImport;
       parentRoute: typeof dataModelDataModelDottableKeyRoute;
     };
     "/_chat/data-model/$tableKey/fields/$fieldKey/delete": {
@@ -1918,8 +1958,10 @@ const botsBotsRouteWithChildren = botsBotsRoute._addFileChildren(
 interface dataModelDataModelDottableKeyRouteChildren {
   dataModelDataModelDottableKeyDotdeleteRoute: typeof dataModelDataModelDottableKeyDotdeleteRoute;
   dataModelDataModelDottableKeyDotsettingsRoute: typeof dataModelDataModelDottableKeyDotsettingsRoute;
+  dataModelDataModelDottableKeyDotentriesDotentryKeyRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyRoute;
   dataModelDataModelDottableKeyDotfieldsDotcreateRoute: typeof dataModelDataModelDottableKeyDotfieldsDotcreateRoute;
   dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute;
+  dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute: typeof dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute;
   dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute: typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute;
   dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute: typeof dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute;
 }
@@ -1930,10 +1972,14 @@ const dataModelDataModelDottableKeyRouteChildren: dataModelDataModelDottableKeyR
       dataModelDataModelDottableKeyDotdeleteRoute,
     dataModelDataModelDottableKeyDotsettingsRoute:
       dataModelDataModelDottableKeyDotsettingsRoute,
+    dataModelDataModelDottableKeyDotentriesDotentryKeyRoute:
+      dataModelDataModelDottableKeyDotentriesDotentryKeyRoute,
     dataModelDataModelDottableKeyDotfieldsDotcreateRoute:
       dataModelDataModelDottableKeyDotfieldsDotcreateRoute,
     dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute:
       dataModelDataModelDottableKeyDotentriesDotentryKeyDotdeleteRoute,
+    dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute:
+      dataModelDataModelDottableKeyDotentriesDotentryKeyDotfullRoute,
     dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute:
       dataModelDataModelDottableKeyDotfieldsDotfieldKeyDotdeleteRoute,
     dataModelDataModelDottableKeyDotfieldsDotfieldKeyDoteditRoute:

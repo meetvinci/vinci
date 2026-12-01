@@ -1,7 +1,7 @@
 import { getLocale } from '@repo/i18n/runtime';
 import { dataModelValueDefaultParse, dataModelValueDefaultText } from './data-model-value.utils';
 import { DATA_MODEL } from './data-model.constants';
-import { dataModelChoices, dataModelFieldName, dataModelFieldRenamed, dataModelKey } from './data-model.utils';
+import { dataModelChoices, dataModelFieldName, dataModelFieldRenamed, dataModelIsRelation, dataModelKey } from './data-model.utils';
 import type * as DataModelTypes from '@/types/data-model.types';
 import type { DataField } from '@repo/contracts/universal';
 
@@ -24,11 +24,11 @@ export function dataModelFieldDraft(field: DataField | undefined): DataModelType
 }
 
 export function dataModelFieldHasColumn(field: DataField | undefined, kind: DataModelTypes.DataModelKind): boolean {
-  return kind !== 'relation' && kind !== 'other' && (!field || (field.schema !== null && !field.schema.is_primary_key));
+  return !dataModelIsRelation(kind) && kind !== 'other' && (!field || (field.schema !== null && !field.schema.is_primary_key));
 }
 
 export function dataModelFieldBody({ table, kind, draft }: DataModelTypes.DataModelFieldBodyParams): DataModelTypes.DataModelFieldBody {
-  const { type, interface: shown } = kind === 'relation' || kind === 'other' ? DATA_MODEL.fieldKinds.text : DATA_MODEL.fieldKinds[kind];
+  const { type, interface: shown } = dataModelIsRelation(kind) || kind === 'other' ? DATA_MODEL.fieldKinds.text : DATA_MODEL.fieldKinds[kind];
   const value = dataModelValueDefaultParse({ kind, text: draft.column.defaultText });
   const isChoice = kind === 'select' || kind === 'multi_select';
 

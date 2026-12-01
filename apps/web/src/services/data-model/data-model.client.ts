@@ -1,10 +1,10 @@
-import { dataEntryAnswer, dataEntryPage, dataFieldAnswer, dataFieldsAnswer, dataRemoved, dataSchema, dataTableAnswer } from '@repo/contracts/universal';
+import { dataEntryAnswer, dataEntryPage, dataFieldAnswer, dataFieldsAnswer, dataRelationAnswer, dataRelationsAnswer, dataRemoved, dataSchema, dataTableAnswer } from '@repo/contracts/universal';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { dataRequest, dataRequestShouldRetry } from '@/services/data-request/data-request.utils';
 import { DATA_MODEL } from './data-model.constants';
 import { dataModelArchiveFilter, dataModelEntryKey, dataModelEntryPath, dataModelFieldsParam } from './data-model.utils';
 import type * as DataModelTypes from '@/types/data-model.types';
-import type { DataEntryPage } from '@repo/contracts/universal';
+import type { DataEntry, DataEntryPage } from '@repo/contracts/universal';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 export function dataModelSchemaQuery() {
@@ -60,6 +60,62 @@ export function dataModelSheetQuery({ table, search, fields }: DataModelTypes.Da
     getNextPageParam: (page, pages) => (page.data.length < DATA_MODEL.pageSize ? undefined : pages.reduce((sum, item) => sum + item.data.length, 0)),
     retry: dataRequestShouldRetry,
   });
+}
+
+export function dataModelEntryQueryKey({ tableKey }: DataModelTypes.DataModelTableParams) {
+  return [...DATA_MODEL.entryKey, tableKey];
+}
+
+export function dataModelEntryQuery({ tableKey, entryKey, fields }: DataModelTypes.DataModelEntryQueryParams) {
+  return queryOptions({
+    queryKey: [...dataModelEntryQueryKey({ tableKey }), entryKey, fields],
+    queryFn: async ({ signal }) => (await dataRequest({
+      method: 'GET',
+      path: `${dataModelEntryPath({ tableKey, entryKey })}?${dataModelFieldsParam(fields)}`,
+      schema: dataEntryAnswer,
+      signal,
+    })).data,
+    retry: dataRequestShouldRetry,
+  });
+}
+
+export function dataModelPickerQuery({ tableKey, fields, query }: DataModelTypes.DataModelPickerQueryParams) {
+  return queryOptions({
+    queryKey: [...DATA_MODEL.pickerKey, tableKey, { fields, query }],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ fields: fields.join(','), limit: String(DATA_MODEL.pickerSize) });
+
+      if (query) {
+        params.set('search', query);
+      }
+
+      return (await dataRequest({
+        method: 'GET',
+        path: `entries/${tableKey}?${params.toString()}`,
+        schema: dataEntryPage,
+        signal,
+      })).data;
+    },
+    retry: dataRequestShouldRetry,
+  });
+}
+
+export async function dataModelRelationCreate(body: DataModelTypes.DataModelRelationCreate) {
+  return (await dataRequest({
+    method: 'POST',
+    path: 'relations',
+    body,
+    schema: dataRelationsAnswer,
+  })).data;
+}
+
+export async function dataModelRelationUpdate({ tableKey, fieldKey, schema, meta }: DataModelTypes.DataModelRelationUpdate) {
+  return (await dataRequest({
+    method: 'PATCH',
+    path: `relations/${tableKey}/${fieldKey}`,
+    body: { schema, meta },
+    schema: dataRelationAnswer,
+  })).data;
 }
 
 export async function dataModelTableCreate(body: DataModelTypes.DataModelTableCreate) {
@@ -156,6 +212,7 @@ export function dataModelEntryCache(queryClient: QueryClient, { tableKey, entryK
     ...list,
     pages: list.pages.map((page) => ({ ...page, data: page.data.map((entry) => (dataModelEntryKey({ table, entry }) === entryKey ? change(entry) : entry)) })),
   });
+  queryClient.setQueriesData<DataEntry>({ queryKey: [...dataModelEntryQueryKey({ tableKey }), entryKey] }, (entry) => entry && change(entry));
 }
 
 export function dataModelEntryDrop(queryClient: QueryClient, { tableKey, entryKey }: DataModelTypes.DataModelEntryParams) {

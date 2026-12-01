@@ -1,10 +1,13 @@
 import { m } from '@repo/i18n/client';
 import { ConfirmationDialog } from '@repo/ui/alert-dialog';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { match } from 'ts-pattern';
 import { DataProblem } from '@/components/data/data-problem';
+import { dataModelRelationInfo } from '@/services/data-model/data-model-relation.utils';
 import { dataModelFieldRemove, dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelFieldName } from '@/services/data-model/data-model.utils';
+import { dataModelFieldName, dataModelTableName } from '@/services/data-model/data-model.utils';
+import type * as DataModelTypes from '@/types/data-model.types';
 
 interface DataModelFieldDeleteProps {
   tableKey: string
@@ -15,6 +18,23 @@ interface DataModelFieldDeleteProps {
 export function DataModelFieldDelete({ tableKey, fieldKey, onOpenChange }: DataModelFieldDeleteProps) {
   const schema = useQuery(dataModelSchemaQuery());
   const field = schema.data?.tables.find((item) => item.table === tableKey)?.fields.find((candidate) => candidate.field === fieldKey);
+
+  const info = field ? dataModelRelationInfo({
+    field,
+    tables: schema.data?.tables ?? [],
+    relations: schema.data?.relations ?? [],
+  }) : undefined;
+
+  const deleted = (relation: DataModelTypes.DataModelRelationInfo) => {
+    const names = { field: relation.settings.reverseName, table: dataModelTableName({ table: relation.table, isPlural: true }) };
+
+    return match(relation)
+      .with({ kind: 'list' }, () => m.data_model_field_delete_list(names))
+      .with({ kind: 'many', settings: { hasReverse: true } }, () => m.data_model_field_delete_many_reverse(names))
+      .with({ kind: 'many' }, () => m.data_model_field_delete_many())
+      .with({ settings: { hasReverse: true } }, () => m.data_model_field_delete_link_reverse(names))
+      .otherwise(() => m.data_model_field_delete_link());
+  };
 
   const remove = useMutation({
     mutationFn: dataModelFieldRemove,
@@ -51,7 +71,7 @@ export function DataModelFieldDelete({ tableKey, fieldKey, onOpenChange }: DataM
       onConfirm={() => remove.mutate({ tableKey, fieldKey })}
       onOpenChange={onOpenChange}
     >
-      {field?.relation ? m.data_model_field_delete_relation() : m.data_model_field_delete_description()}
+      {info ? deleted(info) : m.data_model_field_delete_description()}
     </ConfirmationDialog>
   );
 }

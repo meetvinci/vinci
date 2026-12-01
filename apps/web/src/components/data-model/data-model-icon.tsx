@@ -12,7 +12,9 @@ import IconFile from '~icons/lucide/file-text';
 import IconFolder from '~icons/lucide/folder';
 import IconHash from '~icons/lucide/hash';
 import IconHeart from '~icons/lucide/heart';
+import IconLink from '~icons/lucide/link';
 import IconList from '~icons/lucide/list';
+import IconListTree from '~icons/lucide/list-tree';
 import IconMail from '~icons/lucide/mail';
 import IconPin from '~icons/lucide/map-pin';
 import IconPhone from '~icons/lucide/phone';
@@ -69,7 +71,9 @@ export function DataModelIconKind({ kind, className }: DataModelIconKindProps) {
     .with('datetime', () => <IconCalendarClock aria-hidden="true" className={className} />)
     .with('select', () => <IconCircleDot aria-hidden="true" className={className} />)
     .with('multi_select', () => <IconList aria-hidden="true" className={className} />)
-    .with('relation', () => <IconWaypoints aria-hidden="true" className={className} />)
+    .with('link', () => <IconLink aria-hidden="true" className={className} />)
+    .with('list', () => <IconListTree aria-hidden="true" className={className} />)
+    .with('many', () => <IconWaypoints aria-hidden="true" className={className} />)
     .with('other', () => <IconBraces aria-hidden="true" className={className} />)
     .exhaustive();
 }

@@ -1,4 +1,4 @@
-import { dataChoices, dataEntryKey, dataEntryKeys, dataEntryText } from '@repo/contracts/universal';
+import { dataChoices, dataEntryKey, dataEntryKeys } from '@repo/contracts/universal';
 import { Errors } from '@repo/errors/universal';
 import { m } from '@repo/i18n/client';
 import { getLocale } from '@repo/i18n/runtime';
@@ -76,20 +76,22 @@ export function dataModelColumns(table: DataTable): DataField[] {
   return dataModelFields(table).filter((field) => (field.schema?.is_primary_key === true ? dataModelIsTypedKey(field) : field.meta?.hidden !== true));
 }
 
-export function dataModelHiddenFields(table: DataTable): DataField[] {
-  return dataModelFields(table).filter((field) => field.meta?.hidden === true && field.schema?.is_primary_key !== true);
+export function dataModelEntryFields(table: DataTable): DataField[] {
+  return dataModelFields(table).filter((field) => (field.schema?.is_primary_key === true
+    ? dataModelIsTypedKey(field)
+    : field.meta?.hidden !== true || dataModelIsFilled(field)));
 }
 
-export function dataModelReadFields(table: DataTable): string[] {
-  const fields = [dataModelPrimaryKey(table)?.field, ...dataModelColumns(table).map((field) => field.field), table.meta?.archive_field];
-
-  return [...new Set(fields.flatMap((field) => (field ? [field] : [])))];
+export function dataModelHiddenFields(table: DataTable): DataField[] {
+  return dataModelFields(table).filter((field) => field.meta?.hidden === true && field.schema?.is_primary_key !== true);
 }
 
 export function dataModelKind(field: DataField): DataModelTypes.DataModelKind {
   return match(field)
     .returnType<DataModelTypes.DataModelKind>()
-    .with({ relation: P.nonNullable }, () => 'relation')
+    .with({ relation: { type: 'm2o' } }, () => 'link')
+    .with({ relation: { type: 'o2m' } }, () => 'list')
+    .with({ relation: { type: 'm2m' } }, () => 'many')
     .with({ type: 'string', meta: { interface: 'select-dropdown' } }, () => 'select')
     .with({ type: 'json', meta: { interface: 'select-multiple-dropdown' } }, () => 'multi_select')
     .with({ type: 'string' }, () => 'text')
@@ -100,6 +102,10 @@ export function dataModelKind(field: DataField): DataModelTypes.DataModelKind {
     .with({ type: 'date' }, () => 'date')
     .with({ type: P.union('timestamp', 'dateTime') }, () => 'datetime')
     .otherwise(() => 'other');
+}
+
+export function dataModelIsRelation(kind: DataModelTypes.DataModelKind): kind is DataModelTypes.DataModelRelationKind {
+  return DATA_MODEL.relationKinds.some((relationKind) => relationKind === kind);
 }
 
 export function dataModelIsRequired(field: DataField): boolean {
@@ -113,8 +119,8 @@ export function dataModelIsRequired(field: DataField): boolean {
 export function dataModelCanEdit(field: DataField, isNew: boolean): boolean {
   const kind = dataModelKind(field);
 
-  return kind !== 'relation'
-    && kind !== 'other'
+  return kind !== 'other'
+    && !(isNew && (kind === 'list' || kind === 'many'))
     && field.meta?.readonly !== true
     && !dataModelIsFilled(field)
     && (field.schema?.is_primary_key !== true || isNew);
@@ -124,17 +130,6 @@ export function dataModelEntryKey({ table, entry }: DataModelTypes.DataModelEntr
   const key = dataEntryKey.safeParse(entry[dataModelPrimaryKey(table)?.field ?? '']).data;
 
   return key === undefined ? DATA_MODEL.draftKey : String(key);
-}
-
-export function dataModelEntryName({ table, entry }: DataModelTypes.DataModelEntryRow): string {
-  const name = dataModelColumns(table)
-    .filter((field) => dataModelKind(field) === 'text')
-    .map((field) => dataEntryText.safeParse(entry[field.field]).data)
-    .find((text) => text !== undefined);
-
-  const key = dataModelEntryKey({ table, entry });
-
-  return name ?? (key === DATA_MODEL.draftKey ? m.data_model_entry_unnamed() : key);
 }
 
 export function dataModelChoices(field: DataField): DataModelTypes.DataModelChoice[] {
@@ -263,7 +258,9 @@ export function dataModelLabelKind(kind: DataModelTypes.DataModelKind): string {
     .with('datetime', () => m.data_model_kind_datetime())
     .with('select', () => m.data_model_kind_select())
     .with('multi_select', () => m.data_model_kind_multi_select())
-    .with('relation', () => m.data_model_kind_relation())
+    .with('link', () => m.data_model_kind_link())
+    .with('list', () => m.data_model_kind_list())
+    .with('many', () => m.data_model_kind_many())
     .with('other', () => m.data_model_kind_other())
     .exhaustive();
 }

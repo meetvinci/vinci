@@ -2,11 +2,13 @@ import { m } from '@repo/i18n/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@repo/ui/dialog';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { DataProblem } from '@/components/data/data-problem';
 import { dataModelSchemaQuery, dataModelTableUpdate } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import { dataModelTableRenamed } from '@/services/data-model/data-model.utils';
 import { DataModelTableForm } from './data-model-table-form';
+import { DataModelTableTemplate } from './data-model-table-template';
 
 interface DataModelTableSettingsProps {
   tableKey: string
@@ -16,6 +18,7 @@ interface DataModelTableSettingsProps {
 export function DataModelTableSettings({ tableKey, onOpenChange }: DataModelTableSettingsProps) {
   const schema = useQuery(dataModelSchemaQuery());
   const table = schema.data?.tables.find((item) => item.table === tableKey);
+  const [template, setTemplate] = useState<string | null>(null);
 
   const update = useMutation({
     mutationFn: dataModelTableUpdate,
@@ -57,6 +60,7 @@ export function DataModelTableSettings({ tableKey, onOpenChange }: DataModelTabl
               meta: {
                 icon,
                 note: note || null,
+                display_template: (template ?? table.meta?.display_template ?? '').trim() || null,
                 translations: dataModelTableRenamed({
                   translations: table.meta?.translations ?? null,
                   singular,
@@ -64,7 +68,14 @@ export function DataModelTableSettings({ tableKey, onOpenChange }: DataModelTabl
                 }),
               },
             })}
-          />
+          >
+            <DataModelTableTemplate
+              table={table}
+              tables={schema.data?.tables ?? []}
+              value={template ?? table.meta?.display_template ?? ''}
+              onChange={setTemplate}
+            />
+          </DataModelTableForm>
         ) : null}
       </DialogContent>
     </Dialog>

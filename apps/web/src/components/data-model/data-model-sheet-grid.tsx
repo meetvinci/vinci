@@ -4,6 +4,7 @@ import { Button } from '@repo/ui/button';
 import { Skeleton } from '@repo/ui/skeleton';
 import { Table, TableBody, TableCell, TableRow } from '@repo/ui/table';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
 import { DataMore } from '@/components/data/data-more';
@@ -11,9 +12,10 @@ import { DataProblem } from '@/components/data/data-problem';
 import { useDataModelEntryArchive } from '@/hooks/use-data-model-entry-archive';
 import { useDataModelEntryDraft } from '@/hooks/use-data-model-entry-draft';
 import { useDataModelEntryEdit } from '@/hooks/use-data-model-entry-edit';
+import { dataModelTitleRead } from '@/services/data-model/data-model-title.utils';
 import { dataModelSheetQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelCanEdit, dataModelColumns, dataModelEntryKey, dataModelFieldEntryIsEmpty, dataModelFieldName, dataModelIsArchived, dataModelKind, dataModelPrimaryKey, dataModelReadFields, dataModelTableName } from '@/services/data-model/data-model.utils';
+import { dataModelCanEdit, dataModelColumns, dataModelEntryKey, dataModelFieldEntryIsEmpty, dataModelFieldName, dataModelIsArchived, dataModelKind, dataModelPrimaryKey, dataModelTableName } from '@/services/data-model/data-model.utils';
 import IconPlus from '~icons/lucide/plus';
 import { DataModelSheetEmpty } from './data-model-sheet-empty';
 import { DataModelSheetHead } from './data-model-sheet-head';
@@ -25,11 +27,14 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 
 interface DataModelSheetGridProps {
   table: DataTable
+  tables: DataTable[]
+  openKey: string | undefined
   search: DataSheetSearch
   onSearch: (search: DataSheetSearch) => void
 }
 
-export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGridProps) {
+export function DataModelSheetGrid({ table, tables, openKey, search, onSearch }: DataModelSheetGridProps) {
+  const navigate = useNavigate();
   const grid = useRef<HTMLTableElement>(null);
   const closed = useRef<DataModelTypes.DataModelCellRef | null>(null);
   const searching = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -43,7 +48,12 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
   const isArchived = search.archived === true;
   const columns = dataModelColumns(table);
   const keys = columns.map((field) => field.field);
-  const fields = dataModelReadFields(table);
+
+  const fields = dataModelTitleRead({
+    table,
+    tables,
+    fields: columns,
+  });
 
   const list = dataModelSheetQuery({
     table,
@@ -176,13 +186,13 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
     }
   };
 
-  const commit = (entryKey: string, entry: DataEntry, data: DataModelTypes.DataModelEntryData) => {
+  const commit = (entryKey: string, entry: DataEntry, data: DataModelTypes.DataModelEntryData, shown?: DataModelTypes.DataModelEntryData) => {
     if (entryKey !== DATA_MODEL.draftKey) {
-      edit(entry, data);
+      edit(entry, data, shown);
       return;
     }
 
-    draft.commit(data);
+    draft.commit(data, shown);
 
     if (editing === null) {
       draft.save();
@@ -192,7 +202,9 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
   const clear = (entryKey: string, entry: DataEntry, column: string) => {
     const field = fieldOf(column);
 
-    if (kindOf(column) === 'multi_select') {
+    const kind = kindOf(column);
+
+    if (kind === 'multi_select' || kind === 'list' || kind === 'many') {
       setEdited({});
       return;
     }
@@ -254,6 +266,11 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
         setEdited(null);
       })
       .when(() => key === 'Tab' && (event.shiftKey ? index > 0 : index < keys.length - 1), () => move(0, event.shiftKey ? -1 : 1))
+      .when(() => key === ' ' && hasKey && entryKey !== DATA_MODEL.draftKey && target.closest('button, a') === null, () => void navigate({
+        to: '/data-model/$tableKey/entries/$entryKey',
+        params: { tableKey: table.table, entryKey },
+        search: true,
+      }))
       .when(() => !isEditable, () => false)
       .with('Enter', () => (kind === 'boolean' ? commit(entryKey, entry, { [active.column]: entry[active.column] !== true }) : setEdited({})))
       .with('Backspace', 'Delete', () => clear(entryKey, entry, active.column))
@@ -324,14 +341,16 @@ export function DataModelSheetGrid({ table, search, onSearch }: DataModelSheetGr
                 entryKey={entryKey}
                 failures={failures.filter((failure) => failure.entryKey === entryKey)}
                 idPrefix={`${gridId}-${entryKey}`}
+                isOpen={openKey === entryKey}
                 key={entryKey}
                 state={match(entryKey)
                   .with(DATA_MODEL.draftKey, () => (draft.isSaving ? 'saving' as const : 'draft' as const))
                   .when(() => !hasKey, () => 'locked' as const)
                   .otherwise(() => (dataModelIsArchived({ table, entry }) ? 'archived' as const : 'active' as const))}
                 table={table}
+                tables={tables}
                 onArchive={() => archive(entry)}
-                onCommit={(data) => commit(entryKey, entry, data)}
+                onCommit={(data, shown) => commit(entryKey, entry, data, shown)}
                 onDiscard={draft.discard}
                 onDone={(step) => finish(entryKey, step)}
                 onRetry={(failure) => retry(entry, failure)}

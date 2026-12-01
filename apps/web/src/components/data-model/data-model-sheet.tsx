@@ -10,11 +10,12 @@ import type { DataSheetSearch } from '@repo/contracts/universal';
 
 interface DataModelSheetProps {
   tableKey: string
+  openKey: string | undefined
   search: DataSheetSearch
   onSearch: (search: DataSheetSearch) => void
 }
 
-export function DataModelSheet({ tableKey, search, onSearch }: DataModelSheetProps) {
+export function DataModelSheet({ tableKey, openKey, search, onSearch }: DataModelSheetProps) {
   const schema = useQuery(dataModelSchemaQuery());
   const table = schema.data?.tables.find((item) => item.table === tableKey);
 
@@ -60,8 +61,10 @@ export function DataModelSheet({ tableKey, search, onSearch }: DataModelSheetPro
   return (
     <DataModelSheetGrid
       key={tableKey}
+      openKey={openKey}
       search={search}
       table={table}
+      tables={schema.data.tables}
       onSearch={onSearch}
     />
   );
