@@ -312,7 +312,7 @@ The Data model section (`/data-model`):
 
 ### apps/docs
 
-The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages. It has no login and makes no calls to an app instance.
+The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages. It has no login and makes no calls to an app instance. A remark plugin marks the bullet list under a page's `## New behaviors` heading, and the page offers it as a checklist whose ticks and mode stay in the browser's local storage, keyed by page and item text.
 
 ```
 apps/docs/

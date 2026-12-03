@@ -24,6 +24,8 @@ description: Entity types and relations
 
 Date the entry to the latest included change. Place the visual next to the example it explains. Use a labeled diagram for a new model, a table for field definitions, a request and response for an API contract, or a short recording for an interaction. For a change to existing behavior, use a matched before/after capture or a small diff showing the real difference. Use demo data and verify identifiers, commands and results against the feature.
 
+End an entry that gives readers something new with a `## New behaviors` section: a plain `- ` bullet list, one fact per line that a person can verify in the app, written as what the product does ("A table that another table links to cannot be deleted; the dialog lists the linking fields"), not as an instruction to a tester. Removals and internal changes get no line. The docs site turns this list into a checklist readers can tick.
+
 Store durable media under `docs/changelog/media/<version-or-date>/` and link it relatively with meaningful alt text. Keep the screenshot of the rendered entry outside the docs tree for use as a PR attachment. Follow the repository's dev-server rules when capturing interactions.
 
 ## Verify the page
