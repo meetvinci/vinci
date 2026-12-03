@@ -136,6 +136,9 @@ it('answers each refusal of the API as a tool error with its message and where i
         ->toBe(['status' => 422, 'message' => 'Send keys, or entries, not both.'])
         ->and(toolRefusal($user, 'create_fields', ['table' => 'contacts', 'fields' => ['field' => 'city', 'type' => 'string']]))
         ->toBe(['status' => 422, 'message' => 'Send fields as a list.'])
+        ->and(toolRefusal($user, 'create_table', ['table' => 'Bad Name']))->toMatchArray(['status' => 422, 'errors' => ['table' => [
+            'A table key starts with a lowercase letter, then only lowercase letters, digits and underscores, 62 characters at most.',
+        ]]])
         ->and(DB::table('_companies')->count())->toBe(0);
 });
 

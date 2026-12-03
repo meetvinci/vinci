@@ -60,7 +60,7 @@ Every table is a real PostgreSQL table in `public` named `_<key>`, read from the
 `_<key>` with a single-column primary key appears too. `users` is declared in code with `id` and `name`, read-only, and
 refuses structure changes. Every route needs a signed-in user with an active personal space (the `user` Gate) and
 answers `{"data": …}`. Names: table key `^[a-z][a-z0-9_]{0,61}$`, field key `^[a-z][a-z0-9_]{0,62}$`, not a
-PostgreSQL system column. A change of structure is all or nothing; existing entries that refuse it are a 409.
+PostgreSQL system column; a key refused for its form gets a 422 that states the rule (`Names`). A change of structure is all or nothing; existing entries that refuse it are a 409.
 A relation is a real foreign key (link to one, `m2o`), with an alias field for the list on the other side (`o2m`), or
 a hidden junction table with two foreign keys (`m2m`); each field says which in `relation`.
 

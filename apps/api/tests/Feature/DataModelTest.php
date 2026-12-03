@@ -232,6 +232,17 @@ it('refuses invalid or reserved names', function (string $method, string $uri, a
     'two fields with one name' => ['POST', '/api/tables', ['table' => 'notes', 'fields' => [['field' => 'id', 'type' => 'string']]], 'fields'],
 ]);
 
+it('says the key rule when it refuses a table or field key for its format', function () {
+    makeTable();
+
+    $this->postJson('/api/tables', ['table' => 'Bad Name'])->assertUnprocessable()->assertJsonValidationErrors(['table' => [
+        'A table key starts with a lowercase letter, then only lowercase letters, digits and underscores, 62 characters at most.',
+    ]]);
+    $this->postJson('/api/fields/articles', ['field' => 'first-name', 'type' => 'string'])->assertUnprocessable()->assertJsonValidationErrors(['field' => [
+        'A field key starts with a lowercase letter, then only lowercase letters, digits and underscores, 63 characters at most.',
+    ]]);
+});
+
 it('refuses a table or field that already exists', function () {
     makeTable();
     $this->postJson('/api/fields/articles', ['field' => 'title', 'type' => 'string'])->assertCreated();

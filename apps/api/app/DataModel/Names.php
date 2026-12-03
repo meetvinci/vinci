@@ -2,6 +2,7 @@
 
 namespace App\DataModel;
 
+use Closure;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
@@ -10,9 +11,14 @@ use InvalidArgumentException;
 // built here comes from a key that passed these rules; Laravel's grammar quotes it.
 final class Names
 {
-    public const TABLE = '/^[a-z][a-z0-9_]{0,61}$/D';
+    // A table's physical name is `_` + its key, within PostgreSQL's 63 bytes.
+    public const TABLE_LENGTH = 62;
 
-    public const FIELD = '/^[a-z][a-z0-9_]{0,62}$/D';
+    public const TABLE = '/^[a-z][a-z0-9_]{0,'.(self::TABLE_LENGTH - 1).'}$/D';
+
+    public const FIELD_LENGTH = 63;
+
+    public const FIELD = '/^[a-z][a-z0-9_]{0,'.(self::FIELD_LENGTH - 1).'}$/D';
 
     // PostgreSQL's own columns of every table: a column may not take their names.
     public const SYSTEM_COLUMNS = ['tableoid', 'xmin', 'cmin', 'xmax', 'cmax', 'ctid'];
@@ -21,12 +27,22 @@ final class Names
 
     public static function tableRules(): array
     {
-        return ['string', 'regex:'.self::TABLE, Rule::notIn(array_keys(DeclaredTables::TABLES))];
+        return ['string', self::format(self::TABLE, 'A table', self::TABLE_LENGTH), Rule::notIn(array_keys(DeclaredTables::TABLES))];
     }
 
     public static function fieldRules(): array
     {
-        return ['string', 'regex:'.self::FIELD, Rule::notIn(self::SYSTEM_COLUMNS)];
+        return ['string', self::format(self::FIELD, 'A field', self::FIELD_LENGTH), Rule::notIn(self::SYSTEM_COLUMNS)];
+    }
+
+    // A refused key's message says the rule, so a person or a model can correct the key from it.
+    private static function format(string $pattern, string $what, int $length): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($pattern, $what, $length) {
+            if (is_string($value) && preg_match($pattern, $value) !== 1) {
+                $fail("$what key starts with a lowercase letter, then only lowercase letters, digits and underscores, $length characters at most.");
+            }
+        };
     }
 
     public static function isField(string $key): bool
