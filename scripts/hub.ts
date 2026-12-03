@@ -23,7 +23,8 @@ import type { Server, ServerWebSocket, Subprocess } from 'bun';
 const DEV = {
   email: 'dev@example.com',
   user: 'dev',
-  name: 'Developer',
+  // VINCI_DEV_NAME names the dev user, set again at every start.
+  name: process.env.VINCI_DEV_NAME ?? 'Developer',
   adminEmail: 'admin@example.com',
   adminName: 'Admin',
   port: Number(process.env.VINCI_DEV_PORT ?? 47190),
