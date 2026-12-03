@@ -51,3 +51,16 @@ it('asks for consent to the data MCP server only for a user, and explains the re
         $approval->assertForbidden();
     }
 })->with('accounts');
+
+it('tells the user on the consent page what an approved app can do, the Files library only when Files is set up', function (?string $secret, bool $files) {
+    config(['files.disk.secret' => $secret]);
+    $client = Client::factory()->create(['redirect_uris' => ['https://client.example/callback'], 'scopes' => ['mcp:use']]);
+    $query = http_build_query(['client_id' => $client->id, 'redirect_uri' => 'https://client.example/callback', 'response_type' => 'code', 'scope' => 'mcp:use', 'state' => 'state']);
+
+    $this->actingAs(User::factory()->withSpace()->create())->withHeaders(['Accept-Language' => 'en'])->get('/oauth/authorize?'.$query)->assertOk()
+        ->assertSee('This app can read, create, change and delete tables, fields, links and entries in the data model, which every user of this app instance shares.')
+        ->{$files ? 'assertSee' : 'assertDontSee'}('It can also find, read, save, rename, tag and move to the trash the files in your own Files library.');
+})->with([
+    'without Files' => [null, false],
+    'with Files' => ['secret', true],
+]);
