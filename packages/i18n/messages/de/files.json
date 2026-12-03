@@ -214,23 +214,6 @@
   "files_added_you": "Dir",
   "files_added_bot": "{bot}",
   "files_added_bot_chat": "{bot} in „{chat}“",
-  "files_filled_in": "Ausgefüllt",
-  "files_filled_by": "{place}, ausgefüllt von {bot}",
-  "files_value": "{field}: {value}",
-  "files_value_entry": "{entry}, {field}",
-  "files_value_on": "{entry}: „{quote}“",
-  "files_value_source": "Aus {file}: „{quote}“",
-  "files_value_source_open": "Zeigen, woher {field} stammt",
-  "files_quote": "„{quote}“",
-  "files_used_in": "Verwendet in",
-  "files_used_in_none": "Noch kein Eintrag verwendet sie.",
-  "files_link_entry": "Eintrag verknüpfen",
-  "files_link_table": "Tabelle wählen",
-  "files_link_back": "Zurück zu den Tabellen",
-  "files_link_none": "Nichts gefunden.",
-  "files_link_failed": "Der Eintrag konnte nicht verknüpft werden.",
-  "files_unlink": "Verknüpfung mit {name} lösen",
-  "files_unlink_failed": "Die Verknüpfung konnte nicht gelöst werden.",
   "files_similar": "Ähnliche Dateien",
   "files_trash": "Papierkorb",
   "files_trash_open": [
@@ -249,37 +232,6 @@
     }
   ],
   "files_trash_move": "In den Papierkorb",
-  "files_trash_title": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "„{name}“ in den Papierkorb legen?",
-        "countPlural=other": "{count} Dateien in den Papierkorb legen?"
-      }
-    }
-  ],
-  "files_trash_used": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Diese Einträge verwenden sie. Beim Wiederherstellen kommen die Verknüpfungen zurück.",
-        "countPlural=other": "Diese Einträge verwenden sie. Beim Wiederherstellen kommen die Verknüpfungen zurück."
-      }
-    }
-  ],
   "files_trashed": [
     {
       "declarations": [
@@ -340,10 +292,6 @@
   ],
   "files_delete_description": "Das Original, seine Seiten und sein Platz in der Suche werden entfernt. Das lässt sich nicht rückgängig machen.",
   "files_delete_failed": "Die Dateien konnten nicht gelöscht werden.",
-  "files_entry_link": "Datei verknüpfen",
-  "files_entry_search": "Dateien nach Namen suchen",
-  "files_entry_none": "Noch keine Dateien verknüpft.",
-  "files_entry_failed": "Die Dateien des Eintrags konnten nicht geladen werden.",
   "files_search_title": "Suche",
   "files_search_hint": "Beschreibe, was du suchst, oder setze Wörter in Anführungszeichen, um genau diese zu finden.",
   "files_search_failed": "Die Dateien konnten nicht durchsucht werden.",
@@ -365,7 +313,6 @@
   "files_by_you": "von dir",
   "files_by_bot": "von {bot}",
   "files_by_bot_chat": "von {bot} in „{chat}“",
-  "files_filled_on": "bei {entry}",
   "files_place_heading": "{place}, {heading}",
   "files_open_at": "{name} öffnen, {place}",
   "files_others": [

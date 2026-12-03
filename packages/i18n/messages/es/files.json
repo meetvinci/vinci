@@ -214,23 +214,6 @@
   "files_added_you": "Ti",
   "files_added_bot": "{bot}",
   "files_added_bot_chat": "{bot} en «{chat}»",
-  "files_filled_in": "Ha rellenado",
-  "files_filled_by": "{place}, rellenado por {bot}",
-  "files_value": "{field}: {value}",
-  "files_value_entry": "{entry}, {field}",
-  "files_value_on": "{entry}: «{quote}»",
-  "files_value_source": "De {file}: «{quote}»",
-  "files_value_source_open": "Mostrar de dónde sale {field}",
-  "files_quote": "«{quote}»",
-  "files_used_in": "Usado en",
-  "files_used_in_none": "Aún no lo usa ninguna entrada.",
-  "files_link_entry": "Vincular entrada",
-  "files_link_table": "Elige una tabla",
-  "files_link_back": "Volver a las tablas",
-  "files_link_none": "No se encontró nada.",
-  "files_link_failed": "No se pudo vincular la entrada.",
-  "files_unlink": "Desvincular {name}",
-  "files_unlink_failed": "No se pudo quitar el vínculo.",
   "files_similar": "Parecidos",
   "files_trash": "Papelera",
   "files_trash_open": [
@@ -249,37 +232,6 @@
     }
   ],
   "files_trash_move": "Mover a la papelera",
-  "files_trash_title": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "¿Mover «{name}» a la papelera?",
-        "countPlural=other": "¿Mover {count} archivos a la papelera?"
-      }
-    }
-  ],
-  "files_trash_used": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Estas entradas lo usan. Al restaurarlo, vuelven los vínculos.",
-        "countPlural=other": "Estas entradas los usan. Al restaurarlos, vuelven los vínculos."
-      }
-    }
-  ],
   "files_trashed": [
     {
       "declarations": [
@@ -340,10 +292,6 @@
   ],
   "files_delete_description": "Se eliminan el original, sus páginas y su lugar en la búsqueda. No se puede deshacer.",
   "files_delete_failed": "No se pudieron eliminar los archivos.",
-  "files_entry_link": "Vincular archivo",
-  "files_entry_search": "Buscar archivos por nombre",
-  "files_entry_none": "Aún no hay archivos vinculados.",
-  "files_entry_failed": "No se pudieron cargar los archivos de la entrada.",
   "files_search_title": "Búsqueda",
   "files_search_hint": "Describe lo que buscas o pon palabras entre comillas para encontrar exactamente esas.",
   "files_search_failed": "No se pudo buscar en los archivos.",
@@ -365,7 +313,6 @@
   "files_by_you": "por ti",
   "files_by_bot": "por {bot}",
   "files_by_bot_chat": "por {bot} en «{chat}»",
-  "files_filled_on": "en {entry}",
   "files_place_heading": "{place}, {heading}",
   "files_open_at": "Abrir {name}, {place}",
   "files_others": [

@@ -90,23 +90,12 @@ class LibraryFile extends Model
     {
         $files = collect($files);
         $ids = $files->pluck('id')->all();
-        $entries = DB::query()->fromSub(self::entries($ids)->selectRaw('row_number() OVER (PARTITION BY l.file_id ORDER BY l.created_at, e.id) AS position'), 'l')
-            ->where('position', '<=', 3)->orderBy('position')->get()->groupBy('file_id');
         $covers = DB::table('file_pages')->distinct('file_id')->whereIn('file_id', $ids)->orderBy('file_id')->orderBy('number')->get()->keyBy('file_id');
 
         return $files->map(fn (self $file) => $file->toArray() + [
-            'entries' => $entries->get($file->id, collect())->map(fn ($row) => ['entry_id' => $row->entry_id, 'name' => $row->name, 'table_label' => $row->table_label])->all(),
             'cover' => ($cover = $covers->get($file->id)) ? ['page' => $cover->number, 'width' => $cover->width, 'height' => $cover->height] : null,
             'download_url' => $file->downloadUrl(),
         ])->values()->all();
-    }
-
-    // Archived entries are hidden, as the entries API hides them.
-    public static function entries(array $ids)
-    {
-        return DB::table('file_entries as l')->join('entries as e', 'e.id', '=', 'l.entry_id')->join('tables as t', 't.table_key', '=', 'e.table_key')
-            ->whereNull('e.deleted_at')->whereIn('l.file_id', $ids)
-            ->select('l.file_id', 'e.id as entry_id', 'e.name', 'e.table_key', 't.label as table_label', 't.icon', 'l.created_at');
     }
 
     public function downloadUrl(): string

@@ -1,8 +1,8 @@
 import { FILE_NAME } from '@repo/contracts/universal';
 import { m } from '@repo/i18n/client';
 import { Input } from '@repo/ui/input';
-import { useDataModelTextDraft } from '@/hooks/use-data-model-text-draft';
 import { useFilesEdit } from '@/hooks/use-files-edit';
+import { useFilesTextDraft } from '@/hooks/use-files-text-draft';
 import type { FileItem } from '@repo/contracts/universal';
 
 interface FilesNameProps {
@@ -12,7 +12,7 @@ interface FilesNameProps {
 export function FilesName({ file }: FilesNameProps) {
   const { rename } = useFilesEdit();
 
-  const draft = useDataModelTextDraft({
+  const draft = useFilesTextDraft({
     initial: file.name,
     onCommit: (text) => {
       const name = text.trim();

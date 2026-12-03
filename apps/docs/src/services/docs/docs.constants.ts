@@ -25,3 +25,12 @@ export const DOCS_ALERT = {
     { marker: '[!CAUTION]', type: 'error' },
   ],
 } as const;
+
+export const DOCS_BEHAVIORS = {
+  heading: 'new behaviors',
+  listAttribute: 'data-behaviors',
+  itemAttribute: 'data-behavior',
+  nestedAttribute: 'data-behavior-nested',
+  storagePrefix: 'vinci-docs.new-behaviors:',
+  changeEvent: 'vinci-docs-new-behaviors',
+} as const;

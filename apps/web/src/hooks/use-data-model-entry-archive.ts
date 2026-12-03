@@ -1,54 +1,56 @@
 import { m } from '@repo/i18n/client';
 import { toasty } from '@repo/ui/sonner';
-import { useQueryClient } from '@tanstack/react-query';
-import { dataModelEntriesRefresh, dataModelEntryArchive, dataModelEntryAttempts, dataModelEntryDrop, dataModelEntryRestore, dataModelEntryScope } from '@/services/data-model/data-model.client';
-import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelProblem } from '@/services/data-model/data-model.utils';
-import type { DataEntry } from '@repo/contracts/universal';
-import type { MutationOptions } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { dataModelTitleOf } from '@/services/data-model/data-model-title.utils';
+import { dataModelEntriesKey, dataModelEntryDrop, dataModelEntryQueryKey, dataModelEntryUpdate, dataModelSchemaQuery } from '@/services/data-model/data-model.client';
+import { dataModelArchiveValue, dataModelEntryKey, dataModelPrimaryKey } from '@/services/data-model/data-model.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
+import type { DataEntry, DataTable } from '@repo/contracts/universal';
 
-export function useDataModelEntryArchive() {
+export function useDataModelEntryArchive(table: DataTable) {
   const queryClient = useQueryClient();
+  const tables = useQuery(dataModelSchemaQuery()).data?.tables ?? [];
+  const archive = table.meta?.archive_field ?? null;
+  const keyField = dataModelPrimaryKey(table)?.field ?? '';
 
-  const run = <T>(options: MutationOptions<T, Error, DataEntry>, entry: DataEntry) => void queryClient.getMutationCache()
-    .build(queryClient, {
-      ...queryClient.defaultMutationOptions(options),
-      mutationKey: DATA_MODEL.archiveKey,
-      networkMode: 'always',
-      scope: dataModelEntryScope({ entryId: entry.id }),
-    })
-    .execute(entry)
-    .catch(() => null);
+  const move = useMutation({
+    mutationFn: ({ entry, isArchived }: { entry: DataEntry; isArchived: boolean }) => dataModelEntryUpdate({
+      tableKey: table.table,
+      entryKey: dataModelEntryKey({ table, entry }),
+      fields: [keyField],
+      data: { [archive ?? '']: dataModelArchiveValue(table, isArchived) },
+    }),
+    onError: (error, { entry, isArchived }) => {
+      const name = dataModelTitleOf({
+        table,
+        tables,
+        entry,
+      });
 
-  const refresh = () => {
-    const editing = dataModelEntryAttempts(queryClient).filter((attempt) => attempt.status === 'pending').map((attempt) => attempt.entry);
-
-    return dataModelEntriesRefresh(queryClient, { busyTables: editing.map((edited) => edited.table_key), busyIds: editing.map((edited) => edited.id) });
-  };
-
-  const restore = (archived: DataEntry) => run({
-    mutationFn: (entry) => dataModelEntryRestore({ entryId: entry.id }),
-    onError: (error, entry) => toasty(dataModelProblem({ error, failed: m.data_model_entry_restore_failed({ name: entry.name }) }), '⚠️'),
-    onSuccess: (entry) => {
-      dataModelEntryDrop(queryClient, { tableKey: entry.table_key, entryId: entry.id });
-      toasty(m.data_model_entry_restored({ name: entry.name }), '✅');
+      toasty(dataRequestProblem({ error, failed: isArchived ? m.data_model_entry_archive_failed({ name }) : m.data_model_entry_unarchive_failed({ name }) }), '⚠️');
     },
-    onSettled: refresh,
-  }, archived);
+    onSuccess: (_saved, { entry, isArchived }) => {
+      const name = dataModelTitleOf({
+        table,
+        tables,
+        entry,
+      });
 
-  const archive = (active: DataEntry) => run({
-    mutationFn: (entry) => dataModelEntryArchive({ entryId: entry.id }),
-    onError: (error, entry) => toasty(dataModelProblem({ error, failed: m.data_model_entry_archive_failed({ name: entry.name }) }), '⚠️'),
-    onSuccess: (_removed, entry) => {
-      dataModelEntryDrop(queryClient, { tableKey: entry.table_key, entryId: entry.id });
-
-      toasty(m.data_model_entry_archived({ name: entry.name }), '🗃️', {
-        id: `data-model-archived-${String(entry.id)}`,
-        action: { label: m.data_model_undo(), onClick: () => restore(entry) },
+      dataModelEntryDrop(queryClient, { tableKey: table.table, entryKey: dataModelEntryKey({ table, entry }) });
+      toasty(isArchived ? m.data_model_entry_archived({ name }) : m.data_model_entry_unarchived({ name }), isArchived ? '🗃️' : '✅', {
+        id: `data-model-archived-${table.table}-${dataModelEntryKey({ table, entry })}`,
+        action: { label: m.data_model_undo(), onClick: () => move.mutate({ entry, isArchived: !isArchived }) },
       });
     },
-    onSettled: refresh,
-  }, active);
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: dataModelEntriesKey({ tableKey: table.table }) }),
+      queryClient.invalidateQueries({ queryKey: dataModelEntryQueryKey({ tableKey: table.table }) }),
+    ]),
+  });
 
-  return { archive, restore };
+  return {
+    canArchive: archive !== null,
+    archive: (entry: DataEntry) => move.mutate({ entry, isArchived: true }),
+    unarchive: (entry: DataEntry) => move.mutate({ entry, isArchived: false }),
+  };
 }

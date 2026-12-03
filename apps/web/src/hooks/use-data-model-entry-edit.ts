@@ -1,105 +1,84 @@
 import { m } from '@repo/i18n/client';
 import { toasty } from '@repo/ui/sonner';
-import { useQueryClient } from '@tanstack/react-query';
-import { dataModelEntriesKey, dataModelEntriesRefresh, dataModelEntryAttempts, dataModelEntryCache, dataModelEntryPrune, dataModelEntrySave, dataModelEntryScope } from '@/services/data-model/data-model.client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { dataModelEntriesKey, dataModelEntryCache, dataModelEntryQueryKey, dataModelEntryUpdate } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelEntryLoad, dataModelEntryPatched, dataModelProblem, dataModelRelationFields } from '@/services/data-model/data-model.utils';
-import type { DataModelEntryCommit, DataModelEntryEdit } from '@/types/data-model.types';
-import type { DataEntry, DataField } from '@repo/contracts/universal';
-import type { MutationOptions } from '@tanstack/react-query';
+import { dataModelEntryKey, dataModelFieldName, dataModelProblemField } from '@/services/data-model/data-model.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
+import type * as DataModelTypes from '@/types/data-model.types';
+import type { DataEntry, DataTable } from '@repo/contracts/universal';
 
-export function useDataModelEntryEdit(fields: DataField[]) {
+export function useDataModelEntryEdit(table: DataTable, fields: string[]) {
   const queryClient = useQueryClient();
+  const [failures, setFailures] = useState<DataModelTypes.DataModelEntryFailure[]>([]);
+  const tableKey = table.table;
 
-  const queued = (idempotencyKey: string) => dataModelEntryAttempts(queryClient)
-    .filter((attempt) => attempt.status === 'pending' && attempt.idempotencyKey !== idempotencyKey);
+  const forget = (entryKey: string, columns: string[]) => setFailures((current) => current.filter((failure) => (
+    failure.entryKey !== entryKey || !columns.includes(failure.column)
+  )));
 
-  const edit: MutationOptions<DataEntry | null, Error, DataModelEntryEdit> = {
+  const update = useMutation({
     mutationKey: DATA_MODEL.editKey,
-    gcTime: Infinity,
-    networkMode: 'always',
-    mutationFn: dataModelEntrySave,
-    onMutate: async ({ entry, patch, idempotencyKey }) => {
-      if (queued(idempotencyKey).every((attempt) => attempt.entry.id !== entry.id)) {
-        queryClient.setQueryData<DataEntry>([...DATA_MODEL.confirmedKey, entry.id], entry);
-      }
-
-      dataModelEntryPrune(queryClient, { dismissed: [] });
-      await queryClient.cancelQueries({ queryKey: dataModelEntriesKey({ tableKey: entry.table_key }) });
-
-      dataModelEntryCache(queryClient, {
-        tableKey: entry.table_key,
-        entryId: entry.id,
-        change: (current) => dataModelEntryPatched({ entry: current, patch }),
-      });
-    },
-    onSuccess: (saved, { entry, patch }) => {
-      queryClient.setQueryData<DataEntry>(
-        [...DATA_MODEL.confirmedKey, entry.id],
-        (confirmed) => saved ?? (confirmed && dataModelEntryPatched({ entry: confirmed, patch })),
-      );
-    },
-    onError: (error, { entry, idempotencyKey }) => {
-      const confirmed = queryClient.getQueryData<DataEntry>([...DATA_MODEL.confirmedKey, entry.id]) ?? entry;
-
-      const shown = queued(idempotencyKey)
-        .filter((attempt) => attempt.entry.id === entry.id)
-        .reduce((current, attempt) => dataModelEntryPatched({ entry: current, patch: attempt.commit.patch }), confirmed);
-
-      dataModelEntryCache(queryClient, {
-        tableKey: entry.table_key,
-        entryId: entry.id,
-        change: () => shown,
-      });
-
-      toasty(dataModelProblem({ error, failed: m.data_model_entry_save_failed({ name: entry.name }) }), '⚠️');
-    },
-    onSettled: async (saved, error, { entry, patch, moves = [], fields: definitions, idempotencyKey }) => {
-      const linked = dataModelRelationFields(definitions).filter((field) => Object.hasOwn(patch.related ?? {}, field.field_key));
-      const others = queued(idempotencyKey).map((attempt) => attempt.entry);
-
-      if (!error && linked.length > 0) {
-        await dataModelEntriesRefresh(queryClient, {
-          tableKeys: [...linked.map((field) => field.settings.target_table_key), ...(moves.length > 0 ? [entry.table_key] : [])],
-          busyTables: others.map((other) => other.table_key),
-          busyIds: [entry.id, ...others.map((other) => other.id)],
-        });
-      }
-
-      const isLast = () => queued(idempotencyKey).every((attempt) => attempt.entry.id !== entry.id);
-      const fresh = isLast() ? saved ?? await dataModelEntryLoad(entry.id).catch(() => null) : null;
-
-      if (fresh && isLast()) {
-        dataModelEntryCache(queryClient, {
-          tableKey: entry.table_key,
-          entryId: entry.id,
-          change: () => fresh,
-        });
-      }
-
-      if (isLast()) {
-        queryClient.removeQueries({ queryKey: [...DATA_MODEL.confirmedKey, entry.id], exact: true });
-      }
-
-      if (queued(idempotencyKey).every((attempt) => attempt.entry.table_key !== entry.table_key)) {
-        await queryClient.refetchQueries({
-          queryKey: dataModelEntriesKey({ tableKey: entry.table_key }),
-          type: 'active',
-          predicate: (query) => query.state.status === 'pending' || query.state.isInvalidated,
-        });
-      }
-
-      dataModelEntryPrune(queryClient, { dismissed: [] });
-    },
-  };
-
-  return (entry: DataEntry, commit: DataModelEntryCommit) => void queryClient.getMutationCache()
-    .build(queryClient, { ...queryClient.defaultMutationOptions(edit), scope: dataModelEntryScope({ entryId: entry.id }) })
-    .execute({
-      ...commit,
-      entry,
+    mutationFn: ({ entry, data }: DataModelTypes.DataModelEntryEdit) => dataModelEntryUpdate({
+      tableKey,
+      entryKey: dataModelEntryKey({ table, entry }),
       fields,
-      idempotencyKey: crypto.randomUUID(),
-    })
-    .catch(() => null);
+      data,
+    }),
+    onMutate: async ({ entry, data, shown }) => {
+      const entryKey = dataModelEntryKey({ table, entry });
+
+      forget(entryKey, Object.keys(data));
+      await queryClient.cancelQueries({ queryKey: dataModelEntriesKey({ tableKey }) });
+      await queryClient.cancelQueries({ queryKey: dataModelEntryQueryKey({ tableKey }) });
+      dataModelEntryCache(queryClient, {
+        tableKey,
+        entryKey,
+        change: (current) => ({ ...current, ...(shown ?? data) }),
+      });
+    },
+    onSuccess: (saved, { entry }) => dataModelEntryCache(queryClient, {
+      tableKey,
+      entryKey: dataModelEntryKey({ table, entry }),
+      change: (current) => ({ ...current, ...saved }),
+    }),
+    onError: (error, { entry, data }) => {
+      const entryKey = dataModelEntryKey({ table, entry });
+      const column = dataModelProblemField(error) ?? Object.keys(data).at(0) ?? '';
+      const field = table.fields.find((candidate) => candidate.field === column);
+
+      dataModelEntryCache(queryClient, {
+        tableKey,
+        entryKey,
+        change: (current) => ({ ...current, ...Object.fromEntries(Object.keys(data).map((key) => [key, entry[key] ?? null])) }),
+      });
+      setFailures((current) => [...current.filter((failure) => failure.entryKey !== entryKey || failure.column !== column), { entryKey, column, data, error }]);
+      toasty(dataRequestProblem({ error, failed: m.data_model_entry_save_failed({ field: field ? dataModelFieldName(field) : column }) }), '⚠️');
+    },
+    onSettled: async (_saved, _error, { data }) => {
+      if (Object.keys(data).some((key) => table.fields.find((field) => field.field === key)?.relation)) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.entriesKey }),
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.entryKey }),
+          queryClient.invalidateQueries({ queryKey: DATA_MODEL.pickerKey }),
+        ]);
+      }
+    },
+  });
+
+  return {
+    failures,
+    edit: (entry: DataEntry, data: DataModelTypes.DataModelEntryData, shown?: DataModelTypes.DataModelEntryData) => update.mutate({
+      table,
+      entry,
+      data,
+      shown,
+    }),
+    retry: (entry: DataEntry, failure: DataModelTypes.DataModelEntryFailure) => update.mutate({
+      table,
+      entry,
+      data: failure.data,
+    }),
+  };
 }

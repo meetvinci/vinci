@@ -84,7 +84,7 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
   };
 
   const pins = new Map<string, string>();
-  const tables: { table_key: string; label: string }[] = [];
+  const uploads: { filename: string; size: number }[] = [];
   const fresh = new Set<string>();
   const audit: HubFixtureAuditEntry[] = [];
 
@@ -125,13 +125,15 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
     })
       .with({ isLive: false }, () => reply(401, { message: 'Unauthenticated.' }))
       .with({ isSafe: false }, () => reply(419, { message: 'CSRF token mismatch.' }))
-      .with({ method: 'GET', path: '/api/tables' }, () => reply(200, { data: tables }))
-      .with({ method: 'POST', path: '/api/tables' }, () => {
-        const table = z.object({ table_key: z.string(), label: z.string() }).parse(JSON.parse(body));
+      .with({ method: 'GET', path: '/api/files' }, () => reply(200, { data: uploads }))
+      .with({ method: 'POST', path: '/api/files' }, () => {
+        const upload = z.object({ filename: z.string(), size: z.number() }).parse(JSON.parse(body));
 
-        tables.push(table);
-        reply(201, { data: table });
+        uploads.push(upload);
+        reply(200, { upload_url: '/api/files/upload-content', upload_token: 'ticket' });
       })
+      // The data model's routes answer what reached them, so a test can see the path and query as relayed.
+      .when(({ path }) => /^\/api\/(?:schema|tables|fields|relations|entries)(?:[/?]|$)/u.test(path ?? ''), ({ method, path }) => reply(200, { data: { method, path } }))
       .otherwise(() => reply(404, { message: 'Not found.' }));
   };
 
@@ -379,7 +381,7 @@ export function hubFixtureApi(config: HubFixtureConfig, shared?: HubFixtureShare
     admins,
     shared: { sessions, admins, people },
     pins,
-    tables,
+    uploads,
     fresh,
     audit,
     state,

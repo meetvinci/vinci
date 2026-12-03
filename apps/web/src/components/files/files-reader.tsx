@@ -4,8 +4,8 @@ import { cn } from '@repo/ui/cn';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useEffect, useRef } from 'react';
 import { match, P } from 'ts-pattern';
-import { DataModelProblem } from '@/components/data-model/data-model-problem';
-import { DataModelSheetMore } from '@/components/data-model/data-model-sheet-more';
+import { DataMore } from '@/components/data/data-more';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesPassage } from '@/hooks/use-files-passage';
 import { filesContentUrl, filesHasPages, filesPageOf, filesStatusText } from '@/services/files/files.utils';
 import IconDownload from '~icons/lucide/download';
@@ -31,8 +31,7 @@ export function FilesReader({ file, hits, passageId, className, onPassage }: Fil
   const hasPages = filesHasPages(file);
   const isPaged = hasPages && file.kind !== 'image' && file.kind !== 'video';
 
-  const known = hits.find((hit) => hit.id === passageId)?.page
-    ?? file.value_sources.find((source) => source.passage_id === passageId)?.page;
+  const known = hits.find((hit) => hit.id === passageId)?.page;
 
   const { passages, passage, isLooking, list } = useFilesPassage({
     file,
@@ -119,7 +118,7 @@ export function FilesReader({ file, hits, passageId, className, onPassage }: Fil
         .with({ kind: 'data' }, () => <FilesReaderLines {...shared} />)
         .otherwise(() => <FilesReaderPaper {...shared} />)}
       {list.isError ? (
-        <DataModelProblem
+        <DataProblem
           error={list.error}
           failed={m.files_load_one_failed()}
           onRetry={() => void list.refetch()}
@@ -127,7 +126,7 @@ export function FilesReader({ file, hits, passageId, className, onPassage }: Fil
       ) : null}
       {isPaged ? null : (
         <div className="mx-auto max-w-3xl">
-          <DataModelSheetMore
+          <DataMore
             hasMore={list.hasNextPage}
             isLoading={list.isFetchingNextPage}
             onLoadMore={() => void list.fetchNextPage()}

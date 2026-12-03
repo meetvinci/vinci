@@ -3,81 +3,94 @@ import { Button } from '@repo/ui/button';
 import { ButtonLoading } from '@repo/ui/button-loading';
 import { DialogFooter } from '@repo/ui/dialog';
 import { Input } from '@repo/ui/input';
-import { Label } from '@repo/ui/label';
+import { Label, LabelDescription } from '@repo/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@repo/ui/select';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
-import { dataModelSchemaQuery } from '@/services/data-model/data-model.client';
+import { useId, useState } from 'react';
+import { match } from 'ts-pattern';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataModelRelationBody, dataModelRelationIsDeclared } from '@/services/data-model/data-model-relation.utils';
+import { dataModelRelationCreate, dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelBatchWrite, dataModelRelationOperations } from '@/services/data-model/data-model.utils';
+import { dataModelTableName, dataModelTables } from '@/services/data-model/data-model.utils';
 import { DataModelFieldKind } from './data-model-field-kind';
 import { DataModelFieldToggle } from './data-model-field-toggle';
-import { DataModelProblem } from './data-model-problem';
-import type { DataModelBatchParams, DataModelFrozen, DataModelRelationDraft } from '@/types/data-model.types';
-import type { DataTableDetail } from '@repo/contracts/universal';
+import type * as DataModelTypes from '@/types/data-model.types';
+import type { DataTable } from '@repo/contracts/universal';
 
 interface DataModelFieldRelationProps {
-  table: DataTableDetail
+  table: DataTable
+  kind: DataModelTypes.DataModelRelationKind
   onBack: () => void
   onClose: () => void
 }
 
-export function DataModelFieldRelation({ table, onBack, onClose }: DataModelFieldRelationProps) {
+export function DataModelFieldRelation({ table, kind, onBack, onClose }: DataModelFieldRelationProps) {
   const id = useId();
-  const [typed, setTyped] = useState<Partial<DataModelRelationDraft>>({});
-  const frozen = useRef<DataModelFrozen<DataModelBatchParams> | null>(null);
   const schema = useQuery(dataModelSchemaQuery());
-  const tables = schema.data ?? [];
-  const target = tables.find((item) => item.table_key === typed.targetKey) ?? tables.find((item) => item.table_key !== table.table_key) ?? table;
-  const isMany = typed.many === true;
-  const isReverseMany = typed.reverseMany !== false;
-  const label = typed.label ?? (isMany ? target.plural_label : target.label);
-  const reverseLabel = typed.reverseLabel ?? (isReverseMany ? table.plural_label : table.label);
-  const change = (next: Partial<DataModelRelationDraft>) => setTyped((current) => ({ ...current, ...next }));
+  const tables = schema.data?.tables ?? [];
+  const [typed, setTyped] = useState<Partial<DataModelTypes.DataModelRelationDraft>>({});
 
   const create = useMutation({
-    mutationFn: dataModelBatchWrite,
+    mutationFn: dataModelRelationCreate,
     meta: { invalidates: [[...DATA_MODEL.queryKey]] },
     onSuccess: onClose,
   });
 
-  const amounts = [
-    { value: 'one', label: m.data_model_relation_one() },
-    { value: 'several', label: m.data_model_relation_several() },
-  ];
+  const users = kind === 'list' ? [] : tables.filter((item) => dataModelRelationIsDeclared(item.table));
+  const choices = [...dataModelTables(tables), ...users];
+  const target = choices.find((item) => item.table === typed.target) ?? choices.find((item) => item.table !== table.table) ?? choices.at(0);
+  const isDeclared = target ? dataModelRelationIsDeclared(target.table) : false;
+  const here = { one: dataModelTableName({ table, isPlural: false }), many: dataModelTableName({ table, isPlural: true }) };
+  const there = target ? { one: dataModelTableName({ table: target, isPlural: false }), many: dataModelTableName({ table: target, isPlural: true }) } : here;
 
-  const questions = [
-    {
-      key: 'many',
-      label: m.data_model_relation_amount({ from: table.label, to: target.plural_label }),
-      value: isMany,
-      onChange: (isSeveral: boolean) => change({ many: isSeveral }),
-    },
-    {
-      key: 'reverse',
-      label: m.data_model_relation_amount({ from: target.label, to: table.plural_label }),
-      value: isReverseMany,
-      onChange: (isSeveral: boolean) => change({ reverseMany: isSeveral }),
-    },
-  ];
+  const draft: DataModelTypes.DataModelRelationDraft = {
+    kind,
+    target: target?.table ?? '',
+    name: typed.name ?? (kind === 'link' ? there.one : there.many),
+    hasReverse: !isDeclared && (kind === 'list' || typed.hasReverse !== false),
+    reverseName: typed.reverseName ?? (kind === 'list' ? here.one : here.many),
+    isRequired: kind === 'link' && typed.isRequired === true,
+  };
 
-  const names = [
-    {
-      key: 'label',
-      label: m.data_model_relation_name({ table: table.plural_label }),
-      value: label,
-      onChange: (name: string) => change({ label: name }),
-    },
-    {
-      key: 'reverse',
-      label: m.data_model_relation_name({ table: target.plural_label }),
-      value: reverseLabel,
-      onChange: (name: string) => change({ reverseLabel: name }),
-    },
-  ];
+  const change = (next: Partial<DataModelTypes.DataModelRelationDraft>) => setTyped((current) => ({ ...current, ...next }));
+  const isValid = target !== undefined && draft.name.trim() !== '' && (!draft.hasReverse || draft.reverseName.trim() !== '');
 
-  const isValid = schema.isSuccess && label.trim() !== '' && reverseLabel.trim() !== '';
+  const summary = match(kind)
+    .with('link', () => [
+      m.data_model_relation_sentence_link({ from: here.one, to: there.one }),
+      draft.hasReverse ? m.data_model_relation_sentence_reverse_list({
+        from: there.one,
+        to: here.many,
+        field: draft.reverseName.trim(),
+      }) : null,
+    ])
+    .with('list', () => [
+      m.data_model_relation_sentence_list({
+        from: here.one,
+        to: there.many,
+        field: draft.name.trim(),
+      }),
+      m.data_model_relation_sentence_list_back({
+        from: there.one,
+        to: here.one,
+        field: draft.reverseName.trim(),
+      }),
+    ])
+    .with('many', () => [
+      m.data_model_relation_sentence_many({
+        from: here.one,
+        to: there.many,
+        back: here.many,
+      }),
+      draft.hasReverse ? m.data_model_relation_sentence_reverse_list({
+        from: there.one,
+        to: here.many,
+        field: draft.reverseName.trim(),
+      }) : null,
+    ])
+    .exhaustive();
 
   return (
     <form
@@ -85,39 +98,19 @@ export function DataModelFieldRelation({ table, onBack, onClose }: DataModelFiel
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (!isValid) {
-          return;
-        }
-
-        const draft = {
-          targetKey: target.table_key,
-          many: isMany,
-          reverseMany: isReverseMany,
-          label: label.trim(),
-          reverseLabel: reverseLabel.trim(),
-          required: typed.required === true,
-        };
-
-        const signature = JSON.stringify([table.table_key, draft]);
-
-        const variables = frozen.current?.signature === signature ? frozen.current.variables : {
-          idempotencyKey: crypto.randomUUID(),
-          operations: dataModelRelationOperations({
-            ...draft,
+        if (isValid) {
+          create.mutate(dataModelRelationBody({
             table,
-            target,
             tables,
-          }),
-        };
-
-        frozen.current = { signature, variables };
-        create.mutate(variables);
+            draft: { ...draft, name: draft.name.trim(), reverseName: draft.reverseName.trim() },
+          }));
+        }
       }}
     >
-      <DataModelFieldKind kind="relation" onChange={onBack} />
+      <DataModelFieldKind kind={kind} onChange={onBack} />
       {schema.isPending ? <Skeleton className="h-40 w-full" /> : null}
       {schema.isError ? (
-        <DataModelProblem
+        <DataProblem
           error={schema.error}
           failed={m.data_model_tables_load_failed()}
           onRetry={() => void schema.refetch()}
@@ -128,69 +121,65 @@ export function DataModelFieldRelation({ table, onBack, onClose }: DataModelFiel
           <div className="flex flex-col gap-1.5">
             <Label>{m.data_model_relation_target()}</Label>
             <Select
-              items={tables.map((item) => ({ value: item.table_key, label: item.plural_label }))}
-              value={target.table_key}
-              onValueChange={(targetKey) => change({ targetKey })}
+              items={choices.map((item) => ({ value: item.table, label: dataModelTableName({ table: item, isPlural: true }) }))}
+              value={target?.table ?? null}
+              onValueChange={(next) => change({ target: next })}
             >
               <SelectTrigger aria-label={m.data_model_relation_target()}><SelectValue /></SelectTrigger>
               <SelectContent>
-                {tables.map((item) => <SelectItem key={item.table_key} value={item.table_key}>{item.plural_label}</SelectItem>)}
+                {choices.map((item) => <SelectItem key={item.table} value={item.table}>{dataModelTableName({ table: item, isPlural: true })}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {questions.map((question) => (
-              <div className="flex flex-col gap-1.5" key={question.key}>
-                <Label>{question.label}</Label>
-                <Select
-                  items={amounts}
-                  value={question.value ? 'several' : 'one'}
-                  onValueChange={(amount) => question.onChange(amount === 'several')}
-                >
-                  <SelectTrigger aria-label={question.label}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {amounts.map((amount) => <SelectItem key={amount.value} value={amount.value}>{amount.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            ))}
-            {names.map((name) => (
-              <div className="flex flex-col gap-1.5" key={name.key}>
-                <Label htmlFor={`${id}-${name.key}`}>{name.label}</Label>
-                <Input
-                  required
-                  autoComplete="off"
-                  id={`${id}-${name.key}`}
-                  maxLength={DATA_MODEL.nameMax}
-                  value={name.value}
-                  onChange={(event) => name.onChange(event.target.value)}
-                />
-              </div>
-            ))}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-name`}>{m.data_model_relation_name({ table: here.many })}</Label>
+            <Input
+              required
+              autoComplete="off"
+              id={`${id}-name`}
+              maxLength={DATA_MODEL.nameMax}
+              value={draft.name}
+              onChange={(event) => change({ name: event.target.value })}
+            />
           </div>
+          {kind !== 'list' && !isDeclared ? (
+            <DataModelFieldToggle
+              hint={m.data_model_relation_reverse_hint({ from: there.one, to: here.many })}
+              isChecked={draft.hasReverse}
+              label={m.data_model_relation_reverse({ table: there.many })}
+              onChange={(hasReverse) => change({ hasReverse })}
+            />
+          ) : null}
+          {isDeclared ? <p className="text-xs text-muted-foreground">{m.data_model_relation_users_hint()}</p> : null}
+          {draft.hasReverse ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-reverse`}>{m.data_model_relation_name({ table: there.many })}</Label>
+              <Input
+                required
+                autoComplete="off"
+                id={`${id}-reverse`}
+                maxLength={DATA_MODEL.nameMax}
+                value={draft.reverseName}
+                onChange={(event) => change({ reverseName: event.target.value })}
+              />
+              {kind === 'list' ? <LabelDescription>{m.data_model_relation_list_back_hint({ from: there.one, to: here.one })}</LabelDescription> : null}
+            </div>
+          ) : null}
+          {kind === 'link' ? (
+            <DataModelFieldToggle
+              hint={m.data_model_relation_required_hint({ from: here.one, to: there.one })}
+              isChecked={draft.isRequired}
+              label={m.data_model_field_required()}
+              onChange={(isRequired) => change({ isRequired })}
+            />
+          ) : null}
           <div aria-live="polite" className="flex flex-col gap-0.5 rounded-md border px-3 py-2 text-xs/relaxed text-foreground">
-            <p>
-              {isMany
-                ? m.data_model_relation_sentence_several({ from: table.label, to: target.plural_label })
-                : m.data_model_relation_sentence_one({ from: table.label, to: target.label })}
-            </p>
-            <p>
-              {isReverseMany
-                ? m.data_model_relation_sentence_several({ from: target.label, to: table.plural_label })
-                : m.data_model_relation_sentence_one({ from: target.label, to: table.label })}
-            </p>
-            <p className="text-muted-foreground">{m.data_model_relation_sentence_both({ field: label.trim(), reverse: reverseLabel.trim() })}</p>
+            {summary.map((line) => (line ? <p key={line}>{line}</p> : null))}
           </div>
-          <DataModelFieldToggle
-            hint={m.data_model_field_required_hint()}
-            isChecked={typed.required === true}
-            label={m.data_model_field_required()}
-            onChange={(isRequired) => change({ required: isRequired })}
-          />
         </fieldset>
       ) : null}
       {create.isError ? (
-        <DataModelProblem
+        <DataProblem
           error={create.error}
           failed={m.data_model_field_create_failed()}
           variant="inline"

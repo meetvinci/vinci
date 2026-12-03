@@ -5,7 +5,7 @@
 <p>{{ str_replace('{email}', $user->email, $messages['mcp_oauth_signed_in']) }} {{ $messages['mcp_oauth_refused_hint'] }}</p>
 @else
 <h1>{{ str_replace('{app}', $client->name, $messages['mcp_oauth_consent']) }}</h1>
-<p>{{ str_replace('{email}', $user->email, $messages['mcp_oauth_signed_in']) }} {{ $messages['mcp_oauth_access'] }}</p>
+<p>{{ str_replace('{email}', $user->email, $messages['mcp_oauth_signed_in']) }} {{ $messages['mcp_oauth_access'] }}@if (config('files.disk.secret')) {{ $messages['mcp_oauth_access_files'] }}@endif</p>
 <form method="post" action="{{ route('passport.authorizations.approve') }}">@csrf
 <input type="hidden" name="auth_token" value="{{ $authToken }}">
 <button type="submit">{{ $messages['mcp_oauth_allow'] }}</button></form>

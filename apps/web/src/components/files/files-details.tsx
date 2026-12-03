@@ -3,7 +3,7 @@ import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
 import { Link } from '@tanstack/react-router';
 import { useFilesEdit } from '@/hooks/use-files-edit';
-import { filesContentUrl, filesDay, filesFacts, filesPlace, filesSourceName } from '@/services/files/files.utils';
+import { filesContentUrl, filesDay, filesFacts, filesSourceName } from '@/services/files/files.utils';
 import IconBot from '~icons/lucide/bot';
 import IconCheck from '~icons/lucide/check';
 import IconDownload from '~icons/lucide/download';
@@ -11,7 +11,6 @@ import IconLink from '~icons/lucide/link-2';
 import IconPlus from '~icons/lucide/plus';
 import IconTrash from '~icons/lucide/trash-2';
 import IconUser from '~icons/lucide/user';
-import { FilesDetailsEntries } from './files-details-entries';
 import { FilesDetailsSection } from './files-details-section';
 import { FilesIcon } from './files-icon';
 import { FilesStatus } from './files-status';
@@ -21,12 +20,11 @@ import type { FileDetail } from '@repo/contracts/universal';
 
 interface FilesDetailsProps {
   file: FileDetail
-  onPassage: (passageId: string) => void
   onTrash: () => void
   onSearch: (query: string) => void
 }
 
-export function FilesDetails({ file, onPassage, onTrash, onSearch }: FilesDetailsProps) {
+export function FilesDetails({ file, onTrash, onSearch }: FilesDetailsProps) {
   const { tag } = useFilesEdit();
   const { copy, isCopied } = useClipboardCopy();
 
@@ -84,41 +82,6 @@ export function FilesDetails({ file, onPassage, onTrash, onSearch }: FilesDetail
           </FilesTagPicker>
         </div>
       </FilesDetailsSection>
-      {file.value_sources.length > 0 ? (
-        <FilesDetailsSection title={m.files_filled_in()}>
-          <ul className="flex flex-col">
-            {file.value_sources.map((source) => {
-              const place = filesPlace({ file, passage: { page: source.page, location: {} } });
-
-              const content = (
-                <>
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate">{m.files_value_entry({ entry: source.entry_name, field: source.field_label })}</span>
-                    <span className="max-w-1/2 shrink-0 truncate font-medium">{source.value_label}</span>
-                  </span>
-                  <span className="line-clamp-2 text-xs text-muted-foreground">{m.files_quote({ quote: source.quote })}</span>
-                  <span className="text-xs text-muted-foreground">{source.bot_name === null ? place : m.files_filled_by({ place, bot: source.bot_name })}</span>
-                </>
-              );
-
-              const { passage_id: passageId } = source;
-
-              return (
-                <li key={source.id}>
-                  {passageId === null ? <div className="flex flex-col py-1">{content}</div> : (
-                    <button
-                      className="-mx-2 flex w-[calc(100%+1rem)] flex-col rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                      type="button"
-                      onClick={() => onPassage(passageId)}
-                    >{content}</button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </FilesDetailsSection>
-      ) : null}
-      <FilesDetailsEntries file={file} />
       <FilesDetailsSection title={m.files_added_by()}>
         <span className="flex min-w-0 items-center gap-2">
           {file.source ? <IconBot aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" /> : <IconUser aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}

@@ -5,7 +5,7 @@ import { LAYOUT_SHORTCUT_OVERLAYS } from '@repo/ui/layout.constants';
 import { useEffect, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { match, P } from 'ts-pattern';
-import { DataModelProblem } from '@/components/data-model/data-model-problem';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesResults } from '@/hooks/use-files-results';
 import { useFilesSearch } from '@/hooks/use-files-search';
 import { useFilesStored } from '@/hooks/use-files-stored';
@@ -113,7 +113,7 @@ export function FilesResults({ params, isCovered, onChange, onBack, children }: 
             {match(found)
               .with({ isIdle: true }, () => <FilesRecents />)
               .with({ error: P.nonNullable }, ({ error, refetch }) => (
-                <DataModelProblem
+                <DataProblem
                   error={error}
                   failed={m.files_search_failed()}
                   onRetry={() => void refetch()}

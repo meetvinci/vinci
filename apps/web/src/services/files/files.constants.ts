@@ -1,4 +1,5 @@
 export const FILES = {
+  dataPath: '/hub/data/',
   path: 'files',
   queryKey: ['files'],
   searchKey: ['files', 'search'],

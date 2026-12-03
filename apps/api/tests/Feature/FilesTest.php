@@ -5,6 +5,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Passport\Passport;
 
 // The object store, Qdrant and the indexer are other services: none is reached in these tests.
 beforeEach(function () {
@@ -12,16 +13,8 @@ beforeEach(function () {
     Queue::fake();
 });
 
-// An entry of the data model, made through the API as any signed-in account may.
-function makeEntry(User $account): string
-{
-    nextRequest()->actingAs($account)->postJson('/api/tables', ['table_key' => 'contact'])->assertSuccessful();
-
-    return (string) nextRequest()->actingAs($account)->postJson('/api/entries', ['table_key' => 'contact', 'name' => 'Ada'])->assertSuccessful()->json('id');
-}
-
 // Every route of the Files library, with input it accepts.
-function filesRoutes(string $file, string $entry): array
+function filesRoutes(string $file): array
 {
     $one = ['file_ids' => [$file]];
 
@@ -41,20 +34,14 @@ function filesRoutes(string $file, string $entry): array
         ['GET', "/api/files/{$file}/passages", []],
         ['GET', "/api/files/{$file}/pages/1", []],
         ['GET', "/api/files/{$file}/content", []],
-        ['PUT', "/api/files/{$file}/entries/{$entry}", []],
-        ['DELETE', "/api/files/{$file}/entries/{$entry}", []],
-        ['GET', "/api/entries/{$entry}/files", []],
-        ['PUT', "/api/entries/{$entry}/sources/name", ['file_id' => $file, 'passage_id' => '1']],
-        ['DELETE', "/api/entries/{$entry}/sources/name", []],
     ];
 }
 
 it('refuses every Files route to an account without an active personal space', function (Closure $account) {
     $account = $account();
     $file = LibraryFile::factory()->create()->id;
-    $entry = makeEntry($account);
 
-    $answers = collect(filesRoutes($file, $entry))
+    $answers = collect(filesRoutes($file))
         ->mapWithKeys(fn (array $route) => ["{$route[0]} {$route[1]}" => nextRequest()->actingAs($account)->json(...$route)->status()]);
 
     expect($answers->reject(fn (int $status) => $status === 403)->all())->toBe([]);
@@ -75,14 +62,12 @@ it('refuses an upload whose account lost its personal space after the ticket was
     expect(LibraryFile::query()->count())->toBe(0);
 });
 
-it('keeps each user\'s files to themselves: another user can neither read, download, change nor link them', function () {
+it('keeps each user\'s files to themselves: another user can neither read, download nor change them', function () {
     $owner = User::factory()->withSpace()->create();
     $other = User::factory()->withSpace()->create();
     $file = LibraryFile::factory()->ownedBy($owner)->create(['name' => 'contract.pdf']);
     DB::table('file_chunks')->insert(['file_id' => $file->id, 'ordinal' => 0, 'text' => 'The signed contract.']);
     DB::table('file_pages')->insert(['file_id' => $file->id, 'number' => 1, 'width' => 100, 'height' => 100]);
-    $entry = makeEntry($other);
-    $passage = (string) DB::table('file_chunks')->where('file_id', $file->id)->value('id');
 
     $tries = [
         ['GET', "/api/files/{$file->id}", []],
@@ -93,20 +78,42 @@ it('keeps each user\'s files to themselves: another user can neither read, downl
         ['PATCH', "/api/files/{$file->id}", ['name' => 'mine.pdf']],
         ['PATCH', '/api/files/bulk', ['file_ids' => [$file->id], 'add_tags' => ['mine']]],
         ['POST', '/api/files/trash', ['file_ids' => [$file->id]]],
-        ['PUT', "/api/files/{$file->id}/entries/{$entry}", []],
-        ['PUT', "/api/entries/{$entry}/sources/name", ['file_id' => $file->id, 'passage_id' => $passage]],
     ];
     $answers = collect($tries)->mapWithKeys(fn (array $try) => ["{$try[0]} {$try[1]}" => nextRequest()->actingAs($other)->json(...$try)->status()]);
 
     expect($answers->reject(fn (int $status) => $status === 404)->all())->toBe([]);
     nextRequest()->actingAs($other)->getJson('/api/files')->assertOk()->assertJsonPath('data', []);
-    nextRequest()->actingAs($other)->getJson("/api/entries/{$entry}/files")->assertOk()->assertJsonPath('files', []);
 
-    // Nothing changed for the owner, who still reads and links their file.
+    // Nothing changed for the owner, who still reads their file.
     nextRequest()->actingAs($owner)->getJson("/api/files/{$file->id}")->assertOk()
-        ->assertJsonPath('name', 'contract.pdf')->assertJsonPath('tags', [])->assertJsonPath('trashed_at', null)->assertJsonPath('entries', []);
+        ->assertJsonPath('name', 'contract.pdf')->assertJsonPath('tags', [])->assertJsonPath('trashed_at', null);
     nextRequest()->actingAs($owner)->getJson("/api/files/{$file->id}/passages")->assertOk()->assertJsonPath('data.0.text', 'The signed contract.');
-    nextRequest()->actingAs($owner)->putJson("/api/files/{$file->id}/entries/{$entry}")->assertNoContent();
-    nextRequest()->actingAs($owner)->getJson("/api/entries/{$entry}/files")->assertOk()->assertJsonPath('files.0.id', $file->id);
-    nextRequest()->actingAs($other)->getJson("/api/entries/{$entry}/files")->assertOk()->assertJsonPath('files', []);
+});
+
+it('shows a file and its search hits without entries or value sources', function () {
+    // The search runs on words alone when the indexer cannot embed the query.
+    Http::fake(fn () => Http::response(null, 422));
+    $owner = User::factory()->withSpace()->create();
+    $file = LibraryFile::factory()->ownedBy($owner)->create(['name' => 'contract.pdf']);
+    DB::table('file_chunks')->insert(['file_id' => $file->id, 'ordinal' => 0, 'text' => 'The signed contract.']);
+
+    $detail = $this->actingAs($owner)->getJson("/api/files/{$file->id}")->assertOk()->assertJsonPath('id', $file->id)->json();
+    $found = nextRequest()->actingAs($owner)->postJson('/api/files/search', ['query' => 'contract'])->assertOk()
+        ->assertJsonPath('files.0.file.id', $file->id)->assertJsonPath('files.0.hits.0.text', 'The signed contract.')->json('files.0');
+
+    expect($detail)->not->toHaveKeys(['entries', 'value_sources'])
+        ->and($found['file'])->not->toHaveKey('entries')
+        ->and($found['hits'][0])->not->toHaveKey('value_source');
+});
+
+it('reads a file over MCP without entries or value sources', function () {
+    config(['files.disk.secret' => 'secret']);
+    $user = User::factory()->withSpace()->create();
+    $file = LibraryFile::factory()->ownedBy($user)->create();
+    Passport::actingAs($user, ['mcp:use']);
+
+    $read = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_file', 'arguments' => ['file_id' => $file->id]]])
+        ->assertOk()->assertJsonPath('result.structuredContent.result.id', $file->id)->json('result.structuredContent.result');
+
+    expect($read)->not->toHaveKeys(['entries', 'value_sources']);
 });

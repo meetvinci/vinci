@@ -1,0 +1,6 @@
+{
+  "data_try_again": "Erneut versuchen",
+  "data_problem_reason": "{failed} Der Server meldet: {reason}",
+  "data_problem_signed_out": "{failed} Du bist abgemeldet. Melde dich erneut an.",
+  "data_problem_unreachable": "{failed} Der Server hat nicht geantwortet."
+}

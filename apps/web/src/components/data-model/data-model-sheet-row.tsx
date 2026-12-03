@@ -1,59 +1,68 @@
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@repo/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@repo/ui/dropdown-menu';
 import { TableCell, TableRow } from '@repo/ui/table';
+import { Link } from '@tanstack/react-router';
 import { match } from 'ts-pattern';
-import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelProblem } from '@/services/data-model/data-model.utils';
+import { dataModelTitleOf } from '@/services/data-model/data-model-title.utils';
+import { dataModelCanEdit, dataModelFieldName } from '@/services/data-model/data-model.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
 import IconArchive from '~icons/lucide/archive';
 import IconArchiveRestore from '~icons/lucide/archive-restore';
 import IconEllipsis from '~icons/lucide/ellipsis';
 import IconPanelRight from '~icons/lucide/panel-right';
+import IconTrash from '~icons/lucide/trash-2';
 import IconAlert from '~icons/lucide/triangle-alert';
 import IconX from '~icons/lucide/x';
 import IconSpinner from '~icons/svg-spinners/90-ring-with-bg';
 import { DataModelCell } from './data-model-cell';
-import { DataModelRecordLink } from './data-model-record-link';
 import type * as DataModelTypes from '@/types/data-model.types';
-import type { DataEntry, DataTableDetail } from '@repo/contracts/universal';
+import type { DataEntry, DataField, DataTable } from '@repo/contracts/universal';
 
 interface DataModelSheetRowProps {
-  table: DataTableDetail
+  table: DataTable
+  tables: DataTable[]
+  columns: DataField[]
   entry: DataEntry
+  entryKey: string
   activeColumn: string | null
   idPrefix: string
+  isOpen: boolean
   failures: DataModelTypes.DataModelEntryFailure[]
   editing: DataModelTypes.DataModelCellEditing | null
-  isReadOnly: boolean
-  isSaving: boolean
-  isOpen: boolean
+  state: 'draft' | 'saving' | 'active' | 'archived' | 'locked'
+  canArchive: boolean
   onDone: (step?: DataModelTypes.DataModelCellStep) => void
-  onCommit: (commit: DataModelTypes.DataModelEntryCommit) => void
+  onCommit: DataModelTypes.DataModelCommit
   onArchive: () => void
-  onRestore: () => void
+  onUnarchive: () => void
   onDiscard: () => void
   onRetry: (failure: DataModelTypes.DataModelEntryFailure) => void
 }
 
 export function DataModelSheetRow({
   table,
+  tables,
+  columns,
   entry,
+  entryKey,
   activeColumn,
   idPrefix,
+  isOpen,
   failures,
   editing,
-  isReadOnly,
-  isSaving,
-  isOpen,
+  state,
+  canArchive,
   ...actions
 }: DataModelSheetRowProps) {
-  const columns = [null, ...table.fields];
+  const name = dataModelTitleOf({
+    table,
+    tables,
+    entry,
+  });
 
-  const state = match({ entry, isSaving })
-    .with({ isSaving: true }, () => 'saving' as const)
-    .with({ entry: { id: DATA_MODEL.draftId } }, () => 'draft' as const)
-    .with({ entry: { deleted_at: null } }, () => 'active' as const)
-    .otherwise(() => 'archived' as const);
+  const isNew = state === 'draft' || state === 'saving';
+  const canOpen = state === 'active' || state === 'archived';
 
   return (
     <TableRow selected={isOpen}>
@@ -74,12 +83,13 @@ export function DataModelSheetRow({
                 <IconX />
               </Button>
             ))
+            .with('locked', () => null)
             .otherwise((kind) => (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={(
                     <Button
-                      aria-label={m.data_model_entry_actions({ name: entry.name })}
+                      aria-label={m.data_model_entry_actions({ name })}
                       size="icon-xs"
                       tabIndex={-1}
                       variant="quiet"
@@ -93,52 +103,85 @@ export function DataModelSheetRow({
                   arrow={false}
                   className="w-44"
                 >
-                  {kind === 'archived' ? (
-                    <DropdownMenuItem onClick={actions.onRestore}>
+                  {canArchive && kind === 'archived' ? (
+                    <DropdownMenuItem onClick={actions.onUnarchive}>
                       <IconArchiveRestore />
-                      {m.data_model_entry_restore()}
+                      {m.data_model_entry_unarchive()}
                     </DropdownMenuItem>
-                  ) : (
+                  ) : null}
+                  {canArchive && kind === 'active' ? (
                     <DropdownMenuItem onClick={actions.onArchive}>
                       <IconArchive />
                       {m.data_model_entry_archive()}
                     </DropdownMenuItem>
-                  )}
+                  ) : null}
+                  {canArchive ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem
+                    render={(
+                      <Link
+                        search
+                        params={{ tableKey: table.table, entryKey }}
+                        to="/data-model/$tableKey/entries/$entryKey/delete"
+                      />
+                    )}
+                  >
+                    <IconTrash />
+                    {m.data_model_entry_delete()}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ))}
         </div>
       </TableCell>
-      {columns.map((field) => {
-        const column = field?.field_key ?? DATA_MODEL.nameColumn;
-        const isActive = activeColumn === column;
+      {columns.map((field, index) => {
+        const isActive = activeColumn === field.field;
         const isEditing = isActive && editing !== null;
-        const failure = failures.find((candidate) => candidate.keys.includes(column));
+        const failure = failures.find((candidate) => candidate.column === field.field);
 
         const problem = failure && m.data_model_cell_failed({
-          problem: dataModelProblem({ error: failure.error, failed: m.data_model_record_field_failed({ field: field?.label ?? m.data_model_name() }) }),
+          problem: dataRequestProblem({ error: failure.error, failed: m.data_model_entry_save_failed({ field: dataModelFieldName(field) }) }),
         });
 
         return (
           <TableCell
-            className={field ? undefined : 'left-10'}
-            id={`${idPrefix}-${column}`}
-            key={column}
-            pinned={!field}
+            className={index === 0 ? 'left-10' : undefined}
+            id={`${idPrefix}-${field.field}`}
+            key={field.field}
+            pinned={index === 0}
           >
             <div className="flex min-w-0 items-center">
               <div className="min-w-0 flex-1">
                 <DataModelCell
                   entry={entry}
+                  entryKey={entryKey}
                   field={field}
                   isActive={isActive}
                   isEditing={isEditing}
-                  isReadOnly={isReadOnly}
+                  isReadOnly={state === 'saving' || !dataModelCanEdit(field, isNew)}
                   seed={isActive ? editing?.seed : undefined}
                   onCommit={actions.onCommit}
                   onDone={actions.onDone}
                 />
               </div>
+              {index === 0 && canOpen && !isEditing ? (
+                <Button
+                  aria-label={m.data_model_record_open({ name })}
+                  className="mr-1 shrink-0"
+                  render={(
+                    <Link
+                      search
+                      params={{ tableKey: table.table, entryKey }}
+                      to="/data-model/$tableKey/entries/$entryKey"
+                    />
+                  )}
+                  size="icon-xs"
+                  tabIndex={-1}
+                  title={m.data_model_record_open({ name })}
+                  variant="quiet"
+                >
+                  <IconPanelRight />
+                </Button>
+              ) : null}
               {failure && !isEditing ? (
                 <Button
                   aria-label={problem}
@@ -150,25 +193,6 @@ export function DataModelSheetRow({
                   onClick={() => actions.onRetry(failure)}
                 >
                   <IconAlert />
-                </Button>
-              ) : null}
-              {!field && (state === 'active' || state === 'archived') && !isEditing ? (
-                <Button
-                  aria-label={m.data_model_record_open({ name: entry.name })}
-                  className="mr-1 shrink-0"
-                  render={(
-                    <DataModelRecordLink
-                      entryId={entry.id}
-                      tableKey={table.table_key}
-                      view="panel"
-                    />
-                  )}
-                  size="icon-xs"
-                  tabIndex={-1}
-                  title={m.data_model_record_open({ name: entry.name })}
-                  variant="quiet"
-                >
-                  <IconPanelRight />
                 </Button>
               ) : null}
             </div>

@@ -1,17 +1,20 @@
 import { cn } from '@repo/ui/cn';
 import { match } from 'ts-pattern';
 import IconBox from '~icons/lucide/box';
+import IconBraces from '~icons/lucide/braces';
 import IconBriefcase from '~icons/lucide/briefcase';
 import IconBuilding from '~icons/lucide/building-2';
 import IconCalendar from '~icons/lucide/calendar';
 import IconCalendarClock from '~icons/lucide/calendar-clock';
 import IconCircleDot from '~icons/lucide/circle-dot';
+import IconDecimal from '~icons/lucide/decimals-arrow-right';
 import IconFile from '~icons/lucide/file-text';
 import IconFolder from '~icons/lucide/folder';
 import IconHash from '~icons/lucide/hash';
 import IconHeart from '~icons/lucide/heart';
 import IconLink from '~icons/lucide/link';
 import IconList from '~icons/lucide/list';
+import IconListTree from '~icons/lucide/list-tree';
 import IconMail from '~icons/lucide/mail';
 import IconPin from '~icons/lucide/map-pin';
 import IconPhone from '~icons/lucide/phone';
@@ -20,6 +23,7 @@ import IconCart from '~icons/lucide/shopping-cart';
 import IconSquareCheck from '~icons/lucide/square-check';
 import IconStar from '~icons/lucide/star';
 import IconTag from '~icons/lucide/tag';
+import IconLongText from '~icons/lucide/text';
 import IconText from '~icons/lucide/type';
 import IconUser from '~icons/lucide/user';
 import IconWaypoints from '~icons/lucide/waypoints';
@@ -59,32 +63,32 @@ interface DataModelIconKindProps {
 export function DataModelIconKind({ kind, className }: DataModelIconKindProps) {
   return match(kind)
     .with('text', () => <IconText aria-hidden="true" className={className} />)
-    .with('number', () => <IconHash aria-hidden="true" className={className} />)
+    .with('long_text', () => <IconLongText aria-hidden="true" className={className} />)
+    .with('integer', () => <IconHash aria-hidden="true" className={className} />)
+    .with('decimal', () => <IconDecimal aria-hidden="true" className={className} />)
     .with('boolean', () => <IconSquareCheck aria-hidden="true" className={className} />)
     .with('date', () => <IconCalendar aria-hidden="true" className={className} />)
     .with('datetime', () => <IconCalendarClock aria-hidden="true" className={className} />)
-    .with('url', () => <IconLink aria-hidden="true" className={className} />)
     .with('select', () => <IconCircleDot aria-hidden="true" className={className} />)
     .with('multi_select', () => <IconList aria-hidden="true" className={className} />)
-    .with('relation', () => <IconWaypoints aria-hidden="true" className={className} />)
+    .with('link', () => <IconLink aria-hidden="true" className={className} />)
+    .with('list', () => <IconListTree aria-hidden="true" className={className} />)
+    .with('many', () => <IconWaypoints aria-hidden="true" className={className} />)
+    .with('other', () => <IconBraces aria-hidden="true" className={className} />)
     .exhaustive();
 }
 
 interface DataModelIconDotProps {
-  color: string | undefined
+  color: string | null
   className?: string
 }
 
 export function DataModelIconDot({ color, className }: DataModelIconDotProps) {
-  const tone = match(color)
-    .with('red', () => 'bg-red-500')
-    .with('orange', () => 'bg-orange-500')
-    .with('yellow', () => 'bg-yellow-500')
-    .with('green', () => 'bg-green-500')
-    .with('blue', () => 'bg-blue-500')
-    .with('purple', () => 'bg-purple-500')
-    .with('pink', () => 'bg-pink-500')
-    .otherwise(() => 'bg-zinc-400');
-
-  return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone, className)} />;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('size-2 shrink-0 rounded-full bg-zinc-400', className)}
+      style={color ? { backgroundColor: color } : undefined}
+    />
+  );
 }

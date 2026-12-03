@@ -2,10 +2,13 @@ import { m } from '@repo/i18n/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@repo/ui/dialog';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { dataModelTableQuery, dataModelTableUpdate } from '@/services/data-model/data-model.client';
+import { useState } from 'react';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataModelSchemaQuery, dataModelTableUpdate } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { DataModelProblem } from './data-model-problem';
+import { dataModelTableRenamed } from '@/services/data-model/data-model.utils';
 import { DataModelTableForm } from './data-model-table-form';
+import { DataModelTableTemplate } from './data-model-table-template';
 
 interface DataModelTableSettingsProps {
   tableKey: string
@@ -13,11 +16,13 @@ interface DataModelTableSettingsProps {
 }
 
 export function DataModelTableSettings({ tableKey, onOpenChange }: DataModelTableSettingsProps) {
-  const table = useQuery(dataModelTableQuery({ tableKey }));
+  const schema = useQuery(dataModelSchemaQuery());
+  const table = schema.data?.tables.find((item) => item.table === tableKey);
+  const [template, setTemplate] = useState<string | null>(null);
 
   const update = useMutation({
     mutationFn: dataModelTableUpdate,
-    meta: { invalidates: [[...DATA_MODEL.queryKey, 'tables'], [...DATA_MODEL.queryKey, 'schema']] },
+    meta: { invalidates: [[...DATA_MODEL.schemaKey]] },
     onSuccess: () => onOpenChange(false),
   });
 
@@ -28,34 +33,49 @@ export function DataModelTableSettings({ tableKey, onOpenChange }: DataModelTabl
           <DialogTitle>{m.data_model_table_settings()}</DialogTitle>
           <DialogDescription>{m.data_model_table_settings_hint()}</DialogDescription>
         </DialogHeader>
-        {table.isPending ? <Skeleton className="h-40 w-full" /> : null}
-        {table.isError ? (
-          <DataModelProblem
-            error={table.error}
+        {schema.isPending ? <Skeleton className="h-40 w-full" /> : null}
+        {schema.isError ? (
+          <DataProblem
+            error={schema.error}
             failed={m.data_model_table_load_failed()}
-            onRetry={() => void table.refetch()}
+            onRetry={() => void schema.refetch()}
           />
         ) : null}
-        {table.isSuccess ? (
+        {schema.isSuccess && !table ? <p className="text-sm text-foreground">{m.data_model_table_missing()}</p> : null}
+        {table ? (
           <DataModelTableForm
             isPending={update.isPending}
             problem={update.isError ? (
-              <DataModelProblem
+              <DataProblem
                 error={update.error}
                 failed={m.data_model_table_save_failed()}
                 variant="inline"
               />
             ) : null}
             submitLabel={m.data_model_save()}
-            table={table.data}
+            table={table}
             onCancel={() => onOpenChange(false)}
-            onSubmit={(input) => update.mutate({
+            onSubmit={({ singular, plural, icon, note }) => update.mutate({
               tableKey,
-              label: input.label === table.data.label ? undefined : input.label,
-              plural_label: input.plural_label === table.data.plural_label ? undefined : input.plural_label,
-              icon: input.icon === (table.data.icon ?? 'folder') ? undefined : input.icon,
+              meta: {
+                icon,
+                note: note || null,
+                display_template: (template ?? table.meta?.display_template ?? '').trim() || null,
+                translations: dataModelTableRenamed({
+                  translations: table.meta?.translations ?? null,
+                  singular,
+                  plural,
+                }),
+              },
             })}
-          />
+          >
+            <DataModelTableTemplate
+              table={table}
+              tables={schema.data?.tables ?? []}
+              value={template ?? table.meta?.display_template ?? ''}
+              onChange={setTemplate}
+            />
+          </DataModelTableForm>
         ) : null}
       </DialogContent>
     </Dialog>

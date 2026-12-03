@@ -28,12 +28,6 @@ export const fileCover = z.object({
   height: z.number(),
 });
 
-export const fileEntry = z.object({
-  entry_id: z.number(),
-  name: z.string(),
-  table_label: z.string(),
-});
-
 export const fileItem = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -50,7 +44,6 @@ export const fileItem = z.object({
   source: fileSource.nullable(),
   trashed_at: z.string().nullable(),
   created_at: z.string(),
-  entries: z.array(fileEntry),
   cover: fileCover.nullable(),
 });
 
@@ -96,32 +89,8 @@ export const filePassagePage = z.object({
   next_page: z.number().nullable(),
 });
 
-export const fileValueSource = z.object({
-  id: filePassageId,
-  entry_id: z.number(),
-  entry_name: z.string(),
-  table_key: z.string(),
-  field_key: z.string(),
-  field_label: z.string(),
-  value: z.json(),
-  value_label: z.string(),
-  file_id: z.uuid(),
-  passage_id: filePassageId.nullable(),
-  page: z.number().nullable(),
-  quote: z.string(),
-  bot_name: z.string().nullable(),
-  created_at: z.string(),
-});
-
 export const fileDetail = fileItem.extend({
-  entries: z.array(fileEntry.extend({ table_key: z.string(), icon: z.string().nullable() })),
-  value_sources: z.array(fileValueSource),
   similar: z.array(fileItem),
-});
-
-export const fileEntryFiles = z.object({
-  files: z.array(fileItem),
-  value_sources: z.array(fileValueSource),
 });
 
 export const fileMark = z.object({
@@ -138,7 +107,6 @@ export const fileHit = filePassage.extend({
   ranges: z.array(z.tuple([z.number(), z.number()])),
   marks: z.array(fileMark),
   context: z.array(filePassage),
-  value_source: fileValueSource.nullable(),
 });
 
 export const fileSearchResult = z.object({
@@ -209,11 +177,7 @@ export type FileSummary = z.infer<typeof fileSummary>;
 
 export type FilePassage = z.infer<typeof filePassage>;
 
-export type FileValueSource = z.infer<typeof fileValueSource>;
-
 export type FileDetail = z.infer<typeof fileDetail>;
-
-export type FileEntryFiles = z.infer<typeof fileEntryFiles>;
 
 export type FileMark = z.infer<typeof fileMark>;
 

@@ -1,24 +1,25 @@
 import { m } from '@repo/i18n/client';
 import { Skeleton } from '@repo/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
-import { dataModelTableQuery } from '@/services/data-model/data-model.client';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelIsMissing } from '@/services/data-model/data-model.utils';
-import { DataModelProblem } from './data-model-problem';
 import { DataModelSheetGrid } from './data-model-sheet-grid';
 import { DataModelTableMissing } from './data-model-table-missing';
 import type { DataSheetSearch } from '@repo/contracts/universal';
 
 interface DataModelSheetProps {
   tableKey: string
+  openKey: string | undefined
   search: DataSheetSearch
   onSearch: (search: DataSheetSearch) => void
 }
 
-export function DataModelSheet({ tableKey, search, onSearch }: DataModelSheetProps) {
-  const table = useQuery(dataModelTableQuery({ tableKey }));
+export function DataModelSheet({ tableKey, openKey, search, onSearch }: DataModelSheetProps) {
+  const schema = useQuery(dataModelSchemaQuery());
+  const table = schema.data?.tables.find((item) => item.table === tableKey);
 
-  if (table.isPending) {
+  if (schema.isPending) {
     return (
       <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
@@ -43,21 +44,27 @@ export function DataModelSheet({ tableKey, search, onSearch }: DataModelSheetPro
     );
   }
 
-  if (table.isError) {
-    return dataModelIsMissing(table.error) ? <DataModelTableMissing /> : (
-      <DataModelProblem
-        error={table.error}
+  if (schema.isError) {
+    return (
+      <DataProblem
+        error={schema.error}
         failed={m.data_model_table_load_failed()}
-        onRetry={() => void table.refetch()}
+        onRetry={() => void schema.refetch()}
       />
     );
+  }
+
+  if (!table || DATA_MODEL.declaredTables.some((key) => key === tableKey)) {
+    return <DataModelTableMissing />;
   }
 
   return (
     <DataModelSheetGrid
       key={tableKey}
+      openKey={openKey}
       search={search}
-      table={table.data}
+      table={table}
+      tables={schema.data.tables}
       onSearch={onSearch}
     />
   );

@@ -1,20 +1,27 @@
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@repo/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@repo/ui/dropdown-menu';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@repo/ui/input-group';
+import { toasty } from '@repo/ui/sonner';
+import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { dataModelFieldUpdate } from '@/services/data-model/data-model.client';
+import { DATA_MODEL } from '@/services/data-model/data-model.constants';
+import { dataModelFieldName, dataModelHiddenFields, dataModelTableName } from '@/services/data-model/data-model.utils';
+import { dataRequestProblem } from '@/services/data-request/data-request.utils';
 import IconArchive from '~icons/lucide/archive';
 import IconChevronDown from '~icons/lucide/chevron-down';
+import IconEye from '~icons/lucide/eye';
 import IconPlus from '~icons/lucide/plus';
 import IconSearch from '~icons/lucide/search';
 import IconSettings from '~icons/lucide/settings-2';
 import IconTrash from '~icons/lucide/trash-2';
 import IconX from '~icons/lucide/x';
 import { DataModelIconTable } from './data-model-icon';
-import type { DataSheetSearch, DataTableDetail } from '@repo/contracts/universal';
+import type { DataSheetSearch, DataTable } from '@repo/contracts/universal';
 
 interface DataModelSheetToolbarProps {
-  table: DataTableDetail
+  table: DataTable
   search: DataSheetSearch
   query: string
   onSearch: (search: DataSheetSearch) => void
@@ -24,6 +31,14 @@ interface DataModelSheetToolbarProps {
 
 export function DataModelSheetToolbar({ table, search, query, onSearch, onQuery, onNew }: DataModelSheetToolbarProps) {
   const isArchived = search.archived === true;
+  const hasArchive = Boolean(table.meta?.archive_field);
+  const hidden = dataModelHiddenFields(table);
+
+  const show = useMutation({
+    mutationFn: dataModelFieldUpdate,
+    meta: { invalidates: [[...DATA_MODEL.queryKey]] },
+    onError: (error) => toasty(dataRequestProblem({ error, failed: m.data_model_field_save_failed() }), '⚠️'),
+  });
 
   return (
     <div className="flex h-11 shrink-0 items-center gap-1.5 border-b pr-3 pl-2">
@@ -38,20 +53,20 @@ export function DataModelSheetToolbar({ table, search, query, onSearch, onQuery,
             />
           )}
         >
-          <DataModelIconTable className="size-4 shrink-0 text-muted-foreground" icon={table.icon} />
-          <span className="truncate text-sm font-semibold text-foreground">{table.plural_label}</span>
+          <DataModelIconTable className="size-4 shrink-0 text-muted-foreground" icon={table.meta?.icon ?? null} />
+          <span className="truncate text-sm font-semibold text-foreground">{dataModelTableName({ table, isPlural: true })}</span>
           <IconChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
           arrow={false}
-          className="w-52"
+          className="w-56"
         >
           <DropdownMenuItem
             render={(
               <Link
                 search
-                params={{ tableKey: table.table_key }}
+                params={{ tableKey: table.table }}
                 to="/data-model/$tableKey/settings"
               />
             )}
@@ -59,12 +74,33 @@ export function DataModelSheetToolbar({ table, search, query, onSearch, onQuery,
             <IconSettings />
             {m.data_model_table_settings()}
           </DropdownMenuItem>
+          {hidden.length > 0 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{m.data_model_fields_hidden()}</DropdownMenuLabel>
+                {hidden.map((field) => (
+                  <DropdownMenuItem
+                    key={field.field}
+                    onClick={() => show.mutate({
+                      tableKey: table.table,
+                      fieldKey: field.field,
+                      meta: { hidden: false },
+                    })}
+                  >
+                    <IconEye />
+                    {m.data_model_field_show({ field: dataModelFieldName(field) })}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             render={(
               <Link
                 search
-                params={{ tableKey: table.table_key }}
+                params={{ tableKey: table.table }}
                 to="/data-model/$tableKey/delete"
               />
             )}
@@ -104,17 +140,19 @@ export function DataModelSheetToolbar({ table, search, query, onSearch, onQuery,
           </InputGroupAddon>
         ) : null}
       </InputGroup>
-      <Button
-        aria-label={isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}
-        aria-pressed={isArchived}
-        size="sm"
-        title={isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}
-        variant="outline"
-        onClick={() => onSearch({ ...search, archived: isArchived ? undefined : true })}
-      >
-        <IconArchive />
-        <span className="max-lg:hidden">{isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}</span>
-      </Button>
+      {hasArchive ? (
+        <Button
+          aria-label={isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}
+          aria-pressed={isArchived}
+          size="sm"
+          title={isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}
+          variant="outline"
+          onClick={() => onSearch({ ...search, archived: isArchived ? undefined : true })}
+        >
+          <IconArchive />
+          <span className="max-lg:hidden">{isArchived ? m.data_model_archived_hide() : m.data_model_archived_show()}</span>
+        </Button>
+      ) : null}
       {isArchived ? null : (
         <Button
           aria-label={m.data_model_entry_new()}

@@ -1,0 +1,6 @@
+{
+  "data_try_again": "Réessayer",
+  "data_problem_reason": "{failed} Le serveur a répondu : {reason}",
+  "data_problem_signed_out": "{failed} Vous êtes déconnecté. Reconnectez-vous.",
+  "data_problem_unreachable": "{failed} Le serveur n’a pas répondu."
+}

@@ -1,14 +1,26 @@
+import type { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import type * as UniversalTypes from '@repo/contracts/universal';
 import type { QueryKey } from '@tanstack/react-query';
-import type { z } from 'zod';
 
-export interface DataModelRequest<T extends z.ZodType> {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  path: string;
-  body?: object;
-  schema: T;
-  signal?: AbortSignal;
-}
+export type DataModelNewKind = typeof DATA_MODEL.kinds[number];
+
+export type DataModelRelationKind = typeof DATA_MODEL.relationKinds[number];
+
+export type DataModelKind = DataModelNewKind | DataModelRelationKind | 'other';
+
+export type DataModelOnDelete = typeof DATA_MODEL.onDelete[number];
+
+export type DataModelEntryView = 'panel' | 'page';
+
+export type DataModelPrimaryKey = typeof DATA_MODEL.primaryKeys[number];
+
+export type DataModelOptionalField = typeof DATA_MODEL.optionalFields[number];
+
+export type DataModelValue = UniversalTypes.DataEntry[string];
+
+export type DataModelEntryData = Record<string, DataModelValue>;
+
+export type DataModelCommit = (data: DataModelEntryData, shown?: DataModelEntryData) => void;
 
 export interface DataModelTableParams {
   tableKey: string;
@@ -18,142 +30,88 @@ export interface DataModelFieldParams extends DataModelTableParams {
   fieldKey: string;
 }
 
-export interface DataModelReorderParams extends DataModelTableParams {
+export interface DataModelEntryParams extends DataModelTableParams {
+  entryKey: string;
+}
+
+export interface DataModelSheetParams {
+  table: UniversalTypes.DataTable;
+  search: UniversalTypes.DataSheetSearch;
+  fields: string[];
+}
+
+export interface DataModelChoice {
+  text: string;
+  value: string;
+  color: string | null;
+}
+
+export interface DataModelColumnInput {
+  is_nullable?: boolean | undefined;
+  default_value?: DataModelValue | undefined;
+  max_length?: number | undefined;
+  is_unique?: boolean | undefined;
+}
+
+export interface DataModelFieldMetaInput {
+  interface?: string;
+  options?: { choices: DataModelChoice[] } | undefined;
+  note?: string | null | undefined;
+  translations?: UniversalTypes.DataFieldName[] | undefined;
+  hidden?: boolean | undefined;
+  readonly?: boolean | undefined;
+}
+
+export interface DataModelFieldBody {
+  field: string;
+  type: UniversalTypes.DataFieldType;
+  schema?: DataModelColumnInput;
+  meta?: DataModelFieldMetaInput;
+}
+
+export interface DataModelTableMetaInput {
+  icon?: string;
+  note?: string | null;
+  translations?: UniversalTypes.DataTableName[];
+  display_template?: string | null;
+}
+
+export interface DataModelTableCreate {
+  table: string;
+  primary_key: { field: string; type: DataModelPrimaryKey };
+  meta: DataModelTableMetaInput;
+  fields: DataModelFieldBody[];
+  optional_fields: Partial<Record<DataModelOptionalField, string>>;
+}
+
+export interface DataModelTableUpdate extends DataModelTableParams {
+  meta: DataModelTableMetaInput;
+}
+
+export interface DataModelFieldCreate extends DataModelTableParams {
+  body: DataModelFieldBody;
+}
+
+export interface DataModelFieldUpdate extends DataModelFieldParams {
+  schema?: DataModelColumnInput;
+  meta?: DataModelFieldMetaInput;
+}
+
+export interface DataModelFieldsReorder extends DataModelTableParams {
   fieldKeys: string[];
 }
 
-export interface DataModelEntryParams {
-  entryId: number;
+export interface DataModelEntryCreate extends DataModelTableParams {
+  fields: string[];
+  data: DataModelEntryData;
 }
 
-export interface DataModelEntriesParams extends DataModelTableParams {
-  state?: 'active' | 'archived' | 'all';
-  name?: string;
-  sort?: string;
-  order?: 'asc' | 'desc';
+export interface DataModelEntryUpdate extends DataModelEntryParams {
+  fields: string[];
+  data: DataModelEntryData;
 }
 
-export type DataModelTableInput = Partial<Omit<UniversalTypes.DataTable, 'table_key'>>;
-
-export interface DataModelTableCreate extends DataModelTableInput, Pick<UniversalTypes.DataTable, 'table_key'> {}
-
-export type DataModelRelationField = Extract<UniversalTypes.DataField, { kind: 'relation' }>;
-
-export type DataModelChoiceField = Extract<UniversalTypes.DataField, { kind: 'select' | 'multi_select' }>;
-
-export type DataModelKind = UniversalTypes.DataField['kind'];
-
-export type DataModelValue = UniversalTypes.DataEntry['values'][string];
-
-export type DataModelLinks = UniversalTypes.DataEntry['related'][string];
-
-export interface DataModelFieldInput extends Partial<Pick<UniversalTypes.DataField, 'label' | 'required' | 'unique'>> {
-  settings?: DataModelRelationField['settings'] | DataModelChoiceField['settings'];
-}
-
-export interface DataModelFieldUpdate extends DataModelFieldParams, Partial<Pick<UniversalTypes.DataField, 'label' | 'required' | 'unique'>> {
-  options?: Omit<DataModelListMerge<UniversalTypes.DataOption>, 'current'>;
-}
-
-export interface DataModelFieldCreate extends DataModelFieldInput, Pick<UniversalTypes.DataField, 'field_key' | 'kind'> {}
-
-export type DataModelEntryInput = Partial<Pick<UniversalTypes.DataEntry, 'name' | 'values' | 'related'>>;
-
-export interface DataModelBatchOperation {
-  op: string;
-  ref: string;
-  args: object;
-}
-
-export interface DataModelBatchParams {
-  idempotencyKey: string;
-  operations: DataModelBatchOperation[];
-}
-
-export interface DataModelEntryWaiter {
-  resolve: (entry: UniversalTypes.DataEntry) => void;
-  reject: (error: Error) => void;
-}
-
-export interface DataModelEntryMove {
-  entryId: number;
-  fieldKey: string;
-}
-
-export interface DataModelEntryCommit {
-  patch: DataModelEntryInput;
-  moves?: DataModelEntryMove[];
-}
-
-export interface DataModelEntryEdit extends DataModelEntryCommit {
-  entry: UniversalTypes.DataEntry;
-  fields: UniversalTypes.DataField[];
-  idempotencyKey: string;
-}
-
-export interface DataModelEntryDraft extends Required<DataModelEntryInput> {
-  moves: DataModelEntryMove[];
-}
-
-export interface DataModelEntryLink {
-  entry: UniversalTypes.DataEntry;
-  field: DataModelRelationField;
-}
-
-export interface DataModelEntryNew {
-  table: UniversalTypes.DataTableDetail;
-  draft: DataModelEntryDraft;
-  link?: DataModelEntryLink;
-  idempotencyKey: string;
-}
-
-export interface DataModelEntryFailure {
-  entry: UniversalTypes.DataEntry
-  id: number;
-  keys: string[];
-  commit: DataModelEntryCommit;
-  error: Error;
-}
-
-export interface DataModelEntryAttemptParams {
-  mutationId: number;
-}
-
-export interface DataModelEntryAttempt {
-  entry: UniversalTypes.DataEntry
-  id: number;
-  idempotencyKey: string;
-  status: 'idle' | 'pending' | 'success' | 'error';
-  error: Error | null;
-  commit: DataModelEntryCommit;
-}
-
-export type DataModelEntryStatus = 'idle' | 'saving' | 'saved' | 'failed';
-
-export type DataModelRecordView = 'panel' | 'page';
-
-export interface DataModelRecordTarget extends DataModelTableParams, DataModelEntryParams {
-  view: DataModelRecordView;
-  replace?: boolean;
-}
-
-export interface DataModelTextDraftParams {
-  initial: string;
-  onCommit: (text: string) => boolean;
-}
-
-export interface DataModelSheetParams extends DataModelTableParams {
-  search: UniversalTypes.DataSheetSearch;
-}
-
-export interface DataModelFieldEntry {
-  entry: UniversalTypes.DataEntry;
-  field: UniversalTypes.DataField;
-}
-
-export interface DataModelEntryChange {
-  tableKey: string;
-  entryId: number;
+export interface DataModelEntryChange extends DataModelEntryParams {
   change: (entry: UniversalTypes.DataEntry) => UniversalTypes.DataEntry;
 }
 
@@ -162,88 +120,191 @@ export interface DataModelEntryAddition {
   entry: UniversalTypes.DataEntry;
 }
 
-export interface DataModelEntryRemoval {
-  tableKey: string;
-  entryId: number;
+export interface DataModelEntryEdit {
+  table: UniversalTypes.DataTable;
+  entry: UniversalTypes.DataEntry;
+  data: DataModelEntryData;
+  shown?: DataModelEntryData | undefined;
 }
 
-export interface DataModelEntryPatch {
+export interface DataModelEntryFailure {
+  entryKey: string;
+  column: string;
+  data: DataModelEntryData;
+  error: Error;
+}
+
+export interface DataModelEntryRow {
+  table: UniversalTypes.DataTable;
   entry: UniversalTypes.DataEntry;
-  patch: DataModelEntryInput;
+}
+
+export interface DataModelSchemaTable {
+  table: UniversalTypes.DataTable;
+  tables: UniversalTypes.DataTable[];
+}
+
+export interface DataModelSchemaField {
+  field: UniversalTypes.DataField;
+  tables: UniversalTypes.DataTable[];
+}
+
+export interface DataModelTitleParams extends DataModelSchemaTable {
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelPathParams extends DataModelSchemaTable {
+  path: string;
+  depth: number;
+}
+
+export interface DataModelPathTextParams extends DataModelTitleParams {
+  path: string;
+}
+
+export interface DataModelReadParams extends DataModelSchemaTable {
+  fields: UniversalTypes.DataField[];
+}
+
+export interface DataModelLinkedParams extends DataModelSchemaField {
+  value: DataModelValue | undefined;
+}
+
+export interface DataModelLinked {
+  key: string;
+  removeKey: DataModelValue;
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelRelationTarget {
+  table: UniversalTypes.DataTable;
+  kind: DataModelRelationKind;
+  linkField: string | null;
+  junctionKey: string | null;
+}
+
+export interface DataModelLinkChange {
+  target: DataModelRelationTarget;
+  field: UniversalTypes.DataField;
+  linked: DataModelLinked[];
+}
+
+export interface DataModelLinkAdd extends DataModelLinkChange {
+  entry: UniversalTypes.DataEntry;
+}
+
+export interface DataModelLinkRemove extends DataModelLinkChange {
+  item: DataModelLinked;
+}
+
+export interface DataModelLinkCreate {
+  target: DataModelRelationTarget;
+  field: UniversalTypes.DataField;
+  data: DataModelEntryData;
+}
+
+export interface DataModelEntryWrite {
+  data: DataModelEntryData;
+  shown?: DataModelEntryData | undefined;
+}
+
+export interface DataModelEntryQueryParams extends DataModelEntryParams {
+  fields: string[];
+}
+
+export interface DataModelPickerQueryParams extends DataModelTableParams {
+  fields: string[];
+  query: string;
+}
+
+export interface DataModelEntryTarget extends DataModelEntryParams {
+  view: DataModelEntryView;
+}
+
+export interface DataModelRelationCreate {
+  kind: 'm2o' | 'o2m' | 'm2m';
+  table: string;
+  field: string;
+  related_table: string;
+  reverse_field?: string | undefined;
+  related_field?: string | undefined;
+  schema?: { is_nullable: boolean } | undefined;
+  meta: DataModelFieldMetaInput;
+}
+
+export interface DataModelRelationDraft {
+  kind: DataModelRelationKind;
+  target: string;
+  name: string;
+  hasReverse: boolean;
+  reverseName: string;
+  isRequired: boolean;
+}
+
+export interface DataModelRelationBodyParams {
+  table: UniversalTypes.DataTable;
+  tables: UniversalTypes.DataTable[];
+  draft: DataModelRelationDraft;
+}
+
+export interface DataModelRelationUpdate extends DataModelFieldParams {
+  schema?: { on_delete: DataModelOnDelete } | undefined;
+  meta?: { one_field?: string | null; one_deselect_action?: UniversalTypes.DataDeselectAction } | undefined;
+}
+
+export interface DataModelRelationSettings {
+  hasReverse: boolean;
+  reverseName: string;
+  onDelete: DataModelOnDelete | null;
+  deselect: UniversalTypes.DataDeselectAction | null;
+}
+
+export interface DataModelRelationInfo extends DataModelRelationTarget {
+  reverseKey: string | null;
+  patch: DataModelFieldParams | null;
+  settings: DataModelRelationSettings;
+}
+
+export interface DataModelRelationInfoParams extends DataModelSchemaField {
+  relations: UniversalTypes.DataRelation[];
+}
+
+export interface DataModelRelationChangesParams {
+  info: DataModelRelationInfo;
+  draft: DataModelRelationSettings;
+}
+
+export interface DataModelFieldEntry {
+  field: UniversalTypes.DataField;
+  entry: UniversalTypes.DataEntry;
 }
 
 export interface DataModelCellRef {
-  entryId: number;
+  entryKey: string;
   column: string;
 }
 
 export type DataModelCellStep = 'down' | 'next' | 'previous';
 
-export interface DataModelProblemParams {
-  error: Error | null;
-  failed: string;
+export interface DataModelCellEditing {
+  seed?: string;
 }
 
 export interface DataModelKeyParams {
   label: string;
   taken: string[];
   fallback: string;
+  max: number;
 }
 
-export interface DataModelValueTextParams {
-  kind: DataModelKind;
+export interface DataModelValueParams {
+  field: UniversalTypes.DataField;
   value: DataModelValue | undefined;
 }
 
 export interface DataModelValueParseParams {
-  kind: DataModelKind;
+  field: UniversalTypes.DataField;
   text: string;
-}
-
-export interface DataModelReverseParams {
-  field: DataModelRelationField;
-  target: UniversalTypes.DataTableDetail | undefined;
-}
-
-export interface DataModelMissingParams {
-  fields: UniversalTypes.DataField[];
-  draft: DataModelEntryDraft;
-}
-
-export interface DataModelRelationDraft {
-  targetKey: string;
-  label: string;
-  reverseLabel: string;
-  many: boolean;
-  reverseMany: boolean;
-  required: boolean;
-}
-
-export interface DataModelRelationCreate extends DataModelRelationDraft {
-  table: UniversalTypes.DataTableDetail;
-  target: UniversalTypes.DataTableDetail;
-  tables: UniversalTypes.DataTableDetail[];
-}
-
-export interface DataModelFieldRemoval extends DataModelFieldParams {
-  pair: DataModelFieldParams | null;
-  idempotencyKey: string;
-}
-
-export interface DataModelTableRemoval extends DataModelTableParams {
-  fields: DataModelFieldParams[];
-  idempotencyKey: string;
-}
-
-export interface DataModelCellEditing {
-  seed?: string;
-}
-
-export interface DataModelEntryDraftParams {
-  table: UniversalTypes.DataTableDetail;
-  listKey?: QueryKey;
-  link?: DataModelEntryLink;
-  onCreated: (entry: UniversalTypes.DataEntry, step?: DataModelCellStep) => void;
 }
 
 export interface DataModelSwapParams<T> {
@@ -252,39 +313,76 @@ export interface DataModelSwapParams<T> {
   other: number;
 }
 
-export interface DataModelLinkParams extends DataModelEntryParams {
-  field: DataModelRelationField
-  linkedIds: number[]
-  page?: number
+export interface DataModelChoiceAdd {
+  choices: DataModelChoice[];
+  text: string;
 }
 
-export interface DataModelRetryParams {
-  current: UniversalTypes.DataEntry
-  failure: DataModelEntryFailure
+export interface DataModelEntryDraftParams {
+  table: UniversalTypes.DataTable;
+  listKey: QueryKey;
+  fields: string[];
+  onCreated: (entryKey: string, step?: DataModelCellStep) => void;
 }
 
-export interface DataModelListMerge<T> {
-  before: T[]
-  after: T[]
-  current: T[]
+export interface DataModelTableNameParams {
+  table: UniversalTypes.DataTable;
+  isPlural: boolean;
 }
 
-export interface DataModelOptionAdd {
-  options: UniversalTypes.DataOption[]
-  label: string
+export interface DataModelTableRename {
+  translations: UniversalTypes.DataTableName[] | null;
+  singular: string;
+  plural: string;
 }
 
-export interface DataModelEntryPrune {
-  dismissed: number[]
+export interface DataModelFieldRename {
+  translations: UniversalTypes.DataFieldName[] | null;
+  name: string;
 }
 
-export interface DataModelEntriesRefresh {
-  tableKeys?: string[]
-  busyTables: string[]
-  busyIds: number[]
+export interface DataModelTableFormInput {
+  singular: string;
+  plural: string;
+  icon: string;
+  note: string;
 }
 
-export interface DataModelFrozen<T> {
-  signature: string
-  variables: T
+export interface DataModelTableOptions {
+  primaryKey: DataModelPrimaryKey;
+  optional: DataModelOptionalField[];
+}
+
+export interface DataModelFieldColumn {
+  isRequired: boolean;
+  isUnique: boolean;
+  defaultText: string;
+  maxLength: number;
+}
+
+export interface DataModelDefaultParams {
+  kind: DataModelKind;
+  text: string;
+}
+
+export interface DataModelFieldDraft {
+  name: string;
+  note: string;
+  column: DataModelFieldColumn;
+  isHidden: boolean;
+  isReadOnly: boolean;
+  choices: DataModelChoice[];
+}
+
+export interface DataModelFieldBodyParams {
+  table: UniversalTypes.DataTable;
+  kind: DataModelKind;
+  draft: DataModelFieldDraft;
+}
+
+export interface DataModelFieldChangesParams {
+  field: UniversalTypes.DataField;
+  kind: DataModelKind;
+  draft: DataModelFieldDraft;
+  initial: DataModelFieldDraft;
 }

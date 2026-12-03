@@ -66,15 +66,6 @@ function FilesSearchViewerRoute() {
         }
       }}
       onTrash={(file) => {
-        if (file.entries.length > 0) {
-          void navigate({
-            to: '/library/search/$fileId/move-to-trash',
-            params: { fileId },
-            search: true,
-          });
-          return;
-        }
-
         trash.mutate([file]);
         leave();
       }}

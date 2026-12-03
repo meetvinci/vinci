@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 class FileSearch extends Controller
 {
     public const OPERATIONS = [
-        ['search_files', self::class, 'find', '', 'query! tag kind added_after added_before limit', 'Search what your saved files say, by word and by meaning at once. Put words in double quotes to find only passages with exactly those words. Passages with the words come first (closeness words), then by meaning. Each result has the passage_id for set_value_source, its text and where it stands (page, slide, sheet or time_start_ms). A file found by its name or a tag alone has no passage.'],
+        ['search_files', self::class, 'find', '', 'query! tag kind added_after added_before limit', 'Search what your saved files say, by word and by meaning at once. Put words in double quotes to find only passages with exactly those words. Passages with the words come first (closeness words), then by meaning. Each result has its passage_id, its text and where it stands (page, slide, sheet or time_start_ms). A file found by its name or a tag alone has no passage.'],
     ];
 
     // Where Granite's cosine scores sit: unrelated text still reaches 0.78.
@@ -178,12 +178,10 @@ class FileSearch extends Controller
 
     private function present(Collection $hits, Collection $files): array
     {
-        $sources = collect($hits->isEmpty() ? [] : ValueSources::current(fn ($q) => $q->whereIn('s.chunk_id', $hits->pluck('id'))))->groupBy('passage_id');
         $around = $this->around($hits);
 
         return $hits->keyBy('id')->map(fn ($hit) => Files::passage($hit) + ['closeness' => $hit->closeness, 'score' => round($hit->score, 4), 'ranges' => $hit->ranges,
-            'marks' => self::marks(json_decode($hit->boxes), $hit->ranges), 'context' => self::context($hit, $around),
-            'value_source' => $sources->get($hit->id)[0] ?? null])->all();
+            'marks' => self::marks(json_decode($hit->boxes), $hit->ranges), 'context' => self::context($hit, $around)])->all();
     }
 
     // One box per line of each range.

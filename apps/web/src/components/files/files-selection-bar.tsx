@@ -1,6 +1,5 @@
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
-import { useNavigate } from '@tanstack/react-router';
 import { useFilesEdit } from '@/hooks/use-files-edit';
 import { useFilesTrash } from '@/hooks/use-files-trash';
 import { FILES } from '@/services/files/files.constants';
@@ -18,19 +17,9 @@ interface FilesSelectionBarProps {
 }
 
 export function FilesSelectionBar({ files, onClear }: FilesSelectionBarProps) {
-  const navigate = useNavigate();
   const { download, isDownloading } = useFilesEdit();
   const { trash } = useFilesTrash();
   const isTooMany = files.length > FILES.bulkMax;
-
-  const remove = () => {
-    if (files.some((file) => file.entries.length > 0)) {
-      void navigate({ to: '/library/move-to-trash', search: (previous) => ({ ...previous, files: files.map((file) => file.id) }) });
-      return;
-    }
-
-    trash.mutate(files);
-  };
 
   return (
     <div
@@ -62,7 +51,7 @@ export function FilesSelectionBar({ files, onClear }: FilesSelectionBarProps) {
           <Button
             size="xs"
             variant="outline"
-            onClick={remove}
+            onClick={() => trash.mutate(files)}
           >
             <IconTrash />
             <span className="max-sm:sr-only">{m.files_trash_move()}</span>

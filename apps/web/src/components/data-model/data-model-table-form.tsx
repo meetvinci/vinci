@@ -3,11 +3,13 @@ import { Button } from '@repo/ui/button';
 import { ButtonLoading } from '@repo/ui/button-loading';
 import { Input } from '@repo/ui/input';
 import { Label } from '@repo/ui/label';
+import { Textarea } from '@repo/ui/textarea';
 import { useId, useState } from 'react';
 import { match } from 'ts-pattern';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
+import { dataModelTableName, dataModelTranslation } from '@/services/data-model/data-model.utils';
 import { DataModelIconTable } from './data-model-icon';
-import type { DataModelTableInput } from '@/types/data-model.types';
+import type { DataModelTableFormInput } from '@/types/data-model.types';
 import type { DataTable } from '@repo/contracts/universal';
 import type { ReactNode } from 'react';
 
@@ -16,18 +18,19 @@ interface DataModelTableFormProps {
   submitLabel: string
   isPending: boolean
   problem: ReactNode
-  onSubmit: (input: Required<DataModelTableInput>) => void
+  children?: ReactNode
+  onSubmit: (input: DataModelTableFormInput) => void
   onCancel?: () => void
 }
 
-export function DataModelTableForm({ table, submitLabel, isPending, problem, onSubmit, onCancel }: DataModelTableFormProps) {
+export function DataModelTableForm({ table, submitLabel, isPending, problem, children, onSubmit, onCancel }: DataModelTableFormProps) {
   const id = useId();
-  const [label, setLabel] = useState(table?.label ?? '');
-  const [plural, setPlural] = useState(table?.plural_label ?? '');
-  const [icon, setIcon] = useState(table?.icon ?? 'folder');
-  const name = label.trim();
-  const pluralName = plural.trim();
-  const isValid = name !== '' && pluralName !== '';
+  const names = dataModelTranslation(table?.meta?.translations);
+  const [singular, setSingular] = useState(names?.singular ?? (table ? dataModelTableName({ table, isPlural: false }) : ''));
+  const [plural, setPlural] = useState(names?.plural ?? (table ? dataModelTableName({ table, isPlural: true }) : ''));
+  const [icon, setIcon] = useState(table?.meta?.icon ?? 'folder');
+  const [note, setNote] = useState(table?.meta?.note ?? '');
+  const isValid = singular.trim() !== '' && plural.trim() !== '';
 
   const iconLabel = (item: string) => match(item)
     .with('user', () => m.data_model_icon_user())
@@ -55,24 +58,25 @@ export function DataModelTableForm({ table, submitLabel, isPending, problem, onS
 
         if (isValid) {
           onSubmit({
-            label: name,
-            plural_label: pluralName,
+            singular: singular.trim(),
+            plural: plural.trim(),
             icon,
+            note: note.trim(),
           });
         }
       }}
     >
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={isPending}>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-label`}>{m.data_model_table_label()}</Label>
+          <Label htmlFor={`${id}-singular`}>{m.data_model_table_label()}</Label>
           <Input
             required
             autoComplete="off"
-            id={`${id}-label`}
+            id={`${id}-singular`}
             maxLength={DATA_MODEL.nameMax}
             placeholder={m.data_model_table_label_placeholder()}
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
+            value={singular}
+            onChange={(event) => setSingular(event.target.value)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -105,7 +109,18 @@ export function DataModelTableForm({ table, submitLabel, isPending, problem, onS
             ))}
           </div>
         </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor={`${id}-note`}>{m.data_model_note()}</Label>
+          <Textarea
+            id={`${id}-note`}
+            placeholder={m.data_model_table_note_placeholder()}
+            rows={2}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </div>
       </fieldset>
+      {children}
       {problem}
       <div className="flex items-center justify-end gap-2">
         {onCancel ? (

@@ -4,7 +4,7 @@ import { McpConnectionClosedError } from '@earendil-works/pi-mcp';
 import * as m from '@repo/i18n/messages';
 import { match, P } from 'ts-pattern';
 import { mcpContent } from './mcp-content.utils';
-import { mcpUploadCall, mcpUploadSource } from './mcp-upload.utils';
+import { mcpUploadCall } from './mcp-upload.utils';
 import { MCP } from './mcp.constants';
 import { mcpToolName } from './mcp.utils';
 import type { McpConnection, McpContentTarget } from '../../types/mcp.types';
@@ -39,7 +39,6 @@ export function mcpTools(connection: McpConnection, server: string, tools: Tool[
 
         const result = await match({ isDataServer: target.isDataServer === true, name: tool.name })
           .with({ isDataServer: true, name: 'upload_file' }, () => mcpUploadCall(connection, target, call))
-          .with({ isDataServer: true, name: 'set_value_source' }, async ({ name }) => connection.client.callTool(name, { ...args, source: { ...await mcpUploadSource(target, call) } }, options))
           .otherwise(({ name }) => connection.client.callTool(name, args, options));
 
         const diagnostics = match(result._meta?.[MCP.truncatedMeta])

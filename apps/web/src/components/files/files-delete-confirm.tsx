@@ -1,7 +1,7 @@
 import { m } from '@repo/i18n/client';
 import { ConfirmationDialog } from '@repo/ui/alert-dialog';
 import { useMutation } from '@tanstack/react-query';
-import { DataModelProblem } from '@/components/data-model/data-model-problem';
+import { DataProblem } from '@/components/data/data-problem';
 import { useFilesLibrary } from '@/hooks/use-files-library';
 import { filesRemove } from '@/services/files/files.client';
 import { FILES } from '@/services/files/files.constants';
@@ -27,7 +27,7 @@ export function FilesDeleteConfirm({ fileIds, onOpenChange }: FilesDeleteConfirm
       canConfirm={files.length > 0}
       confirmLabel={m.files_delete()}
       details={remove.isError ? (
-        <DataModelProblem
+        <DataProblem
           error={remove.error}
           failed={m.files_delete_failed()}
           variant="inline"

@@ -2,7 +2,8 @@ import { m } from '@repo/i18n/client';
 import * as Sidebar from '@repo/ui/sidebar';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useMatch, useParams } from '@tanstack/react-router';
-import { dataModelTablesQuery } from '@/services/data-model/data-model.client';
+import { dataModelSchemaQuery } from '@/services/data-model/data-model.client';
+import { dataModelTableName, dataModelTables } from '@/services/data-model/data-model.utils';
 import IconDatabase from '~icons/lucide/database';
 import IconPlus from '~icons/lucide/plus';
 import { DataModelIconTable } from './data-model-icon';
@@ -12,7 +13,7 @@ export function DataModelSidebar() {
   const isOpen = useMatch({ from: '/_chat/data-model', shouldThrow: false }) !== undefined;
   const isCreating = useMatch({ from: '/_chat/data-model/create', shouldThrow: false }) !== undefined;
   const { tableKey } = useParams({ strict: false });
-  const tables = useQuery({ ...dataModelTablesQuery(), enabled: isOpen });
+  const schema = useQuery({ ...dataModelSchemaQuery(), enabled: isOpen });
   const isRoot = isOpen && !isCreating && tableKey === undefined;
 
   return (
@@ -30,21 +31,21 @@ export function DataModelSidebar() {
           </Sidebar.SidebarMenuButton>
           {isOpen ? (
             <Sidebar.SidebarMenuSub>
-              {tables.isPending ? <Sidebar.SidebarMenuSubItem><Sidebar.SidebarMenuSkeleton /></Sidebar.SidebarMenuSubItem> : null}
-              {tables.data?.map((table) => (
-                <Sidebar.SidebarMenuSubItem key={table.table_key}>
+              {schema.isPending ? <Sidebar.SidebarMenuSubItem><Sidebar.SidebarMenuSkeleton /></Sidebar.SidebarMenuSubItem> : null}
+              {dataModelTables(schema.data?.tables ?? []).map((table) => (
+                <Sidebar.SidebarMenuSubItem key={table.table}>
                   <Sidebar.SidebarMenuSubButton
-                    isActive={tableKey === table.table_key}
+                    isActive={tableKey === table.table}
                     render={(
                       <Link
-                        params={{ tableKey: table.table_key }}
+                        params={{ tableKey: table.table }}
                         to="/data-model/$tableKey"
                         onClick={() => setOpenMobile(false)}
                       />
                     )}
                   >
-                    <DataModelIconTable icon={table.icon} />
-                    <span>{table.plural_label}</span>
+                    <DataModelIconTable icon={table.meta?.icon ?? null} />
+                    <span>{dataModelTableName({ table, isPlural: true })}</span>
                   </Sidebar.SidebarMenuSubButton>
                 </Sidebar.SidebarMenuSubItem>
               ))}

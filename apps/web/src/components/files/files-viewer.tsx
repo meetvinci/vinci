@@ -7,8 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { match, P } from 'ts-pattern';
-import { DataModelProblem } from '@/components/data-model/data-model-problem';
-import { dataModelIsMissing } from '@/services/data-model/data-model.utils';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataRequestIsMissing } from '@/services/data-request/data-request.utils';
 import { filesDetailQuery } from '@/services/files/files.client';
 import IconArrowLeft from '~icons/lucide/arrow-left';
 import IconPrevious from '~icons/lucide/chevron-left';
@@ -130,14 +130,13 @@ export function FilesViewer(props: FilesViewerProps) {
             <aside aria-label={m.files_details()} className={cn('overflow-y-auto p-4 lg:w-88 lg:shrink-0 lg:border-l', isDetails ? 'max-lg:flex-1' : 'max-lg:hidden')}>
               <FilesDetails
                 file={data}
-                onPassage={onPassage}
                 onSearch={onSearch}
                 onTrash={() => onTrash(data)}
               />
             </aside>
           </div>
         ))
-        .with({ error: P.when(dataModelIsMissing) }, () => (
+        .with({ error: P.when(dataRequestIsMissing) }, () => (
           <div className="flex flex-col items-start gap-2 p-4">
             <p className="text-sm text-foreground">{m.files_missing()}</p>
             <Button
@@ -148,7 +147,7 @@ export function FilesViewer(props: FilesViewerProps) {
           </div>
         ))
         .with({ error: P.nonNullable }, ({ error, refetch }) => (
-          <DataModelProblem
+          <DataProblem
             error={error}
             failed={m.files_load_one_failed()}
             onRetry={() => void refetch()}

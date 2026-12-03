@@ -2,13 +2,13 @@ import { Input } from '@repo/ui/input';
 import { Textarea } from '@repo/ui/textarea';
 import { useEffect, useRef, useState } from 'react';
 import { match } from 'ts-pattern';
-import { DATA_MODEL } from '@/services/data-model/data-model.constants';
 import type * as DataModelTypes from '@/types/data-model.types';
 import type { KeyboardEvent } from 'react';
 
 interface DataModelCellInputProps {
-  kind: DataModelTypes.DataModelKind | null
+  kind: DataModelTypes.DataModelKind
   label: string
+  maxLength?: number
   initial: string
   layout: 'grid' | 'row'
   seed?: string
@@ -16,8 +16,9 @@ interface DataModelCellInputProps {
   onDone: (step?: DataModelTypes.DataModelCellStep) => void
 }
 
-export function DataModelCellInput({ kind, label, initial, layout, seed, onCommit, onDone }: DataModelCellInputProps) {
-  const isLong = kind === 'text' && initial.includes('\n');
+export function DataModelCellInput({ kind, label, maxLength, initial, layout, seed, onCommit, onDone }: DataModelCellInputProps) {
+  const isLong = kind === 'long_text' || (kind === 'text' && initial.includes('\n'));
+  const isNumber = kind === 'integer' || kind === 'decimal';
 
   const typed = match({
     kind,
@@ -25,7 +26,8 @@ export function DataModelCellInput({ kind, label, initial, layout, seed, onCommi
     isLong,
   })
     .with({ kind: 'date' }, { kind: 'datetime' }, { isLong: true }, () => undefined)
-    .with({ kind: 'number' }, () => (/^[\d.-]$/u.test(seed ?? '') ? seed : undefined))
+    .with({ kind: 'integer' }, () => (/^[\d-]$/u.test(seed ?? '') ? seed : undefined))
+    .with({ kind: 'decimal' }, () => (/^[\d.,-]$/u.test(seed ?? '') ? seed : undefined))
     .otherwise(() => seed);
 
   const [text, setText] = useState(typed ?? initial);
@@ -80,6 +82,7 @@ export function DataModelCellInput({ kind, label, initial, layout, seed, onCommi
       <Textarea
         aria-label={label}
         autoComplete="off"
+        maxLength={maxLength}
         ref={area}
         rows={1}
         value={text}
@@ -97,12 +100,12 @@ export function DataModelCellInput({ kind, label, initial, layout, seed, onCommi
     <Input
       aria-label={label}
       autoComplete="off"
-      inputMode={match(kind).with('url', () => 'url' as const).with('number', () => 'decimal' as const).otherwise(() => undefined)}
-      maxLength={kind === null ? DATA_MODEL.nameMax : undefined}
+      inputMode={match(kind).with('integer', () => 'numeric' as const).with('decimal', () => 'decimal' as const).otherwise(() => undefined)}
+      maxLength={maxLength}
       ref={input}
       type={type}
       value={text}
-      variant={kind === 'number' && layout === 'grid' ? 'cell-end' : 'cell'}
+      variant={isNumber && layout === 'grid' ? 'cell-end' : 'cell'}
       onBlur={() => finish()}
       onChange={(event) => setText(event.target.value)}
       onClick={(event) => event.stopPropagation()}

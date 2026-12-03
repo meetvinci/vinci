@@ -13,7 +13,7 @@ export function DataModelPage({ children }: DataModelPageProps) {
 
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (queryClient.isMutating({ mutationKey: DATA_MODEL.queryKey }) > 0) {
+      if (queryClient.isMutating({ mutationKey: DATA_MODEL.editKey }) > 0) {
         event.preventDefault();
       }
     };

@@ -1,439 +1,235 @@
-import { dataEntry, dataEntryPage, dataField, dataFields, dataRemoved, dataTableDetail, dataTableReads, dataTables } from '@repo/contracts/universal';
-import { Errors } from '@repo/errors/universal';
+import { dataEntryAnswer, dataEntryPage, dataFieldAnswer, dataFieldsAnswer, dataRelationAnswer, dataRelationsAnswer, dataRemoved, dataSchema, dataTableAnswer } from '@repo/contracts/universal';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { match, P } from 'ts-pattern';
+import { dataRequest, dataRequestShouldRetry } from '@/services/data-request/data-request.utils';
 import { DATA_MODEL } from './data-model.constants';
-import { dataModelBatchWrite, dataModelEntryFailures, dataModelEntryLoad, dataModelLinkIds, dataModelListMerged, dataModelOptionsMerged, dataModelRelationFields, dataModelRequest, dataModelRetry, dataModelValueLinks, dataModelValueOptions } from './data-model.utils';
+import { dataModelArchiveFilter, dataModelEntryKey, dataModelEntryPath, dataModelFieldsParam } from './data-model.utils';
 import type * as DataModelTypes from '@/types/data-model.types';
-import type { DataEntry, DataEntryPage, DataTableDetail } from '@repo/contracts/universal';
-import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
-
-export function dataModelEntriesKey({ tableKey }: DataModelTypes.DataModelTableParams): QueryKey {
-  return [...DATA_MODEL.queryKey, 'entries', tableKey];
-}
-
-export function dataModelTablesQuery() {
-  return queryOptions({
-    queryKey: [...DATA_MODEL.queryKey, 'tables'],
-    queryFn: ({ signal }) => dataModelRequest({
-      method: 'GET',
-      path: 'tables',
-      schema: dataTables,
-      signal,
-    }),
-    retry: dataModelRetry,
-  });
-}
+import type { DataEntry, DataEntryPage } from '@repo/contracts/universal';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 export function dataModelSchemaQuery() {
   return queryOptions({
-    queryKey: [...DATA_MODEL.queryKey, 'schema'],
-    queryFn: async ({ signal }): Promise<DataTableDetail[]> => {
-      const tables = await dataModelRequest({
-        method: 'GET',
-        path: 'tables',
-        schema: dataTables,
-        signal,
+    queryKey: DATA_MODEL.schemaKey,
+    queryFn: async ({ signal }) => (await dataRequest({
+      method: 'GET',
+      path: 'schema',
+      schema: dataSchema,
+      signal,
+    })).data,
+    retry: dataRequestShouldRetry,
+  });
+}
+
+export function dataModelEntriesKey({ tableKey }: DataModelTypes.DataModelTableParams) {
+  return [...DATA_MODEL.entriesKey, tableKey];
+}
+
+export function dataModelSheetQuery({ table, search, fields }: DataModelTypes.DataModelSheetParams) {
+  const filter = dataModelArchiveFilter({ table, search });
+
+  return infiniteQueryOptions({
+    queryKey: [...dataModelEntriesKey({ tableKey: table.table }), { fields, search }],
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({
+        fields: fields.join(','),
+        limit: String(DATA_MODEL.pageSize),
+        offset: String(pageParam),
+        meta: 'filter_count',
       });
 
-      const starts = Array.from({ length: Math.ceil(tables.length / DATA_MODEL.batchMax) }, (_, index) => index * DATA_MODEL.batchMax);
+      if (search.sort) {
+        params.set('sort', `${search.order === 'desc' ? '-' : ''}${search.sort}`);
+      }
 
-      const reads = await Promise.all(starts.map((start) => dataModelRequest({
-        method: 'POST',
-        path: 'batch/read',
-        body: {
-          operations: tables.slice(start, start + DATA_MODEL.batchMax).map((table) => ({
-            op: 'get_table',
-            ref: table.table_key,
-            args: { table_key: table.table_key },
-          })),
-        },
-        schema: dataTableReads,
+      if (search.query) {
+        params.set('search', search.query);
+      }
+
+      if (filter) {
+        params.set('filter', JSON.stringify(filter));
+      }
+
+      return dataRequest({
+        method: 'GET',
+        path: `entries/${table.table}?${params.toString()}`,
+        schema: dataEntryPage,
         signal,
-      })));
-
-      return reads.flatMap((read) => read.results).flatMap((result) => match(result)
-        .with({ data: P.nonNullable }, ({ data }) => [data])
-        .otherwise(() => []));
+      });
     },
-    retry: dataModelRetry,
+    initialPageParam: 0,
+    getNextPageParam: (page, pages) => (page.data.length < DATA_MODEL.pageSize ? undefined : pages.reduce((sum, item) => sum + item.data.length, 0)),
+    retry: dataRequestShouldRetry,
   });
 }
 
-export function dataModelTableQuery({ tableKey }: DataModelTypes.DataModelTableParams) {
+export function dataModelEntryQueryKey({ tableKey }: DataModelTypes.DataModelTableParams) {
+  return [...DATA_MODEL.entryKey, tableKey];
+}
+
+export function dataModelEntryQuery({ tableKey, entryKey, fields }: DataModelTypes.DataModelEntryQueryParams) {
   return queryOptions({
-    queryKey: [...DATA_MODEL.queryKey, 'tables', tableKey],
-    queryFn: ({ signal }) => dataModelRequest({
+    queryKey: [...dataModelEntryQueryKey({ tableKey }), entryKey, fields],
+    queryFn: async ({ signal }) => (await dataRequest({
       method: 'GET',
-      path: `tables/${tableKey}`,
-      schema: dataTableDetail,
+      path: `${dataModelEntryPath({ tableKey, entryKey })}?${dataModelFieldsParam(fields)}`,
+      schema: dataEntryAnswer,
       signal,
-    }),
-    retry: dataModelRetry,
+    })).data,
+    retry: dataRequestShouldRetry,
   });
 }
 
-export function dataModelEntriesQuery({ tableKey, ...filter }: DataModelTypes.DataModelEntriesParams) {
-  return infiniteQueryOptions({
-    queryKey: [...dataModelEntriesKey({ tableKey }), filter],
-    queryFn: ({ pageParam, signal }) => dataModelRequest({
-      method: 'POST',
-      path: 'entries/query',
-      body: {
-        ...filter,
-        name_mode: 'contains',
-        table_key: tableKey,
-        page: pageParam,
-      },
-      schema: dataEntryPage,
-      signal,
-    }),
-    initialPageParam: 1,
-    getNextPageParam: (page) => page.next_page,
-    retry: dataModelRetry,
-  });
-}
-
-export function dataModelSheetQuery({ tableKey, search }: DataModelTypes.DataModelSheetParams) {
-  return dataModelEntriesQuery({
-    tableKey,
-    state: search.archived === true ? 'archived' : 'active',
-    name: search.query === '' ? undefined : search.query,
-    sort: search.sort,
-    order: search.order,
-  });
-}
-
-export function dataModelEntryQuery({ entryId }: DataModelTypes.DataModelEntryParams) {
+export function dataModelPickerQuery({ tableKey, fields, query }: DataModelTypes.DataModelPickerQueryParams) {
   return queryOptions({
-    queryKey: [...DATA_MODEL.queryKey, 'entry', entryId],
-    queryFn: () => dataModelEntryLoad(entryId),
-    retry: dataModelRetry,
+    queryKey: [...DATA_MODEL.pickerKey, tableKey, { fields, query }],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ fields: fields.join(','), limit: String(DATA_MODEL.pickerSize) });
+
+      if (query) {
+        params.set('search', query);
+      }
+
+      return (await dataRequest({
+        method: 'GET',
+        path: `entries/${tableKey}?${params.toString()}`,
+        schema: dataEntryPage,
+        signal,
+      })).data;
+    },
+    retry: dataRequestShouldRetry,
   });
 }
 
-export function dataModelTableCreate(body: DataModelTypes.DataModelTableCreate) {
-  return dataModelRequest({
+export async function dataModelRelationCreate(body: DataModelTypes.DataModelRelationCreate) {
+  return (await dataRequest({
+    method: 'POST',
+    path: 'relations',
+    body,
+    schema: dataRelationsAnswer,
+  })).data;
+}
+
+export async function dataModelRelationUpdate({ tableKey, fieldKey, schema, meta }: DataModelTypes.DataModelRelationUpdate) {
+  return (await dataRequest({
+    method: 'PATCH',
+    path: `relations/${tableKey}/${fieldKey}`,
+    body: { schema, meta },
+    schema: dataRelationAnswer,
+  })).data;
+}
+
+export async function dataModelTableCreate(body: DataModelTypes.DataModelTableCreate) {
+  return (await dataRequest({
     method: 'POST',
     path: 'tables',
     body,
-    schema: dataTableDetail,
-  });
+    schema: dataTableAnswer,
+  })).data;
 }
 
-export function dataModelTableUpdate({ tableKey, ...body }: DataModelTypes.DataModelTableParams & DataModelTypes.DataModelTableInput) {
-  return dataModelRequest({
+export async function dataModelTableUpdate({ tableKey, meta }: DataModelTypes.DataModelTableUpdate) {
+  return (await dataRequest({
     method: 'PATCH',
     path: `tables/${tableKey}`,
-    body,
-    schema: dataTableDetail,
-  });
+    body: { meta },
+    schema: dataTableAnswer,
+  })).data;
 }
 
-export function dataModelFieldCreate({ tableKey, ...body }: DataModelTypes.DataModelTableParams & DataModelTypes.DataModelFieldCreate) {
-  return dataModelRequest({
-    method: 'POST',
-    path: `tables/${tableKey}/fields`,
-    body,
-    schema: dataField,
-  });
-}
-
-export async function dataModelFieldUpdate({ tableKey, fieldKey, options, ...body }: DataModelTypes.DataModelFieldUpdate) {
-  const fresh = options && await dataModelRequest({
-    method: 'GET',
-    path: `tables/${tableKey}`,
-    schema: dataTableDetail,
-  });
-
-  const current = match(fresh?.fields.find((field) => field.field_key === fieldKey))
-    .with({ kind: P.union('select', 'multi_select') }, ({ settings }) => settings.options)
-    .otherwise(() => options?.before ?? []);
-
-  return dataModelRequest({
-    method: 'PATCH',
-    path: `tables/${tableKey}/fields/${fieldKey}`,
-    body: { ...body, settings: options && { options: dataModelOptionsMerged({ ...options, current }) } },
-    schema: dataField,
-  });
-}
-
-export function dataModelFieldsReorder({ tableKey, fieldKeys }: DataModelTypes.DataModelReorderParams) {
-  return dataModelRequest({
-    method: 'PUT',
-    path: `tables/${tableKey}/fields/order`,
-    body: { field_keys: fieldKeys },
-    schema: dataFields,
-  });
-}
-
-export function dataModelEntryArchive({ entryId }: DataModelTypes.DataModelEntryParams) {
-  return dataModelRequest({
+export function dataModelTableRemove({ tableKey }: DataModelTypes.DataModelTableParams) {
+  return dataRequest({
     method: 'DELETE',
-    path: `entries/${String(entryId)}`,
+    path: `tables/${tableKey}`,
     schema: dataRemoved,
   });
 }
 
-export function dataModelEntryRestore({ entryId }: DataModelTypes.DataModelEntryParams) {
-  return dataModelRequest({
+export async function dataModelFieldCreate({ tableKey, body }: DataModelTypes.DataModelFieldCreate) {
+  return (await dataRequest({
     method: 'POST',
-    path: `entries/${String(entryId)}/restore`,
-    body: {},
-    schema: dataEntry,
+    path: `fields/${tableKey}`,
+    body,
+    schema: dataFieldAnswer,
+  })).data;
+}
+
+export async function dataModelFieldUpdate({ tableKey, fieldKey, schema, meta }: DataModelTypes.DataModelFieldUpdate) {
+  return (await dataRequest({
+    method: 'PATCH',
+    path: `fields/${tableKey}/${fieldKey}`,
+    body: { schema, meta },
+    schema: dataFieldAnswer,
+  })).data;
+}
+
+export async function dataModelFieldsReorder({ tableKey, fieldKeys }: DataModelTypes.DataModelFieldsReorder) {
+  return (await dataRequest({
+    method: 'PATCH',
+    path: `fields/${tableKey}`,
+    body: fieldKeys.map((field, index) => ({ field, meta: { sort: index + 1 } })),
+    schema: dataFieldsAnswer,
+  })).data;
+}
+
+export function dataModelFieldRemove({ tableKey, fieldKey }: DataModelTypes.DataModelFieldParams) {
+  return dataRequest({
+    method: 'DELETE',
+    path: `fields/${tableKey}/${fieldKey}`,
+    schema: dataRemoved,
   });
 }
 
-export async function dataModelFieldRemove({ tableKey, fieldKey, pair, idempotencyKey }: DataModelTypes.DataModelFieldRemoval) {
-  if (!pair) {
-    return dataModelRequest({
-      method: 'DELETE',
-      path: `tables/${tableKey}/fields/${fieldKey}`,
-      schema: dataRemoved,
-    });
-  }
+export async function dataModelEntryCreate({ tableKey, fields, data }: DataModelTypes.DataModelEntryCreate) {
+  return (await dataRequest({
+    method: 'POST',
+    path: `entries/${tableKey}?${dataModelFieldsParam(fields)}`,
+    body: data,
+    schema: dataEntryAnswer,
+  })).data;
+}
 
-  await dataModelBatchWrite({
-    idempotencyKey,
-    operations: [{ tableKey, fieldKey }, pair].map((field, index) => ({
-      op: 'delete_field',
-      ref: `field${String(index)}`,
-      args: { table_key: field.tableKey, field_key: field.fieldKey },
-    })),
+export async function dataModelEntryUpdate({ fields, data, ...entry }: DataModelTypes.DataModelEntryUpdate) {
+  return (await dataRequest({
+    method: 'PATCH',
+    path: `${dataModelEntryPath(entry)}?${dataModelFieldsParam(fields)}`,
+    body: data,
+    schema: dataEntryAnswer,
+  })).data;
+}
+
+export function dataModelEntryRemove(entry: DataModelTypes.DataModelEntryParams) {
+  return dataRequest({
+    method: 'DELETE',
+    path: dataModelEntryPath(entry),
+    schema: dataRemoved,
   });
-
-  return null;
 }
 
-export async function dataModelTableRemove({ tableKey, fields, idempotencyKey }: DataModelTypes.DataModelTableRemoval) {
-  if (fields.length === 0) {
-    return dataModelRequest({
-      method: 'DELETE',
-      path: `tables/${tableKey}`,
-      schema: dataRemoved,
-    });
-  }
+export function dataModelEntryCache(queryClient: QueryClient, { tableKey, entryKey, change }: DataModelTypes.DataModelEntryChange) {
+  const table = queryClient.getQueryData(dataModelSchemaQuery().queryKey)?.tables.find((item) => item.table === tableKey);
 
-  await dataModelBatchWrite({
-    idempotencyKey,
-    operations: [
-      ...fields.map((field, index) => ({
-        op: 'delete_field',
-        ref: `field${String(index)}`,
-        args: { table_key: field.tableKey, field_key: field.fieldKey },
-      })),
-      {
-        op: 'delete_table',
-        ref: 'table',
-        args: { table_key: tableKey },
-      },
-    ],
-  });
-
-  return null;
-}
-
-export async function dataModelEntrySave({ entry, patch, fields, moves = [], idempotencyKey }: DataModelTypes.DataModelEntryEdit): Promise<DataEntry | null> {
-  const choices = fields.filter((field) => field.kind === 'multi_select' && Object.hasOwn(patch.values ?? {}, field.field_key));
-
-  const fresh = choices.length > 0 ? await dataModelRequest({
-    method: 'GET',
-    path: `entries/${String(entry.id)}`,
-    schema: dataEntry,
-  }) : entry;
-
-  const merged = choices.length > 0 ? {
-    ...patch,
-    values: {
-      ...patch.values,
-      ...Object.fromEntries(choices.map(({ field_key: key }) => [key, dataModelListMerged({
-        before: dataModelValueOptions(entry.values[key]),
-        after: dataModelValueOptions(patch.values?.[key]),
-        current: dataModelValueOptions(fresh.values[key]),
-      })])),
-    },
-  } : patch;
-
-  const lists = dataModelRelationFields(fields).filter((field) => field.settings.many && Object.hasOwn(merged.related ?? {}, field.field_key));
-
-  if (moves.length === 0 && lists.length === 0) {
-    return dataModelRequest({
-      method: 'PATCH',
-      path: `entries/${String(entry.id)}`,
-      body: merged,
-      schema: dataEntry,
-    });
-  }
-
-  const listKeys = lists.map((field) => field.field_key);
-  const related = Object.fromEntries(Object.entries(merged.related ?? {}).filter(([key]) => !listKeys.includes(key)));
-  const rest = { ...merged, related };
-  const hasRest = rest.name !== undefined || [rest.values ?? {}, related].some((part) => Object.keys(part).length > 0);
-
-  const changes = lists.map((field) => {
-    const before = dataModelValueLinks(entry.related[field.field_key]);
-    const after = dataModelValueLinks(merged.related?.[field.field_key]);
-
-    return {
-      field,
-      added: after.filter((id) => !before.includes(id)),
-      removed: before.filter((id) => !after.includes(id)),
-    };
-  });
-
-  const removedIds = await Promise.all(changes.map(({ field, removed }) => dataModelLinkIds({
-    entryId: entry.id,
-    field,
-    linkedIds: removed,
-  })));
-
-  const operations: DataModelTypes.DataModelBatchOperation[] = [
-    ...moves.map((move, index) => ({
-      op: 'update_entry',
-      ref: `move${String(index)}`,
-      args: { entry_id: move.entryId, related: { [move.fieldKey]: entry.id } },
-    })),
-    ...removedIds.flat().map((relationId) => ({
-      op: 'delete_relation',
-      ref: `unlink${String(relationId)}`,
-      args: { relation_id: relationId },
-    })),
-    ...changes.flatMap(({ field, added }) => added.map((id) => ({
-      op: 'create_relation',
-      ref: `link_${String(lists.indexOf(field))}_${String(id)}`,
-      args: {
-        label: field.settings.label,
-        from_entry_id: field.settings.direction === 'outgoing' ? entry.id : id,
-        to_entry_id: field.settings.direction === 'outgoing' ? id : entry.id,
-      },
-    }))),
-    ...(hasRest ? [{
-      op: 'update_entry',
-      ref: 'entry',
-      args: { entry_id: entry.id, ...rest },
-    }] : []),
-  ];
-
-  if (operations.length > 0) {
-    await dataModelBatchWrite({ idempotencyKey, operations });
-  }
-
-  return null;
-}
-
-export async function dataModelEntryAdd({ table, draft: { moves, ...draft }, link, idempotencyKey }: DataModelTypes.DataModelEntryNew): Promise<DataEntry> {
-  const body = { table_key: table.table_key, ...draft };
-
-  const { results } = await dataModelBatchWrite({
-    idempotencyKey,
-    operations: [
-      {
-        op: 'create_entry',
-        ref: 'entry',
-        args: body,
-      },
-      ...moves.map((move, index) => ({
-        op: 'update_entry',
-        ref: `move${String(index)}`,
-        args: { entry_id: move.entryId, related: { [move.fieldKey]: { ref: 'entry' } } },
-      })),
-      ...(link ? [{
-        op: 'create_relation',
-        ref: 'link',
-        args: {
-          label: link.field.settings.label,
-          from_entry_id: link.field.settings.direction === 'outgoing' ? link.entry.id : { ref: 'entry' },
-          to_entry_id: link.field.settings.direction === 'outgoing' ? { ref: 'entry' } : link.entry.id,
-        },
-      }] : []),
-    ],
-  });
-
-  const entryId = results.find((result) => result.ref === 'entry')?.id;
-
-  if (entryId === undefined) {
-    throw new Errors.SERVER_UNREACHABLE({ internal: 'The batch did not return the new entry' });
-  }
-
-  const dataModelEntryRead = () => dataModelRequest({
-    method: 'GET',
-    path: `entries/${String(entryId)}`,
-    schema: dataEntry,
-  });
-
-  return dataModelEntryRead().catch(dataModelEntryRead).catch(() => ({
-    ...body,
-    id: entryId,
-    deleted_at: null,
-  }));
-}
-
-export function dataModelEntryScope({ entryId }: DataModelTypes.DataModelEntryParams) {
-  return { id: `${DATA_MODEL.editKey.join(':')}:${String(entryId)}` };
-}
-
-export function dataModelEntryAttempt(
-  queryClient: QueryClient,
-  { mutationId }: DataModelTypes.DataModelEntryAttemptParams,
-): DataModelTypes.DataModelEntryAttempt[] {
-  const state = queryClient.getMutationCache().find<DataEntry | null, Error, DataModelTypes.DataModelEntryEdit>({
-    mutationKey: DATA_MODEL.editKey,
-    predicate: (mutation) => mutation.mutationId === mutationId,
-  })?.state;
-
-  return state?.variables ? [{
-    id: mutationId,
-    idempotencyKey: state.variables.idempotencyKey,
-    entry: state.variables.entry,
-    status: state.status,
-    error: state.error,
-    commit: { patch: state.variables.patch, moves: state.variables.moves },
-  }] : [];
-}
-
-export function dataModelEntryAttempts(queryClient: QueryClient): DataModelTypes.DataModelEntryAttempt[] {
-  return queryClient.getMutationCache()
-    .findAll({ mutationKey: DATA_MODEL.editKey })
-    .flatMap(({ mutationId }) => dataModelEntryAttempt(queryClient, { mutationId }));
-}
-
-export function dataModelEntryPrune(queryClient: QueryClient, { dismissed }: DataModelTypes.DataModelEntryPrune) {
-  const cache = queryClient.getMutationCache();
-  const attempts = dataModelEntryAttempts(queryClient);
-  const failed = dataModelEntryFailures(attempts).flatMap((failure) => (dismissed.includes(failure.id) ? [] : [failure.id]));
-  const settled = attempts.flatMap((attempt) => (attempt.status === 'pending' || failed.includes(attempt.id) ? [] : [attempt.id]));
-
-  for (const mutation of cache.findAll({ mutationKey: DATA_MODEL.editKey, predicate: ({ mutationId }) => settled.includes(mutationId) })) {
-    cache.remove(mutation);
-  }
-}
-
-export function dataModelEntriesRefresh(queryClient: QueryClient, { tableKeys, busyTables, busyIds }: DataModelTypes.DataModelEntriesRefresh) {
-  const cached = queryClient.getQueryCache().findAll({ queryKey: [...DATA_MODEL.queryKey, 'entries'] }).map((query) => String(query.queryKey.at(2)));
-
-  return Promise.all([
-    ...[...new Set(tableKeys ?? cached)].map((tableKey) => queryClient.invalidateQueries({
-      queryKey: dataModelEntriesKey({ tableKey }),
-      refetchType: busyTables.includes(tableKey) ? 'none' : 'active',
-    })),
-    queryClient.invalidateQueries({ queryKey: [...DATA_MODEL.queryKey, 'entry'], predicate: (query) => !busyIds.includes(Number(query.queryKey.at(2))) }),
-  ]);
-}
-
-export function dataModelEntryCache(queryClient: QueryClient, { tableKey, entryId, change }: DataModelTypes.DataModelEntryChange) {
-  queryClient.setQueriesData<InfiniteData<DataEntryPage>>({ queryKey: dataModelEntriesKey({ tableKey }) }, (list) => list && {
+  queryClient.setQueriesData<InfiniteData<DataEntryPage>>({ queryKey: dataModelEntriesKey({ tableKey }) }, (list) => list && table && {
     ...list,
-    pages: list.pages.map((page) => ({ ...page, data: page.data.map((entry) => (entry.id === entryId ? change(entry) : entry)) })),
+    pages: list.pages.map((page) => ({ ...page, data: page.data.map((entry) => (dataModelEntryKey({ table, entry }) === entryKey ? change(entry) : entry)) })),
   });
-
-  queryClient.setQueryData<DataEntry>(dataModelEntryQuery({ entryId }).queryKey, (entry) => entry && change(entry));
+  queryClient.setQueriesData<DataEntry>({ queryKey: [...dataModelEntryQueryKey({ tableKey }), entryKey] }, (entry) => entry && change(entry));
 }
 
-export function dataModelEntryDrop(queryClient: QueryClient, { tableKey, entryId }: DataModelTypes.DataModelEntryRemoval) {
-  queryClient.setQueriesData<InfiniteData<DataEntryPage>>({ queryKey: dataModelEntriesKey({ tableKey }) }, (list) => list && {
+export function dataModelEntryDrop(queryClient: QueryClient, { tableKey, entryKey }: DataModelTypes.DataModelEntryParams) {
+  const table = queryClient.getQueryData(dataModelSchemaQuery().queryKey)?.tables.find((item) => item.table === tableKey);
+
+  queryClient.setQueriesData<InfiniteData<DataEntryPage>>({ queryKey: dataModelEntriesKey({ tableKey }) }, (list) => list && table && {
     ...list,
-    pages: list.pages.map((page) => ({ ...page, data: page.data.filter((entry) => entry.id !== entryId) })),
+    pages: list.pages.map((page) => ({ ...page, data: page.data.filter((entry) => dataModelEntryKey({ table, entry }) !== entryKey) })),
   });
+}
+
+export function dataModelEntryCached(queryClient: QueryClient, { tableKey, entryKey }: DataModelTypes.DataModelEntryParams) {
+  const table = queryClient.getQueryData(dataModelSchemaQuery().queryKey)?.tables.find((item) => item.table === tableKey);
+
+  return table && queryClient.getQueriesData<InfiniteData<DataEntryPage>>({ queryKey: dataModelEntriesKey({ tableKey }) })
+    .flatMap(([, list]) => list?.pages.flatMap((page) => page.data) ?? [])
+    .find((entry) => dataModelEntryKey({ table, entry }) === entryKey);
 }
 
 export function dataModelEntryAppend(queryClient: QueryClient, { queryKey, entry }: DataModelTypes.DataModelEntryAddition) {
@@ -441,16 +237,4 @@ export function dataModelEntryAppend(queryClient: QueryClient, { queryKey, entry
     ...list,
     pages: list.pages.map((page, index) => (index === list.pages.length - 1 ? { ...page, data: [...page.data, entry] } : page)),
   });
-}
-
-export async function dataModelEntryRefresh(queryClient: QueryClient, { tableKey, entryId }: DataModelTypes.DataModelEntryRemoval) {
-  const entry = await queryClient.fetchQuery({ ...dataModelEntryQuery({ entryId }), staleTime: 0 }).catch(() => null);
-
-  if (entry) {
-    dataModelEntryCache(queryClient, {
-      tableKey,
-      entryId,
-      change: () => entry,
-    });
-  }
 }

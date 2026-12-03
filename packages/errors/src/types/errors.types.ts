@@ -48,7 +48,12 @@ export const errorSchemas = {
   DATA_REFUSED: {
     message: 'The change was refused',
     status: 422,
-    data: z.object({ status: z.number().int(), reason: z.string().nullable() }),
+    data: z.object({
+      status: z.number().int(),
+      reason: z.string().nullable(),
+      path: z.string().optional(),
+      fields: z.array(z.object({ table: z.string(), field: z.string() })).optional(),
+    }),
     reportable: false,
   },
   SANDBOX_UNAVAILABLE: {

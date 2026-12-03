@@ -2,7 +2,6 @@ import { m } from '@repo/i18n/client';
 import { cn } from '@repo/ui/cn';
 import { filesMail } from '@/services/files/files.utils';
 import { FilesMarks } from './files-marks';
-import { FilesReaderSource } from './files-reader-source';
 import type { FileDetail, FileHit, FilePassage } from '@repo/contracts/universal';
 
 interface FilesReaderPaperProps {
@@ -42,7 +41,6 @@ export function FilesReaderPaper({ file, hits, passages, passageId }: FilesReade
               text={passage.text}
             />
           </p>
-          {file.value_sources.filter((source) => source.passage_id === passage.id).map((source) => <FilesReaderSource key={source.id} source={source} />)}
         </div>
       ))}
     </div>

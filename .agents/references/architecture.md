@@ -10,7 +10,7 @@ Each daemon serves one owner and runs each bot as a persistent Pi Durable agent 
 
 Where data lives:
 
-- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry), the data model and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
+- The API's PostgreSQL: users and admins, the hub's state (pins, section modes, start sync, audit trail), each daemon's rows (`daemon_*` tables: bots, bot preferences and starts, sidebar sections, settings, devices, pairing grants, encrypted credentials, telemetry), the data model (real tables named `_<table key>`, with their `data_tables`, `data_fields` and `data_relations` rows) and the files' records. File contents go to an object store; `apps/indexer` extracts and embeds them for the API's search.
 - A user's volume: one Pi store per bot, the bots' files, avatars, `~/.agents` (shared skills, instructions, plugins) and Pi's auth store (`/data/pi`).
 
 The daemon decides most product behaviour and keeps its rows in the API: its `store` service (`packages/server/src/services/store/`) reads every table at start, serves reads from memory and writes over HTTP with the daemon's token. The API also decides some things itself: it validates every field it stores, counts wrong pairing PINs and expiry, refuses a write whose section modes are stale (412), and applies the global settings below.
@@ -34,7 +34,7 @@ flowchart TB
   end
   Server -->|"its own rows, daemon token, through the hub"| Api["apps/api<br/>PostgreSQL"]
   Runtime -->|"telemetry"| Api
-  Hub -->|"/api/* data model and files"| Api
+  Hub -->|"/api/* files and data model"| Api
   Api --> Indexer["apps/indexer"]
   Runtime --> Models["model providers"]
   Server -->|"push"| Expo["Expo push service"]
@@ -49,7 +49,7 @@ The app instance's containers and networks are drawn in the [team workspace refe
 - The hub reaches the API's `/internal/*` routes with `API_INTERNAL_TOKEN` for sessions, users, admins and its own state.
 - The hub relays three things (`apps/hub/src/core/`):
   1. Daemons to the API: a listener on port 47191 (`core-daemon.native.ts`) forwards `/internal/daemon/*`, `/internal/mcp` and `PUT /api/files/upload-content` with the daemon's own token. A daemon's network reaches only the hub.
-  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the data model and file routes to the API's `/api/*` with the session cookie.
+  2. Signed-in browsers to the API: `/hub/data/*` (`core-data.native.ts`) forwards the Files and data model routes, an allowlist of methods and paths, to the API's `/api/*` with the session cookie.
   3. The admin panel to daemons: `/admin/api/users/<id>/rpc/*` (`core-admin.native.ts`) goes to that daemon's owner socket, the owner-only Unix socket that serves the oRPC router without a device.
 - The provisioner manages containers through the Docker socket and runs `php artisan` in the API's container; it calls no API route.
 
@@ -206,6 +206,8 @@ packages/contracts/src/
 └── types/<domain>.types.ts             Zod schemas and inferred types
 ```
 
+Not every schema is part of the oRPC contract: `types/data.types.ts` holds the Zod schemas of the API's data model answers (the schema overview, tables, fields, relations, entries and entry pages) and `dataRefusal`, the API's refusal shape that Files reads too. The web app parses `/hub/data/*` answers with them; they keep only the members it reads, and Zod drops the rest.
+
 ### Other shared packages
 
 ```
@@ -228,19 +230,28 @@ The Laravel API. A `daemons` row is the unit: one per user's daemon, plus `templ
 ```
 apps/api/
 ├── routes/web.php                      login (/auth/*) and every /internal/* route for the hub and daemons
-├── routes/api.php                      the data model and files for the signed-in browser (/api/*)
+├── routes/api.php                      files and the data model's tables, fields, relations and entries for the signed-in browser (/api/*)
 ├── routes/ai.php                       the data MCP server: /mcp (OAuth) and /internal/mcp (daemon)
 ├── app/Http/Controllers/               login, session, users, admins, hub state, audit, OAuth apps
 ├── app/Http/Middleware/                InternalToken, DaemonToken, ReadSession, UsersOnly
 ├── app/DaemonStore/                    one controller per daemon table, on DB::table, plus GlobalSettings
 ├── app/Accounts/                       users, admins, daemons, sessions and tokens
-├── app/*.php                           the data model and files: tables, fields, entries, relations, files, search
-├── app/Mcp/                            the data MCP server and its tools
+├── app/*.php                           files: the library, its index and search
+├── app/DataModel/                      tables, fields, relations and entries: names, declared tables, the schema reader, the structure lock, controllers
+├── app/Mcp/                            the data MCP server: the data model's tools and, when Files is set up, the file tools
 ├── app/Models/                         Eloquent models: User, Daemon, DaemonSection, AuditEntry, StartSync, LibraryFile
 ├── app/Jobs/  app/Console/Commands/    the indexing job; vinci:* commands the provisioner and dev scripts run
 ├── database/migrations/                the schema
 └── tests/Feature/                       Pest tests of behaviour through HTTP (`bun run test:api`)
 ```
+
+The data model's tables are real PostgreSQL tables in `public`, named `_<table key>`, with real columns, keys and foreign keys. `SchemaReader` reads them from the catalog in three queries for every table at once (columns, single-column indexes, single-column foreign keys), and overlays the metadata rows of `data_tables`, `data_fields` and `data_relations`, which hold only presentation and behaviour: a `_` table or column with no row still appears, with `meta: null`. It is built once per request. `Structure` runs every structure change in one transaction under an exclusive PostgreSQL advisory lock, with its DDL and metadata rows together; reads take the shared lock. `Names` is the only place that builds a physical table, constraint or index name. `DeclaredTables` maps API keys to application tables: `users` (`id`, `name`, read-only), whose structure never changes. On the wire every table name is the API key.
+
+Relations are real foreign keys and junction tables, with `data_relations` rows as Directus writes them, keyed by the column that holds the foreign key. The reader gives each field a `Link`: a column with a foreign key (or a relation row) links to one (`m2o`); an alias field that a relation row names in `one_field` is a linked list (`o2m`) or, when that row names the junction's other column in `junction_field`, a many to many (`m2m`) through that junction. Entries code reads which table a field points at, which column holds the foreign key, the junction's two columns, `sort_field` and `one_deselect_action` from it with no further query. `POST /api/relations` makes a whole relation of one kind in one transaction (`RelationsController`, with the shared parts in `Relations`): the foreign key column takes the related primary key's type, and junction foreign keys cascade. A relation goes away with its field or table: a many to many takes its junction table and the alias on the other side, and a table takes every junction that touches it, with the many to many fields on both sides; deleting a table another table's link to one points at is refused. Every foreign key column the API makes has an index, which nested reads use. `users` may be linked to, but never gets a field.
+
+Entries are the rows of those tables, under `/api/entries/{table}` (`EntriesController`), read and written as Directus's items: every request holds the shared structure lock in one transaction, so a write applies whole or not at all. `EntryQuery` turns `fields` into a tree per relation level and `filter`, `search` and `sort` into conditions on the table as `t0` (a filter through a relation is an `EXISTS` on `t1`, and so on), looking every name up in the overview. `EntryReader` runs one query per relation level with `IN (parent keys)` and places the children in memory, at most 100 per parent in a list. `EntryWriter` writes a link to one first, then the row, then the lists (whole, or `{create, update, delete}`; a many to many is a list of junction entries), and fills the uuid, created and updated fields. `Values` checks each value against its field's type before SQL and gives each type one output format; `EntryErrors` turns what PostgreSQL still refuses into a 409 or 422 that names the field. A request body is decoded with its objects kept as objects, so `{}` and `[]` stay apart.
+
+The data MCP server gives bots and MCP clients one tool per data model action (`DataModelTool`). Each calls its route's controller method with a request built from the tool's arguments and the acting user, so it runs the route's validation, lock and transaction; a refusal becomes a tool error with the status, message and field path. `get_schema` and the structure tools answer a compact form of the schema made for a language model. The data model tools do not depend on Files being set up.
 
 ### apps/indexer
 
@@ -282,16 +293,26 @@ apps/web/
     ├── application/router.tsx  routes.ts  server.{bun,tanstack}.ts  styles.css    router, route config, servers, global styles
     ├── routes/<area>/<area>.<path>.tsx    one route file per URL, TanStack dot names
     ├── routes/handlers/handler.<name>.ts  a non-page HTTP handler
-    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, data-model, files…)
+    ├── components/<area>/<area>-<name>.tsx    feature components of one area (admin, rooms, files, data-model…)
     ├── services/<domain>/<domain>.{client,utils,constants}.ts    web-only queries, helpers and constants
     ├── hooks/  context/  lib/  types/  web-only hooks, contexts, helpers and types
 ```
 
 Shared primitives live in `packages/ui`. Screens a link can target are routes (`application/routes.ts`); most dialogs are child routes closed with `useDialogNavigation`.
 
+Files and the data model call the API through the hub's `/hub/data/*`, not over RPC, with helpers they share: `services/data-request/data-request.utils.ts` (`dataRequest` sends JSON with the XSRF header, parses the answer with a `@repo/contracts` schema and turns a 404, 409, 413 or 422 into `Errors.DATA_REFUSED` with the API's message, the first error's path and the fields to delete first; plus the retry, missing and problem-text helpers), its types in `types/data.types.ts`, `components/data/data-problem.tsx` and `data-more.tsx`, and the `data_*` copy in `data.json`. Both sections show in the sidebar only when the hub answers the team query (`useTeam().isTeam`).
+
+The Data model section (`/data-model`):
+
+- Routes in `routes/data-model/`: the index opens the first table or an empty state; `create` makes a table; `$tableKey` is the sheet with an `<Outlet />` beside it for its children: `settings`, `delete`, `fields/create`, `fields/$fieldKey/edit` and `delete`, and three siblings for an entry: `entries/$entryKey` (the panel beside the sheet), `entries/$entryKey/full` (the full page) and `entries/$entryKey/delete`.
+- `services/data-model/data-model.client.ts`: one `GET schema` query that every screen reads; entry pages per table (`GET entries/{table}` with only the fields shown, 100 at a time by `offset`, with `meta=filter_count`); one entry; the relation picker's search; and the writes. A change of structure refetches every query under `DATA_MODEL.queryKey` (`['data']`), the schema and the entries; an entry write refetches the entry, page and picker queries.
+- Its utils: field kinds from `type`, `interface` and `relation`, display names from `translations`, values (`data-model.utils.ts`, `-value.utils.ts`); field bodies (`-field.utils.ts`); one `POST relations` per new relation and the `PATCH`es that edit one (`-relation.utils.ts`); linked values and the nested `create`, `update` and `delete` writes (`-link.utils.ts`); and entry titles from the table's display template, up to two links deep, with the paths each read must add (`-title.utils.ts`).
+- Hooks: `use-data-model-entry-edit` (an inline edit changes the cache at once and puts the value back if the API refuses it), `-draft` (the new row, created once its required fields are filled) and `-archive`.
+- Components in `components/data-model/`: the sidebar, the sheet (grid, head, toolbar, row, cell, cell editors, choice and relation pickers), the table and field forms (with the relation forms), and the entry panel (header, fields, linked lists with "Create new").
+
 ### apps/docs
 
-The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages. It has no login and makes no calls to an app instance.
+The public documentation site: a static Fumadocs build (TanStack Start in static mode) of the pages in `docs/`, with no dependency on other workspace packages. It has no login and makes no calls to an app instance. A remark plugin marks the bullet list under a page's `## New behaviors` heading, and the page offers it as a checklist whose ticks and mode stay in the browser's local storage, keyed by page and item text.
 
 ```
 apps/docs/

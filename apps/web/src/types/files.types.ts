@@ -14,11 +14,10 @@ export interface FilesListParams {
   isEnabled?: boolean;
 }
 
-export interface FilesEntryParams {
-  entryId: number;
+export interface FilesTextDraftParams {
+  initial: string;
+  onCommit: (text: string) => boolean;
 }
-
-export interface FilesLinkParams extends FilesIdParams, FilesEntryParams {}
 
 export interface FilesUpdate extends FilesIdParams {
   name?: string;

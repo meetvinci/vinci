@@ -1,14 +1,13 @@
 import { m } from '@repo/i18n/client';
 import { ConfirmationDialog } from '@repo/ui/alert-dialog';
-import { Button } from '@repo/ui/button';
-import { Checkbox } from '@repo/ui/checkbox';
-import { Label } from '@repo/ui/label';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
-import { dataModelFieldRemove, dataModelTableQuery } from '@/services/data-model/data-model.client';
+import { match } from 'ts-pattern';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataModelRelationInfo } from '@/services/data-model/data-model-relation.utils';
+import { dataModelFieldRemove, dataModelSchemaQuery } from '@/services/data-model/data-model.client';
 import { DATA_MODEL } from '@/services/data-model/data-model.constants';
-import { dataModelReverseField } from '@/services/data-model/data-model.utils';
-import { DataModelProblem } from './data-model-problem';
+import { dataModelFieldName, dataModelTableName } from '@/services/data-model/data-model.utils';
+import type * as DataModelTypes from '@/types/data-model.types';
 
 interface DataModelFieldDeleteProps {
   tableKey: string
@@ -17,14 +16,25 @@ interface DataModelFieldDeleteProps {
 }
 
 export function DataModelFieldDelete({ tableKey, fieldKey, onOpenChange }: DataModelFieldDeleteProps) {
-  const id = useId();
-  const [isPairKept, setIsPairKept] = useState(false);
-  const table = useQuery(dataModelTableQuery({ tableKey }));
-  const field = table.data?.fields.find((candidate) => candidate.field_key === fieldKey);
-  const relation = field?.kind === 'relation' ? field : undefined;
-  const target = useQuery({ ...dataModelTableQuery({ tableKey: relation?.settings.target_table_key ?? tableKey }), enabled: relation !== undefined });
-  const pair = relation && dataModelReverseField({ field: relation, target: target.data });
-  const isReady = field !== undefined && (!relation || target.isSuccess);
+  const schema = useQuery(dataModelSchemaQuery());
+  const field = schema.data?.tables.find((item) => item.table === tableKey)?.fields.find((candidate) => candidate.field === fieldKey);
+
+  const info = field ? dataModelRelationInfo({
+    field,
+    tables: schema.data?.tables ?? [],
+    relations: schema.data?.relations ?? [],
+  }) : undefined;
+
+  const deleted = (relation: DataModelTypes.DataModelRelationInfo) => {
+    const names = { field: relation.settings.reverseName, table: dataModelTableName({ table: relation.table, isPlural: true }) };
+
+    return match(relation)
+      .with({ kind: 'list' }, () => m.data_model_field_delete_list(names))
+      .with({ kind: 'many', settings: { hasReverse: true } }, () => m.data_model_field_delete_many_reverse(names))
+      .with({ kind: 'many' }, () => m.data_model_field_delete_many())
+      .with({ settings: { hasReverse: true } }, () => m.data_model_field_delete_link_reverse(names))
+      .otherwise(() => m.data_model_field_delete_link());
+  };
 
   const remove = useMutation({
     mutationFn: dataModelFieldRemove,
@@ -34,42 +44,19 @@ export function DataModelFieldDelete({ tableKey, fieldKey, onOpenChange }: DataM
 
   return (
     <ConfirmationDialog
-      canConfirm={isReady}
+      canConfirm={field !== undefined && field.schema?.is_primary_key !== true}
       confirmLabel={m.data_model_field_delete()}
       details={(
         <>
-          {pair && target.data ? (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={!isPairKept}
-                id={id}
-                onCheckedChange={(isChecked) => setIsPairKept(!isChecked)}
-              />
-              <Label className="text-left" htmlFor={id}>{m.data_model_field_delete_pair({ field: pair.label, table: target.data.plural_label })}</Label>
-            </div>
-          ) : null}
-          {table.isError ? (
-            <DataModelProblem
-              error={table.error}
+          {schema.isError ? (
+            <DataProblem
+              error={schema.error}
               failed={m.data_model_table_load_failed()}
               variant="inline"
             />
           ) : null}
-          {target.isError ? (
-            <DataModelProblem
-              error={target.error}
-              failed={m.data_model_table_load_failed()}
-              variant="inline"
-            >
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => void target.refetch()}
-              >{m.data_model_retry()}</Button>
-            </DataModelProblem>
-          ) : null}
           {remove.isError ? (
-            <DataModelProblem
+            <DataProblem
               error={remove.error}
               failed={m.data_model_field_delete_failed()}
               variant="inline"
@@ -79,17 +66,12 @@ export function DataModelFieldDelete({ tableKey, fieldKey, onOpenChange }: DataM
       )}
       pending={remove.isPending}
       size="md"
-      title={m.data_model_field_delete_title({ field: field?.label ?? fieldKey })}
+      title={m.data_model_field_delete_title({ field: field ? dataModelFieldName(field) : fieldKey })}
       variant="destructive"
-      onConfirm={() => remove.mutate({
-        tableKey,
-        fieldKey,
-        pair: pair && !isPairKept ? { tableKey: pair.table_key, fieldKey: pair.field_key } : null,
-        idempotencyKey: crypto.randomUUID(),
-      })}
+      onConfirm={() => remove.mutate({ tableKey, fieldKey })}
       onOpenChange={onOpenChange}
     >
-      {relation ? m.data_model_field_delete_relation() : m.data_model_field_delete_description()}
+      {info ? deleted(info) : m.data_model_field_delete_description()}
     </ConfirmationDialog>
   );
 }

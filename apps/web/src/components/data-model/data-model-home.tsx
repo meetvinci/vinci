@@ -4,15 +4,16 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyIcons, EmptyTi
 import { Skeleton } from '@repo/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { dataModelTablesQuery } from '@/services/data-model/data-model.client';
+import { DataProblem } from '@/components/data/data-problem';
+import { dataModelSchemaQuery } from '@/services/data-model/data-model.client';
+import { dataModelTables } from '@/services/data-model/data-model.utils';
 import IconPlus from '~icons/lucide/plus';
 import IconTable from '~icons/lucide/table-2';
-import { DataModelProblem } from './data-model-problem';
 
 export function DataModelHome() {
-  const tables = useQuery(dataModelTablesQuery());
+  const schema = useQuery(dataModelSchemaQuery());
 
-  if (tables.isPending) {
+  if (schema.isPending) {
     return (
       <div aria-busy="true" className="flex flex-col gap-3 p-4">
         <Skeleton className="h-5 w-40" />
@@ -22,23 +23,23 @@ export function DataModelHome() {
     );
   }
 
-  if (tables.isError) {
+  if (schema.isError) {
     return (
-      <DataModelProblem
-        error={tables.error}
+      <DataProblem
+        error={schema.error}
         failed={m.data_model_tables_load_failed()}
-        onRetry={() => void tables.refetch()}
+        onRetry={() => void schema.refetch()}
       />
     );
   }
 
-  const first = tables.data.at(0);
+  const first = dataModelTables(schema.data.tables).at(0);
 
   if (first) {
     return (
       <Navigate
         replace
-        params={{ tableKey: first.table_key }}
+        params={{ tableKey: first.table }}
         to="/data-model/$tableKey"
       />
     );

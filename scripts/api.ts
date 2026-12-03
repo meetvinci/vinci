@@ -57,6 +57,9 @@ interface ApiRun {
 interface ApiStartOptions {
   port: number;
   data: string;
+  // The address browsers and MCP clients reach the API on (APP_URL), which names it in the Files library's links; by
+  // default the API's own.
+  publicUrl?: string;
   build?: boolean;
   files?: boolean;
 }
@@ -251,7 +254,7 @@ async function apiFilesStart(names: ReturnType<typeof apiNames>, { data, user, s
 // Starts PostgreSQL on port + 1 and the API on port, both on 127.0.0.1 only, with their state in data; replaces a
 // stack this worktree left on the same port. Resolves once migrations ran and the API answers; with files, also what
 // the Files library needs.
-export async function apiStart({ port, data, build = false, files = false }: ApiStartOptions): Promise<ApiStack> {
+export async function apiStart({ port, data, publicUrl, build = false, files = false }: ApiStartOptions): Promise<ApiStack> {
   const names = apiNames(port);
   const user = hostUser;
   const folders = { postgres: path.join(data, 'postgres'), storage: path.join(data, 'storage') };
@@ -319,7 +322,7 @@ export async function apiStart({ port, data, build = false, files = false }: Api
     const options = [...label, '--network', names.network, ...filesOptions, '--user', user,
       '--volume', `${source}:/src/apps/api`, '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`,
       '--volume', `${folders.storage}:/storage`, '--workdir', '/src/apps/api',
-      '--env', 'APP_KEY', '--env', 'API_INTERNAL_TOKEN', '--env', 'DB_PASSWORD', '--env', 'APP_ENV=local', '--env', 'LOG_CHANNEL=stderr',
+      '--env', 'APP_KEY', '--env', 'API_INTERNAL_TOKEN', '--env', 'DB_PASSWORD', '--env', 'APP_ENV=local', '--env', `APP_URL=${publicUrl ?? url}`, '--env', 'LOG_CHANNEL=stderr',
       '--env', 'DB_CONNECTION=pgsql', '--env', `DB_HOST=${names.postgres}`, '--env', `DB_DATABASE=${API.database}`, '--env', 'DB_USERNAME=postgres',
       // The login's session as in the image, every variable named, since an older dev image carries other values; over
       // plain HTTP the dev door drops the cookie's Secure flag.

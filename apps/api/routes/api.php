@@ -1,13 +1,12 @@
 <?php
 
-use App\Batches;
-use App\Entries;
-use App\Fields;
-use App\FileLinks;
+use App\DataModel\EntriesController;
+use App\DataModel\FieldsController;
+use App\DataModel\RelationsController;
+use App\DataModel\SchemaController;
+use App\DataModel\TablesController;
 use App\Files;
 use App\FileSearch;
-use App\Relations;
-use App\Tables;
 use Illuminate\Support\Facades\Route;
 
 // The upload ticket is its own bearer credential: no session.
@@ -15,8 +14,6 @@ Route::put('files/upload-content', [Files::class, 'receive']);
 
 // A browser's login, from the vinci_session cookie. The download is opened as a link, often with no Referer or Origin.
 Route::middleware(['web', 'auth'])->group(function () {
-    Route::pattern('entry_id', '[0-9]{1,19}');
-    Route::pattern('relation_id', '[0-9]{1,19}');
     Route::prefix('files')->whereUuid('file_id')->group(function () {
         Route::post('/', [Files::class, 'upload']);
         Route::get('/', [Files::class, 'index']);
@@ -33,25 +30,41 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('{file_id}/passages', [Files::class, 'passages']);
         Route::get('{file_id}/pages/{number}', [Files::class, 'page'])->where('number', '[0-9]{1,6}');
         Route::get('{file_id}/content', [Files::class, 'content']);
-        Route::put('{file_id}/entries/{entry_id}', [FileLinks::class, 'link']);
-        Route::delete('{file_id}/entries/{entry_id}', [FileLinks::class, 'unlink']);
     });
-    Route::get('entries/{entry_id}/files', [FileLinks::class, 'index']);
-    Route::put('entries/{entry_id}/sources/{field_key}', [FileLinks::class, 'setSource']);
-    Route::delete('entries/{entry_id}/sources/{field_key}', [FileLinks::class, 'unsetSource']);
-    Route::apiResource('tables', Tables::class)->parameters(['tables' => 'table_key']);
-    Route::prefix('tables/{table_key}/fields')->controller(Fields::class)->group(function () {
-        Route::post('/', 'store');
-        Route::put('order', 'reorder');
-        Route::patch('{field_key}', 'update');
-        Route::delete('{field_key}', 'destroy');
+});
+
+// The data model is the app instance's, for every user: an account the `user` Gate passes, as for Files.
+Route::middleware(['web', 'auth', 'can:user'])->where(['table' => '[a-z][a-z0-9_]{0,61}', 'field' => '[a-z][a-z0-9_]{0,62}'])->group(function () {
+    Route::get('schema', [SchemaController::class, 'show']);
+    Route::prefix('tables')->group(function () {
+        Route::get('/', [TablesController::class, 'index']);
+        Route::post('/', [TablesController::class, 'store']);
+        Route::patch('/', [TablesController::class, 'reorder']);
+        Route::get('{table}', [TablesController::class, 'show']);
+        Route::patch('{table}', [TablesController::class, 'update']);
+        Route::delete('{table}', [TablesController::class, 'destroy']);
     });
-    Route::post('batch/read', [Batches::class, 'read']);
-    Route::post('batch/write', [Batches::class, 'write']);
-    Route::post('entries/upsert', [Entries::class, 'upsert']);
-    Route::post('entries/query', [Entries::class, 'query']);
-    Route::post('entries/{entry_id}/restore', [Entries::class, 'restore']);
-    Route::get('entries/{entry_id}', [Entries::class, 'readEntry'])->name('entries.show');
-    Route::apiResource('entries', Entries::class)->parameters(['entries' => 'entry_id'])->except('show');
-    Route::apiResource('relations', Relations::class)->parameters(['relations' => 'relation_id']);
+    Route::prefix('fields/{table}')->group(function () {
+        Route::post('/', [FieldsController::class, 'store']);
+        Route::patch('/', [FieldsController::class, 'reorder']);
+        Route::patch('{field}', [FieldsController::class, 'update']);
+        Route::delete('{field}', [FieldsController::class, 'destroy']);
+    });
+    Route::prefix('relations')->group(function () {
+        Route::get('/', [RelationsController::class, 'index']);
+        Route::post('/', [RelationsController::class, 'store']);
+        Route::get('{table}', [RelationsController::class, 'ofTable']);
+        Route::get('{table}/{field}', [RelationsController::class, 'show']);
+        Route::patch('{table}/{field}', [RelationsController::class, 'update']);
+    });
+    // `{id}` is any primary key value: the controller reads it as the table's key type, and binds it.
+    Route::prefix('entries/{table}')->group(function () {
+        Route::get('/', [EntriesController::class, 'index']);
+        Route::post('/', [EntriesController::class, 'store']);
+        Route::patch('/', [EntriesController::class, 'updateMany']);
+        Route::delete('/', [EntriesController::class, 'destroyMany']);
+        Route::get('{id}', [EntriesController::class, 'show']);
+        Route::patch('{id}', [EntriesController::class, 'update']);
+        Route::delete('{id}', [EntriesController::class, 'destroy']);
+    });
 });
