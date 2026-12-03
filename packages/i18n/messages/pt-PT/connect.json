@@ -47,7 +47,7 @@
   "mobile_scan_permission_allow": "Permitir câmara",
   "mobile_scan_permission_settings": "Abrir Definições",
   "mobile_scan_pairing": "A emparelhar com o servidor...",
-  "mcp_oauth_connect": "Ligar ao Vinci",
+  "mcp_oauth_connect": "Ligar a {name}",
   "mcp_oauth_consent": "Ligar {app}?",
   "mcp_oauth_signed_in": "Sessão iniciada como {email}.",
   "mcp_oauth_access": "Esta aplicação pode ler, criar, alterar e eliminar tabelas, campos, ligações e entradas no modelo de dados, que todos os utilizadores desta instância partilham.",

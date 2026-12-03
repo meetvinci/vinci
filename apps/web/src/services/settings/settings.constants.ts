@@ -1,3 +1,4 @@
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import IconCpu from '~icons/lucide/cpu';
 import IconFolderTree from '~icons/lucide/folder-tree';
@@ -12,7 +13,7 @@ import type { SettingsNavItem } from '@/types/settings.types';
 import type { ProviderAuthType, SettingsSection } from '@repo/contracts/universal';
 
 export const SETTINGS_NAV: SettingsNavItem[] = [
-  { id: 'general', label: m.settings_general, description: m.settings_general_hint, icon: IconSettings },
+  { id: 'general', label: m.settings_general, description: () => m.settings_general_hint({ name: env.VITE_APP_NAME }), icon: IconSettings },
   { id: 'chat', label: m.settings_chat, description: m.settings_chat_hint, icon: IconMessageSquare },
   { id: 'models', label: m.settings_models_title, description: m.settings_models_hint, icon: IconCpu },
   { id: 'tools', label: m.settings_tools, description: m.settings_tools_hint, icon: IconShieldCheck },

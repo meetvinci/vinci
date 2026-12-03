@@ -1,9 +1,9 @@
 {
-  "admin_title": "Vinci admin",
+  "admin_title": "{name} admin",
   "admin_back_to_app": "Back to app",
   "admin_nav": "Admin sections",
   "admin_signed_in_as": "Signed in as {email}",
-  "admin_version": "Vinci {version}",
+  "admin_version": "{name} {version}",
   "admin_no_workspace": "This account only administers",
   "admin_no_workspace_hint": "{email} has no workspace, so the app stays closed to it. To use the app, add a user with this email.",
   "admin_no_workspace_add": "Add yourself as a user",

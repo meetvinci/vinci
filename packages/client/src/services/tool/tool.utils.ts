@@ -211,9 +211,9 @@ export function toolPolicyChoiceLabel(choice: ToolTypes.ToolPolicyChoice, fallba
     .exhaustive();
 }
 
-export function toolPolicyServerHint(server: Pick<ToolTypes.ToolPolicyServerRow, 'isShipped' | 'isTrusted'>): string {
+export function toolPolicyServerHint(server: Pick<ToolTypes.ToolPolicyServerRow, 'isShipped' | 'isTrusted'>, name: string): string {
   return match(server)
-    .with({ isShipped: true }, () => m.settings_tools_policy_shipped())
+    .with({ isShipped: true }, () => m.settings_tools_policy_shipped({ name }))
     .with({ isTrusted: true }, () => m.settings_tools_policy_trusted())
     .otherwise(() => m.settings_tools_policy_untrusted());
 }

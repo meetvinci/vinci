@@ -7,6 +7,7 @@ import { BotDetailsSection } from '@/components/bots/bot-details-section';
 import { BotSettingsMenuRow } from '@/components/bots/bot-settings-menu-row';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { LabelDescription } from '@/components/ui/label';
+import { BRAND_APP_NAME } from '@/services/brand/brand.constants';
 import type { MenuItem } from '@/types/menu.types';
 import type { ToolPolicyChoice } from '@repo/client/client';
 import type { ToolControl, ToolControlChangeInput } from '@repo/contracts/universal';
@@ -32,7 +33,7 @@ export function SettingsToolPolicy() {
       {policy.servers.map((server) => (
         <ItemGroup key={server.key}>
           <BotSettingsMenuRow
-            description={`${server.key}\n${toolPolicyServerHint(server)}`}
+            description={`${server.key}\n${toolPolicyServerHint(server, BRAND_APP_NAME)}`}
             icon={Plug}
             isDisabled={policy.isPending}
             items={items(server.choice, server.fallback, { server: server.key, tool: null })}

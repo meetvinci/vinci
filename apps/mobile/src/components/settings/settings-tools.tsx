@@ -14,6 +14,7 @@ import { LabelDescription } from '@/components/ui/label';
 import { Menu } from '@/components/ui/menu';
 import { Text } from '@/components/ui/text';
 import { useUnsaved } from '@/hooks/use-unsaved';
+import { BRAND_APP_NAME } from '@/services/brand/brand.constants';
 import type { ToolApprovalRule, ToolSettings } from '@repo/contracts/universal';
 
 const SETTINGS_TOOLS_RULE_BEHAVIOR = {
@@ -159,7 +160,7 @@ function SettingsToolsForm({ settings, tools }: SettingsToolsFormProps) {
         value={jevApiKey}
         onChangeText={setJevApiKey}
       />
-      <LabelDescription>{m.settings_tools_jev_hint()}</LabelDescription>
+      <LabelDescription>{m.settings_tools_jev_hint({ name: BRAND_APP_NAME })}</LabelDescription>
       {tools.problem ? <LabelDescription accessibilityRole="alert" variant="error">{tools.problem}</LabelDescription> : null}
       <Button
         loading={tools.isPending}

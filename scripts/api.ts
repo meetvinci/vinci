@@ -323,7 +323,7 @@ export async function apiStart({ port, data, publicUrl, build = false, files = f
       '--volume', `${source}:/src/apps/api`, '--volume', `${path.join(root, 'packages/i18n/messages')}:/src/packages/i18n/messages:ro`,
       '--volume', `${folders.storage}:/storage`, '--workdir', '/src/apps/api',
       '--env', 'APP_KEY', '--env', 'API_INTERNAL_TOKEN', '--env', 'DB_PASSWORD', '--env', 'APP_ENV=local', '--env', `APP_URL=${publicUrl ?? url}`, '--env', 'LOG_CHANNEL=stderr',
-      '--env', 'DB_CONNECTION=pgsql', '--env', `DB_HOST=${names.postgres}`, '--env', `DB_DATABASE=${API.database}`, '--env', 'DB_USERNAME=postgres',
+      '--env', `APP_NAME=${process.env.APP_NAME ?? 'Vinci'}`, '--env', 'DB_CONNECTION=pgsql', '--env', `DB_HOST=${names.postgres}`, '--env', `DB_DATABASE=${API.database}`, '--env', 'DB_USERNAME=postgres',
       // The login's session as in the image, every variable named, since an older dev image carries other values; over
       // plain HTTP the dev door drops the cookie's Secure flag.
       '--env', 'CACHE_STORE=database', '--env', 'SESSION_DRIVER=database', '--env', 'SESSION_COOKIE=vinci_session', '--env', 'SESSION_LIFETIME=10080',
