@@ -13,6 +13,11 @@ variable "REGISTRY" {
   default = ""
 }
 
+# The product name the web image is built with (deploy/docker/Dockerfile, APP_NAME). A renamed install builds its own images.
+variable "APP_NAME" {
+  default = "Vinci"
+}
+
 variable "TAG" {
   default = "latest"
 }
@@ -46,7 +51,7 @@ target "image" {
   context    = "."
   dockerfile = "deploy/docker/Dockerfile"
   target     = t
-  args       = { VINCI_VERSION = VERSION }
+  args       = { VINCI_VERSION = VERSION, APP_NAME = APP_NAME }
   tags       = PUSH_BY_DIGEST ? [] : ["${REGISTRY == "" ? "" : "${REGISTRY}/"}vinci-${t}:${TAG}"]
   output = PUSH_BY_DIGEST ? [
     "type=image,name=${REGISTRY}/vinci-${t},push-by-digest=true,name-canonical=true,push=true"

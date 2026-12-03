@@ -1,9 +1,9 @@
 {
-  "admin_title": "Administração do Vinci",
+  "admin_title": "Administração de {name}",
   "admin_back_to_app": "Voltar à aplicação",
   "admin_nav": "Secções de administração",
   "admin_signed_in_as": "Sessão iniciada como {email}",
-  "admin_version": "Vinci {version}",
+  "admin_version": "{name} {version}",
   "admin_no_workspace": "Esta conta só administra",
   "admin_no_workspace_hint": "{email} não tem espaço de trabalho, por isso a aplicação está fechada para esta conta. Para usar a aplicação, adicione um utilizador com este email.",
   "admin_no_workspace_add": "Adicionar-se como utilizador",

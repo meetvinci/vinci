@@ -1,3 +1,4 @@
+import { env } from '@repo/env/server';
 import { match } from 'ts-pattern';
 import type * as CoreTypes from '../types/core.types';
 
@@ -18,24 +19,25 @@ export function coreRefusalWanted(request: Request): boolean {
 
 export function coreRefusalPage({ email, reason }: CoreTypes.CoreRefusal): Response {
   const who = `<b>${Bun.escapeHTML(email)}</b>`;
+  const name = Bun.escapeHTML(env.APP_NAME);
 
   const [title, ...lines] = match(reason)
     .with('not-admin', () => [
       'This page is for admins',
-      `You are signed in as ${who}, which is not an admin of this Vinci workspace.`,
+      `You are signed in as ${who}, which is not an admin of this ${name} workspace.`,
       'Ask one of its admins to add you in the admin panel, under Admins.',
       `<a href="/">Open your own workspace</a> · ${SIGN_OUT}`,
     ])
     .with('sign-in-off', () => [
       'Your sign-in is turned off',
-      `You are signed in as ${who}, but an admin of this Vinci workspace turned off sign-in for this email. Your workspace and bots are kept.`,
-      'Ask your team\'s Vinci admin to turn it back on in the admin panel.',
+      `You are signed in as ${who}, but an admin of this ${name} workspace turned off sign-in for this email. Your workspace and bots are kept.`,
+      `Ask your team's ${name} admin to turn it back on in the admin panel.`,
       SIGN_OUT,
     ])
     .with('no-user', () => [
       'No workspace for this email',
-      `You are signed in as ${who}, but this Vinci workspace has no user with that email.`,
-      'Ask your team\'s Vinci admin to add you in the admin panel. If you have another email for work, sign out and sign in with that one.',
+      `You are signed in as ${who}, but this ${name} workspace has no user with that email.`,
+      `Ask your team's ${name} admin to add you in the admin panel. If you have another email for work, sign out and sign in with that one.`,
       SIGN_OUT,
     ])
     .exhaustive();

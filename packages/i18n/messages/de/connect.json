@@ -47,7 +47,7 @@
   "mobile_scan_permission_allow": "Kamera erlauben",
   "mobile_scan_permission_settings": "Einstellungen öffnen",
   "mobile_scan_pairing": "Kopplung mit dem Server...",
-  "mcp_oauth_connect": "Mit Vinci verbinden",
+  "mcp_oauth_connect": "Mit {name} verbinden",
   "mcp_oauth_consent": "{app} verbinden?",
   "mcp_oauth_signed_in": "Angemeldet als {email}.",
   "mcp_oauth_access": "Diese App kann Tabellen, Felder, Verknüpfungen und Einträge im Datenmodell lesen, erstellen, ändern und löschen, das alle Benutzer dieser Instanz teilen.",

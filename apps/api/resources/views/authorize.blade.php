@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ $locale }}"><meta charset="utf-8"><title>{{ $messages['mcp_oauth_connect'] }}</title>
+<html lang="{{ $locale }}"><meta charset="utf-8"><title>{{ str_replace('{name}', config('app.name'), $messages['mcp_oauth_connect']) }}</title>
 <main>@if ($refused ?? false)
 <h1>{{ $messages['mcp_oauth_refused'] }}</h1>
 <p>{{ str_replace('{email}', $user->email, $messages['mcp_oauth_signed_in']) }} {{ $messages['mcp_oauth_refused_hint'] }}</p>

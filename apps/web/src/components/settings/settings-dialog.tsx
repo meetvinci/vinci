@@ -1,6 +1,7 @@
 import { botModelUsage } from '@repo/client/client';
 import { useRpc } from '@repo/client/react';
 import { providerAuthType } from '@repo/contracts/universal';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/cn';
@@ -74,7 +75,7 @@ export function SettingsDialog({ variant, connection, section, view, modelKey, d
 
   return (
     <SectionDialog
-      description={m.settings_description()}
+      description={m.settings_description({ name: env.VITE_APP_NAME })}
       isBusy={isBusy}
       title={m.settings_title()}
       variant={variant}

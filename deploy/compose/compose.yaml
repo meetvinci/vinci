@@ -63,6 +63,8 @@ services:
       HUB_WEB_URL: http://web:47190
       # The global sync at start runs once per version, not at every restart.
       HUB_VERSION: ${VINCI_TAG}
+      # The product name on the hub's own pages; the web image carries the name it was built with.
+      APP_NAME: ${APP_NAME:-Vinci}
       PROVISIONER_URL: http://provisioner:47193
       PROVISIONER_TOKEN: ${PROVISIONER_TOKEN:?set PROVISIONER_TOKEN in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -166,6 +168,8 @@ services:
       DB_USERNAME: vinci
       DB_PASSWORD: ${VINCI_DB_PASSWORD:?set VINCI_DB_PASSWORD in .env}
       FILES_S3_SECRET: ${FILES_S3_SECRET}
+      # The product name on the login, consent and connected-apps pages and the data MCP server.
+      APP_NAME: ${APP_NAME:-Vinci}
     networks:
       api: {}
       objects: {}

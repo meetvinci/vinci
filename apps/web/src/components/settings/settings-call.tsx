@@ -1,5 +1,6 @@
 import { useRpc, useSettingsCall } from '@repo/client/react';
 import { CALL } from '@repo/contracts/universal';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import { Label } from '@repo/ui/label';
 import { PanelContent, PanelDescription, PanelRow, PanelTitle } from '@repo/ui/panel';
@@ -27,7 +28,7 @@ export function SettingsCall({ isReadOnly }: SettingsCallProps) {
       <PanelRow>
         <PanelContent>
           <Label htmlFor={allowId}>{m.settings_call_allow()}</Label>
-          <PanelDescription>{m.settings_call_allow_hint()}</PanelDescription>
+          <PanelDescription>{m.settings_call_allow_hint({ name: env.VITE_APP_NAME })}</PanelDescription>
           {settings.isAllowed && !settings.isAvailable ? <PanelDescription>{m.settings_call_needs_key()}</PanelDescription> : null}
         </PanelContent>
         <Switch

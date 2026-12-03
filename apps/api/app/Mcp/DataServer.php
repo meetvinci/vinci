@@ -10,8 +10,6 @@ class DataServer extends Server
 {
     public int $defaultPaginationLength = 50;
 
-    protected string $name = 'Vinci Data';
-
     protected string $instructions = <<<'TEXT'
         The user's data model: tables of entries, with fields and relations between tables. And, when Files is set up, their private Files library.
 
@@ -31,6 +29,7 @@ class DataServer extends Server
 
     protected function boot(): void
     {
+        $this->name = config('app.name').' Data';
         foreach (array_keys(DataModelTool::TOOLS) as $name) {
             $this->tools[] = new DataModelTool($name);
         }

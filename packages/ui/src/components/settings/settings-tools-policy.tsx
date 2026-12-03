@@ -1,5 +1,6 @@
 import { TOOL_POLICY_CHOICES, toolPolicyChoiceLabel, toolPolicyServerHint, toolPresentation } from '@repo/client/client';
 import { useSettingsToolPolicy } from '@repo/client/react';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import IconChevronRight from '~icons/lucide/chevron-right';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../collapsible';
@@ -51,7 +52,7 @@ function SettingsToolsPolicyServer({ server, policy }: SettingsToolsPolicyServer
           <PanelContent>
             <PanelTitle>{server.title}</PanelTitle>
             <PanelDescription className="font-mono break-all">{server.key}</PanelDescription>
-            <PanelDescription>{toolPolicyServerHint(server)}</PanelDescription>
+            <PanelDescription>{toolPolicyServerHint(server, env.VITE_APP_NAME)}</PanelDescription>
           </PanelContent>
         </CollapsibleTrigger>
         <SettingsToolsPolicySelect

@@ -47,7 +47,7 @@
   "mobile_scan_permission_allow": "Autoriser l’appareil photo",
   "mobile_scan_permission_settings": "Ouvrir les Réglages",
   "mobile_scan_pairing": "Appairage avec le serveur...",
-  "mcp_oauth_connect": "Se connecter à Vinci",
+  "mcp_oauth_connect": "Se connecter à {name}",
   "mcp_oauth_consent": "Connecter {app} ?",
   "mcp_oauth_signed_in": "Compte connecté : {email}.",
   "mcp_oauth_access": "Cette application peut lire, créer, modifier et supprimer les tables, champs, liens et entrées du modèle de données, que partagent tous les utilisateurs de cette instance.",
