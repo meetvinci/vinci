@@ -299,7 +299,10 @@ async function dev() {
 
   // The hub refuses an owner socket below a symlinked folder (/tmp on macOS is one), so every path uses the real one.
   const data = await realpath(requested);
-  const secret = crypto.randomUUID();
+  // VINCI_DEV_LOGIN_SECRET keeps the login link the same across restarts, for a stack shown to others behind --url.
+  // An empty value counts as unset: an empty secret would let any link log in.
+  const fixedSecret = process.env.VINCI_DEV_LOGIN_SECRET;
+  const secret = fixedSecret !== undefined && fixedSecret !== '' ? fixedSecret : crypto.randomUUID();
   const sandboxDir = values.sandbox ? path.join(data, 'sandbox') : undefined;
 
   // The door's port first: starting the API replaces this worktree's API on the same port, which a run that already
@@ -564,7 +567,7 @@ async function dev() {
   }
 
   console.log(`\nDev hub: ${publicUrl}${values.built ? ', serving the built web app (no hot reload)' : ''}. Log in once in each browser with`
-    + ` ${publicUrl}${DEV.devLoginPath}?secret=${secret} (this run's link; the login lasts 7 days, across restarts). You are ${DEV.email},`
+    + ` ${publicUrl}${DEV.devLoginPath}?secret=${secret} (${secret === fixedSecret ? 'fixed by VINCI_DEV_LOGIN_SECRET' : "this run's link"}; the login lasts 7 days, across restarts). You are ${DEV.email},`
     + ` an admin of this hub; /admin is the admin panel. ${publicUrl}${DEV.devLoginPath}?secret=${secret}&as=admin logs this browser in as`
     + ` ${DEV.adminEmail} instead, an admin with no workspace${values.built ? '' : ', whose panel loads only with --built'}.`
     + ` Both accounts' passwords, for ${publicUrl}${DEV.loginPath}: ${passwordsFile}. The API: ${stack.url}, PostgreSQL: 127.0.0.1:${ports.api + 1}`
