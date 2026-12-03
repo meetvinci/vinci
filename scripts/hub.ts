@@ -10,8 +10,9 @@ import type { ApiStack } from './api';
 import type { Server, ServerWebSocket, Subprocess } from 'bun';
 
 // `bun run dev:web`: PostgreSQL and the Laravel API (scripts/api.ts), the dev daemon, a local hub and Vite (or with
-// --built, the built web app) behind a dev door, which stands in for an install's edge (Caddy): /auth/* goes to the
-// API's login pages, everything else to the hub, which checks each login with the API as in an install. Two accounts
+// --built, the built web app) behind a dev door, which stands in for an install's edge (Caddy): the paths the edge sends
+// to the API (the login pages, the data MCP server and its OAuth, the Files library's transfers) go there, everything
+// else to the hub, which checks each login with the API as in an install. Two accounts
 // with fixed emails: the dev person, who has the daemon `dev` and is an admin, and an admin who is not a person (no
 // daemon). The run's printed links log a browser in as either through the API's own login form.
 // Development only: the hub image bundles apps/hub alone. The identity comes only from the login cookie, never from
@@ -31,8 +32,16 @@ const DEV = {
   data: '.local',
   loginPath: '/auth/login',
   devLoginPath: '/auth/dev',
-  // What an install's edge sends to the API, and what it never routes.
-  apiPath: '/auth/',
+  // What an install's edge sends to the API (deploy/caddy/caddy.compose.yaml, @apiPages), and what it never routes.
+  apiPaths: [
+    /^\/api\/files\/upload-content$/u,
+    /^\/api\/files\/[^/]+\/content$/u,
+    /^\/auth\//u,
+    /^\/mcp$/u,
+    /^\/oauth\/(?:authorize|token|register|apps)$/u,
+    /^\/oauth\/apps\//u,
+    /^\/\.well-known\/oauth-(?:protected-resource|authorization-server)/u,
+  ],
   requiredPath: '/auth/required',
   internalPath: /^\/internal(?:\/|$)/u,
   sessionCookie: 'vinci_session',
@@ -306,6 +315,7 @@ async function dev() {
   const stack = await apiStart({
     port: ports.api,
     data: path.join(data, 'api'),
+    publicUrl,
     files: values.files,
   }).catch((error: unknown) => fail(`The API did not start: ${reason(error)}`));
 
@@ -339,7 +349,8 @@ async function dev() {
     process.exit(0);
   }
 
-  const secure = new URL(publicUrl).protocol === 'https:';
+  const origin = new URL(publicUrl);
+  const secure = origin.protocol === 'https:';
 
   async function forward(request: Request, server: Server<DevSocket>): Promise<Response | undefined> {
     const url = new URL(request.url);
@@ -384,7 +395,7 @@ async function dev() {
 
     // As the edge does: a page load whose cookie the hub refuses goes back to the login page.
     if (response.status === 401 && request.headers.get('sec-fetch-mode') === 'navigate') {
-      return auth(new Request(new URL(DEV.requiredPath, request.url), { headers: { 'x-vinci-original-uri': `${url.pathname}${url.search}` } }));
+      return api(new Request(new URL(DEV.requiredPath, request.url), { headers: { 'x-vinci-original-uri': `${url.pathname}${url.search}` } }));
     }
 
     return response;
@@ -402,14 +413,16 @@ async function dev() {
     return devCookies(await devLogin(stack.url, email, passwords[email] ?? ''), secure, ports.door);
   }
 
-  // As the edge does: the login pages, with the visitor's scheme.
-  async function auth(request: Request): Promise<Response> {
+  // As the edge does: the API's pages, with the visitor's host and scheme, which the API trusts from a proxy and names in
+  // its links, its redirects and the OAuth discovery documents.
+  async function api(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const headers = new Headers(request.headers);
 
     headers.delete('host');
     devCookieHeader(headers, ports.door);
-    headers.set('x-forwarded-proto', new URL(publicUrl).protocol.slice(0, -1));
+    headers.set('x-forwarded-host', origin.host);
+    headers.set('x-forwarded-proto', origin.protocol.slice(0, -1));
 
     return devCookies(await fetch(new URL(`${url.pathname}${url.search}`, stack.url), {
       method: request.method,
@@ -434,8 +447,8 @@ async function dev() {
         return login(url);
       }
 
-      if (url.pathname.startsWith(DEV.apiPath)) {
-        return auth(request);
+      if (DEV.apiPaths.some((apiPath) => apiPath.test(url.pathname))) {
+        return api(request);
       }
 
       return forward(request, bun);

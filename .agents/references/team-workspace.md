@@ -208,7 +208,7 @@ Laravel owns the private Files library. Uploads from the Files page and explicit
 
 ### Development
 
-- `bun run dev:web` (`scripts/hub.ts dev`) needs Docker. It starts PostgreSQL and the real Laravel API (`scripts/api.ts`), the daemon with the API's token for `dev`, a hub and Vite in hub mode behind a stand-in for Caddy on the first port, and prints a login link.
+- `bun run dev:web` (`scripts/hub.ts dev`) needs Docker. It starts PostgreSQL and the real Laravel API (`scripts/api.ts`), the daemon with the API's token for `dev`, a hub and Vite in hub mode behind a stand-in for Caddy on the first port, and prints a login link. The stand-in sends the API the paths Caddy does (`@apiPages`) with the public host and scheme, so an MCP client connects to `<public address>/mcp` and signs in there.
   The accounts are real API accounts: `dev@example.com` (an admin with the daemon `dev`) and `admin@example.com` (an admin with no daemon). Their passwords stay in `<data>/api/dev-passwords.json`. Open the stack at its public address: the hub checks the Origin of admin changes against `HUB_PUBLIC_URL`.
   `--files` also starts what the Files library needs: the object store, Qdrant, the indexer (`vinci-indexer:dev`, built on first use, with `apps/indexer` mounted) and the queue worker, in containers named like the API's with their data in `<data>/api/objects` and `<data>/api/qdrant`. They publish no port: only the API's network reaches them.
   `--built` serves the built web app instead of Vite, with no hot reload. It is for checking what installs serve; an admin without a workspace (the printed `&as=admin` link) sees the panel only in this mode.
