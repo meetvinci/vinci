@@ -1,5 +1,5 @@
 import { DOCS_ALERT } from './docs.constants';
-import type { DocsAlertData } from '@/types/docs.types';
+import type { DocsHastData } from '@/types/docs.types';
 import type { Blockquote, Root } from 'mdast';
 
 function docsAlertMark(node: Blockquote) {
@@ -16,7 +16,7 @@ function docsAlertMark(node: Blockquote) {
     return;
   }
 
-  const data: DocsAlertData = { ...node.data, hProperties: { [DOCS_ALERT.attribute]: alert.type } };
+  const data: DocsHastData = { ...node.data, hProperties: { [DOCS_ALERT.attribute]: alert.type } };
   text.value = text.value.slice(alert.marker.length).trimStart();
   node.data = data;
 }

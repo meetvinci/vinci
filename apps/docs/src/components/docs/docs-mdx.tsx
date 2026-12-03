@@ -3,8 +3,9 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import { render } from 'pele';
 import { useId } from 'react';
-import { DOCS_ALERT } from '@/services/docs/docs.constants';
+import { DOCS_ALERT, DOCS_BEHAVIORS } from '@/services/docs/docs.constants';
 import { docsPageHref } from '@/services/docs/docs.utils';
+import { DocsBehaviors } from './docs-behaviors';
 import type { ComponentProps } from 'react';
 
 const route = getRouteApi('/$lang/$');
@@ -38,4 +39,12 @@ export function DocsMdxBlockquote({ 'data-alert': alert, children, ...props }: D
   }
 
   return <Callout type={type}>{children}</Callout>;
+}
+
+interface DocsMdxListProps extends ComponentProps<'ul'> {
+  [DOCS_BEHAVIORS.listAttribute]?: string;
+}
+
+export function DocsMdxList({ [DOCS_BEHAVIORS.listAttribute]: behaviors, ...props }: DocsMdxListProps) {
+  return behaviors === undefined ? <ul {...props} /> : <DocsBehaviors {...props} />;
 }
