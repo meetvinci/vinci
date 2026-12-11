@@ -1,6 +1,7 @@
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
 import { useRpc, useSettingsTranscription } from '@repo/client/react';
 import { transcriptionSettingsForm } from '@repo/contracts/universal';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import { Button } from '@repo/ui/button';
 import { ButtonLoading } from '@repo/ui/button-loading';
@@ -52,7 +53,7 @@ export function SettingsTranscription({ isReadOnly }: SettingsTranscriptionProps
                   placeholder={settings.isConfigured ? m.settings_secret_saved() : m.settings_transcription_placeholder()}
                   type="password"
                 />
-                <PanelDescription>{m.settings_transcription_hint()}</PanelDescription>
+                <PanelDescription>{m.settings_transcription_hint({ name: env.VITE_APP_NAME })}</PanelDescription>
                 <PanelDescription>{status}</PanelDescription>
               </div>
             </PanelRow>

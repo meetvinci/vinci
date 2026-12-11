@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
-  <title>Log in · Vinci</title>
+  <title>Log in · <?= e(config('app.name')) ?></title>
   <link rel="icon" href="/favicon.ico">
   <style>
     :root { --bg: #fafafa; --card: #fff; --text: #0a0a0a; --muted: #737373; --border: #e5e5e5; --accent: #0a0a0a; --accent-text: #fafafa; --error: #b91c1c; }
@@ -27,7 +27,7 @@
 </head>
 <body>
   <main>
-    <h1>Log in to Vinci</h1>
+    <h1>Log in to <?= e(config('app.name')) ?></h1>
     <p>Use the email and password your admin gave you.</p>
     <?php if ($error !== null) { ?>
       <div role="alert"><?= e($error) ?></div>

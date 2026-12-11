@@ -220,7 +220,7 @@ function images() {
 
     console.log(`Building ${image} for ${values.platform}, Vinci ${version}`);
 
-    const result = Bun.spawnSync(['docker', 'buildx', 'build', '--platform', values.platform, '--file', dockerfile, '--target', target, '--tag', image, '--build-arg', `VINCI_VERSION=${version}`, '--load', root], {
+    const result = Bun.spawnSync(['docker', 'buildx', 'build', '--platform', values.platform, '--file', dockerfile, '--target', target, '--tag', image, '--build-arg', `VINCI_VERSION=${version}`, '--build-arg', `APP_NAME=${process.env.APP_NAME ?? 'Vinci'}`, '--load', root], {
       stdout: 'inherit',
       stderr: 'inherit',
     });

@@ -14,6 +14,9 @@ FROM ${BUN_IMAGE}-slim AS build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+# The product name the web app is built with (it reads VITE_APP_NAME, else this); an install's own APP_NAME in .env
+# names the daemon, hub and API at run time. docker-bake.hcl and `bun run build:images` pass it.
+ARG APP_NAME=Vinci
 # The server bundle the desktop app ships: built web app, Bun bundles of the web server and daemon,
 # the Takumi binding, Photon's WebAssembly and its worker, and the prebuilt artifact embed. No other
 # node_modules reach the runtime images.
@@ -206,7 +209,7 @@ RUN mkdir -p storage/oauth && chown www-data:www-data storage/oauth \
 # A login is a Laravel session in PostgreSQL (SESSION_DRIVER database, the sessions table) behind the encrypted
 # vinci_session cookie, for 7 days; the login rate limiter counts there too (CACHE_STORE database), shared by every
 # Apache worker. Nothing is written inside the read-only root.
-ENV VIEW_COMPILED_PATH=/tmp/vinci-views APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
+ENV APP_NAME=Vinci VIEW_COMPILED_PATH=/tmp/vinci-views APP_ENV=production LOG_CHANNEL=stderr CACHE_STORE=database \
     SESSION_DRIVER=database SESSION_COOKIE=vinci_session SESSION_LIFETIME=10080 SESSION_SECURE_COOKIE=true \
     APACHE_PID_FILE=/tmp/apache2.pid APACHE_RUN_DIR=/tmp APACHE_LOCK_DIR=/tmp
 USER www-data

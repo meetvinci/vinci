@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/client';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert';
 import { Button } from '@repo/ui/button';
@@ -42,7 +43,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             variant="ghost"
           />
         ) : null}
-        <p className="text-base font-semibold tracking-tight">{m.admin_title()}</p>
+        <p className="text-base font-semibold tracking-tight">{m.admin_title({ name: env.VITE_APP_NAME })}</p>
         <nav aria-label={m.admin_nav()} className="flex items-center gap-1">
           <AdminLayoutNavLink isCurrent={!isGlobal && pathname.startsWith('/admin/users')} to="/admin/users">{m.admin_users_title()}</AdminLayoutNavLink>
           <AdminLayoutNavLink
@@ -70,7 +71,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         {children}
       </main>
       <footer className="mx-auto w-full max-w-6xl px-4 pb-4 md:px-6">
-        <p className="text-xs text-muted-foreground select-text">{m.admin_version({ version })}</p>
+        <p className="text-xs text-muted-foreground select-text">{m.admin_version({ name: env.VITE_APP_NAME, version })}</p>
       </footer>
     </div>
   );

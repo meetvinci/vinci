@@ -1,6 +1,7 @@
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
 import { useRpc, useSettingsTools } from '@repo/client/react';
 import { TOOL_APPROVAL, toolSettingsForm } from '@repo/contracts/universal';
+import { env } from '@repo/env/client';
 import { m } from '@repo/i18n/client';
 import { ButtonLoading } from '@repo/ui/button-loading';
 import { Form, FormErrors } from '@repo/ui/forms/form';
@@ -112,7 +113,7 @@ export function SettingsTools({ isReadOnly }: SettingsToolsProps) {
                     placeholder={settings.isJevConfigured ? m.settings_secret_saved() : m.settings_tools_jev_placeholder()}
                     type="password"
                   />
-                  <PanelDescription>{m.settings_tools_jev_hint()}</PanelDescription>
+                  <PanelDescription>{m.settings_tools_jev_hint({ name: env.VITE_APP_NAME })}</PanelDescription>
                 </div>
               </PanelRow>
             </SettingsGroup>
